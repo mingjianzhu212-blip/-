@@ -1,0 +1,25 @@
+{
+  "description": "《九霄问道》独立 Cocos 竖屏客户端",
+  "packOptions": {
+    "ignore": [
+      {"type": "folder", "value": "node_modules"},
+      {"type": "folder", "value": "tests"},
+      {"type": "folder", "value": "build-config"}
+    ],
+    "include": []
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "bigPackageSizeSupport": true
+  },
+  "compileType": "game",
+  "libVersion": "3.8.0",
+  "appid": "touristappid",
+  "projectname": "jiuxiao-wendao",
+  "miniprogramRoot": "./",
+  "condition": {}
+}

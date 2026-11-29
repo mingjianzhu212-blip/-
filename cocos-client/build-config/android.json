@@ -1,0 +1,16 @@
+{
+  "platform": "android",
+  "outputName": "jiuxiao-wendao-android",
+  "outputPath": "build/android",
+  "template": "build-templates/android",
+  "orientation": "portrait",
+  "packageName": "com.jiuxiao.wendao",
+  "remoteServerAddress": "",
+  "android": {
+    "minSdkVersion": 23,
+    "targetSdkVersion": 35,
+    "abi": ["arm64-v8a"],
+    "renderBackEnd": "v2",
+    "appABIs": ["arm64-v8a"]
+  }
+}

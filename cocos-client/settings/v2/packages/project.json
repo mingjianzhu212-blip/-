@@ -1,0 +1,12 @@
+{
+  "__version__": "1.0.0",
+  "general": {
+    "designResolution": {
+      "width": 750,
+      "height": 1334,
+      "fitWidth": true,
+      "fitHeight": false
+    },
+    "useWebGL2": true
+  }
+}

@@ -1,0 +1,62 @@
+import { _decorator, Component, Button, Label, Node, Sprite, Color } from 'cc';
+import { ART_SCENES } from '../core/ArtRegistry';
+import type { ArtResourceKey } from '../data/AssetPaths';
+import { TabId } from '../data/GameConfigs';
+import { THEME_COLORS } from '../data/ThemeTokens';
+import { GameApp } from './GameApp';
+import { CocosArtLoader } from './CocosArtLoader';
+
+const { ccclass, property } = _decorator;
+
+export const TAB_BAR_ITEMS: ReadonlyArray<{ id: TabId; name: string; art: ArtResourceKey }> = [
+  { id: 'cave', name: '洞府', art: ART_SCENES.caveCultivation },
+  { id: 'town', name: '城镇', art: ART_SCENES.qingxuTown },
+  { id: 'explore', name: '历练', art: ART_SCENES.exploreSecretRealm },
+  { id: 'story', name: '仙途', art: ART_SCENES.storyScroll },
+  { id: 'role', name: '人物', art: ART_SCENES.roleHall },
+];
+
+/** 底部五页签：只激活当前面板，并按页签联动宣纸背景。 */
+@ccclass('TabBarController')
+export class TabBarController extends Component {
+  @property([Button]) tabButtons: Button[] = [];
+  @property([Label]) tabLabels: Label[] = [];
+  @property([Node]) tabPanels: Node[] = [];
+  @property([Sprite]) tabBackgrounds: Sprite[] = [];
+
+  private unsub: (() => void) | null = null;
+  private readonly loaded = new Map<Sprite, ArtResourceKey>();
+
+  onEnable(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    this.unsub = engine.bus.on('state:changed', () => this.refresh());
+    this.refresh();
+  }
+
+  onDisable(): void {
+    this.unsub?.();
+    this.unsub = null;
+  }
+
+  onSwitchTab(_ev: unknown, tab: string): void {
+    GameApp.instance?.engine.switchTab(tab as TabId);
+  }
+
+  private refresh(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    const current = engine.state.curTab;
+    TAB_BAR_ITEMS.forEach((item, index) => {
+      const panel = this.tabPanels[index];
+      if (panel) panel.active = item.id === current;
+      const label = this.tabLabels[index];
+      if (label) label.color = new Color().fromHEX(item.id === current ? THEME_COLORS.CINNABAR : THEME_COLORS.INK_MUTE);
+      const background = this.tabBackgrounds[index];
+      if (background && item.id === current && this.loaded.get(background) !== item.art) {
+        this.loaded.set(background, item.art);
+        void CocosArtLoader.shared.apply(background, item.art);
+      }
+    });
+  }
+}

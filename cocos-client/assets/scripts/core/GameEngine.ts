@@ -1,0 +1,921 @@
+import {
+  GUIDE_STEPS,
+  FATE_POOL,
+  NpcId,
+  PATHS,
+  PathConfig,
+  RANKS,
+  TOP_RANK,
+  TOWN_BOUNTIES,
+  TabId,
+} from '../data/GameConfigs';
+import {
+  BAL,
+  GONGS,
+  POW_K,
+  WISDOM,
+  gateCdMs,
+  needOf,
+} from '../data/ProgressionData';
+import {
+  DAN_BY_ID,
+  ITEMS,
+  MAT_COUNTERS,
+  RECIPES,
+  RV4_DAN_BY_ID,
+  danEffectText,
+} from '../data/ItemData';
+import type { ArtFamily, EquipSlot } from '../data/EquipmentData';
+import { BEAST_BY_ID } from '../data/PetData';
+import type { NpcActionResult, NpcUiEvent, NpcUiOption, NpcUiTopic } from '../data/NpcData';
+import { EventBus } from './EventBus';
+import { AdventureSystem, fortuneMultiplier } from './AdventureSystem';
+import { calculateAptitudes } from './AptitudeSystem';
+import { EquipmentSystem } from './EquipmentSystem';
+import { GameStateData, recomputeDerived, createInitialState } from './GameState';
+import { GuideSystem } from './GuideSystem';
+import { HuntSystem } from './HuntSystem';
+import { InventorySystem } from './InventorySystem';
+import { LifecycleSystem } from './LifecycleSystem';
+import { MarketSystem, type MarketRow } from './MarketSystem';
+import { NpcSystem } from './NpcSystem';
+import { PetSystem } from './PetSystem';
+import {
+  addActiveExp,
+  bagCapacity,
+  dtCraftPct,
+  dtEnhPct,
+  dtOreDisc,
+  dtRefundPct,
+  ensureDay,
+  expRate,
+  fieldPerSec,
+  fateAlchemyBonus,
+  fateSitMult,
+  gongCost,
+  minePerSec,
+  passiveRate,
+  artSeg,
+  rootOf,
+  stoneRate,
+  wisdomGainAt,
+} from './ProgressionMath';
+import { StorySystem } from './StorySystem';
+import { breakthrough, breakChanceFinal, type BreakOptions } from './TribulationSystem';
+
+export interface ActionResult {
+  ok: boolean;
+  message: string;
+  gold?: boolean;
+  modal?: { stamp: string; title: string; delta: string; body: string };
+}
+
+export interface BattleState {
+  active: boolean;
+  floor: number;
+  meHp: number;
+  foeHp: number;
+}
+
+export interface ExploreView {
+  summary: string;
+  failBonus: number;
+  huntText: string;
+  huntProgress: number;
+  canHunt: boolean;
+  canPad: boolean;
+  fortuneMult: number;
+  fortuneText: string;
+  logs: string[];
+}
+
+export interface StoryView {
+  text: string;
+  lifeText: string;
+  lowLife: boolean;
+  generation: number;
+  dao: number;
+  lifeProgress: number;
+  rankText: string;
+  rankProgress: number;
+  historyText: string;
+  relicText: string;
+  canClaim: boolean;
+  claimText: string;
+  canSitOut: boolean;
+  canReincarnate: boolean;
+}
+
+export interface NpcDialogView {
+  npcId: NpcId | null;
+  text: string;
+  options: NpcUiOption[];
+  topics: NpcUiTopic[];
+  event: NpcUiEvent | null;
+  selectedTopicId: string | null;
+  relationshipText: string;
+}
+
+export interface RoleView {
+  bodyText: string;
+  equipmentText: string;
+  npcText: string;
+  aptitudeText: string;
+  fateText: string;
+  npcUnread: boolean;
+  taixuAvailable: boolean;
+  steleAvailable: boolean;
+  cuijiuAvailable: boolean;
+  dialog: NpcDialogView;
+}
+
+interface EngineDeps {
+  random?: () => number;
+  now?: () => number;
+}
+
+const MASTERY_EXP = [100, 250, 650, 1600, 4000, 10000, 25000, 63000] as const;
+const MASTERY_MAX = 9;
+const TOWER_BOSS_DROP: Readonly<Record<number, { id: string; n: number }>> = {
+  1: { id: 'mat_core', n: 2 },
+  2: { id: 'mat_bone', n: 2 },
+  3: { id: 'mat_feather', n: 2 },
+  4: { id: 'mat_eye', n: 1 },
+  5: { id: 'mat_marrow', n: 1 },
+};
+const TOWER_EQUIP_DROP: Readonly<Record<number, string>> = {
+  1: 'eq_qingfeng', 2: 'eq_yupei', 3: 'eq_huxin',
+  5: 'eq_chixiao', 8: 'eq_xuangui', 10: 'eq_lingzhu',
+};
+const EMPTY_DIALOG: NpcDialogView = {
+  npcId: null,
+  text: '择一人相见，再择话锋相谈。',
+  options: [],
+  topics: [],
+  event: null,
+  selectedTopicId: null,
+  relationshipText: '',
+};
+
+/** 纯 TypeScript 游戏引擎：编排核心系统、状态变更与 EventBus，不依赖 cc/DOM。 */
+export class GameEngine {
+  public state: GameStateData;
+  public readonly bus = new EventBus();
+  public battle: BattleState = { active: false, floor: 1, meHp: 100, foeHp: 100 };
+
+  private readonly random: () => number;
+  private readonly now: () => number;
+  private readonly lifecycle: LifecycleSystem;
+  private dialog: NpcDialogView = { ...EMPTY_DIALOG, options: [], topics: [] };
+
+  constructor(initial?: GameStateData, deps: EngineDeps = {}) {
+    this.state = initial ?? createInitialState();
+    this.random = deps.random ?? Math.random;
+    this.now = deps.now ?? Date.now;
+    this.lifecycle = new LifecycleSystem({
+      combatPower: state => EquipmentSystem.totalPower(state, this.now()),
+      random: this.random,
+    });
+    ensureDay(this.state, this.now());
+  }
+
+  static formatNumber(n: number): string {
+    if (!Number.isFinite(n)) return '∞';
+    if (n >= 1e8) return (n / 1e8).toFixed(2) + '亿';
+    if (n >= 1e4) return (n / 1e4).toFixed(2) + '万';
+    return Math.floor(n).toLocaleString('en-US');
+  }
+
+  getPathConfig(): PathConfig {
+    return PATHS.find(p => p.id === this.state.path) ?? PATHS[0];
+  }
+
+  getRankName(): string {
+    return RANKS[Math.min(this.state.rank, RANKS.length - 1)];
+  }
+
+  getTotalPower(): number {
+    return EquipmentSystem.totalPower(this.state, this.now());
+  }
+
+  getIdleRate(): number {
+    return Math.floor(passiveRate(this.state, this.now()));
+  }
+
+  isLifeWarning(): boolean {
+    const life = this.lifecycle.getLifeView(this.state);
+    return life.low;
+  }
+
+  private isFree(): boolean {
+    return this.state.guide.done || this.state.guide.skipped;
+  }
+
+  private commit(): void {
+    ensureDay(this.state, this.now());
+    recomputeDerived(this.state);
+    this.state.last = this.now();
+    this.bus.emit('state:changed', this.state);
+  }
+
+  private pollGuide(): void {
+    GuideSystem.pollComplete(this.state);
+  }
+
+  private result(ok: boolean, message: string, gold = false): ActionResult {
+    this.pollGuide();
+    this.commit();
+    return { ok, message, gold };
+  }
+
+  switchTab(tab: TabId): void {
+    this.state.curTab = tab;
+    this.commit();
+  }
+
+  /** 活体每秒心跳；引导结束后才产出。寿元只结算到坐化时刻。 */
+  tickIdle(seconds = 1): void {
+    if (!this.isFree() || !Number.isFinite(seconds) || seconds <= 0 || this.state.zuo) return;
+    ensureDay(this.state, this.now());
+    const life = this.lifecycle.tick(this.state, seconds, this.now());
+    // 旧 tick 只让 life.on 控制寿元增长；关闭寿元不会连带停掉修为与资源产出。
+    const used = this.state.life.on ? life.seconds : seconds;
+    if (used > 0) {
+      this.state.exp += passiveRate(this.state, this.now()) * used;
+      const stone = (stoneRate(this.state) + fieldPerSec(this.state)) * used;
+      this.state.stone += stone;
+      this.state.stats.stoneEarned = (this.state.stats.stoneEarned || 0) + stone;
+      this.state.ore += minePerSec(this.state, this.now()) * used;
+      const hunt = HuntSystem.tick(this.state, used, this.getTotalPower(), this.random);
+      AdventureSystem.appendMany(this.state, hunt.messages);
+    }
+    NpcSystem.tick(this.state, this.now());
+    this.pollGuide();
+    this.commit();
+  }
+
+  clickGuideBar(): boolean {
+    const changed = GuideSystem.advanceClick(this.state);
+    if (changed) this.commit();
+    return changed;
+  }
+
+  skipGuide(): void {
+    GuideSystem.skip(this.state);
+    this.commit();
+  }
+
+  canBreakthrough(): boolean {
+    const s = this.state;
+    return !s.zuo && s.rank < TOP_RANK && s.exp >= s.need && s.secludeUntil <= this.now();
+  }
+
+  getBreakthroughChance(): number {
+    return breakChanceFinal(this.state, { now: this.now() });
+  }
+
+  /* ===== 洞府模块 ===== */
+
+  sitAndMeditate(): ActionResult {
+    const s = this.state;
+    ensureDay(s, this.now());
+    if (s.zuo) return { ok: false, message: '此身已坐化，当入轮回。' };
+    if (s.acts.sit >= BAL.actLimit.sit) return { ok: false, message: '今日吐纳次数已用完，明日再来。' };
+    s.acts.sit++;
+    s.stats.sit = (s.stats.sit || 0) + 1;
+    let message = '';
+    if (s.acts.sit === 1) {
+      const wisdom = wisdomGainAt(s, WISDOM.wisdomSit);
+      s.wisdom += wisdom;
+      message = `每日首坐，悟道值 +${wisdom}。`;
+    }
+    const guide = GUIDE_STEPS[s.guide.step - 1];
+    const raw = guide?.id === 'sit'
+      ? needOf(s.rank) * 0.5
+      : Math.max(expRate(s, this.now()) * 10, needOf(s.rank) * 0.002) * fateSitMult(s);
+    const gain = addActiveExp(s, raw, this.now());
+    this.pollGuide();
+    this.commit();
+    return { ok: true, gold: true, message: `${message}吐纳一炷香，修为 +${GameEngine.formatNumber(gain)}` };
+  }
+
+  breakthrough(opts: BreakOptions = {}): ActionResult {
+    const before = this.getTotalPower();
+    const r = breakthrough(this.state, { ...opts, now: this.now(), rng: this.random });
+    if (!r.ok) return r;
+    this.pollGuide();
+    this.commit();
+    if (!r.success) {
+      return {
+        ok: true,
+        message: `${r.message}失败祝福 +${Math.round(WISDOM.failStep * 100)}%，顿悟 +${r.insightGain}，悟道值 +${r.wisdomGain}。`,
+      };
+    }
+    return {
+      ok: true,
+      gold: true,
+      message: r.message,
+      modal: {
+        stamp: '破境成功',
+        title: r.message,
+        delta: `战力 ${GameEngine.formatNumber(before)} → ${GameEngine.formatNumber(this.getTotalPower())}`,
+        body: `丹田灵气骤然凝实，寿元上限 ${r.lifeBefore} → ${r.lifeAfter}。你又向前迈出一步。`,
+      },
+    };
+  }
+
+  interactPlot(plotIdx: number): ActionResult {
+    const s = this.state;
+    if (!Number.isInteger(plotIdx) || plotIdx < 0 || plotIdx > 2) return { ok: false, message: '无效灵田。' };
+    if (s.plots[plotIdx] === 0) {
+      s.plots[plotIdx] = 1;
+      this.pollGuide();
+      this.commit();
+      return { ok: true, message: '已播下青灵草，再次点击收获。' };
+    }
+    if (s.plots[plotIdx] === 1) {
+      s.plots[plotIdx] = 0;
+      s.herb += 2;
+      s.stats.farmN = (s.stats.farmN || 0) + 1;
+      this.pollGuide();
+      this.commit();
+      return { ok: true, gold: true, message: '收获青灵草 ×2。' };
+    }
+    s.plots[plotIdx] = 0;
+    this.commit();
+    return { ok: true, message: '灵田已整理。' };
+  }
+
+  eatBreakPill(): ActionResult {
+    return this.eatDan('dan1');
+  }
+
+  eatDan(itemId: string): ActionResult {
+    const s = this.state;
+    const dan = DAN_BY_ID[itemId] || RV4_DAN_BY_ID[itemId];
+    if (!dan) return { ok: false, message: '此物不可服食。' };
+    if (InventorySystem.count(s, itemId) <= 0) return { ok: false, message: `储物袋中暂无【${dan.name}】。` };
+    if (s.zuo) return { ok: false, message: '此身已坐化，丹药无缘。' };
+    const until = this.now() + BAL.pillDur * 1000;
+    let message = '';
+    if (dan.fam === 'po') {
+      const gain = addActiveExp(s, expRate(s, this.now()) * dan.exp, this.now());
+      s.pillUntil = until;
+      s.pillBonus = dan.buff;
+      message = `服下${dan.name}，修为 +${GameEngine.formatNumber(gain)}，破境成功率 +${Math.round(dan.buff * 100)}%。`;
+    } else if (dan.fam === 'jl') {
+      s.danExp = { mult: dan.mult, until };
+      message = `服食${dan.name}，${danEffectText(dan)}。`;
+    } else if (dan.fam === 'ct') {
+      s.danPow = { pct: dan.pct, until };
+      message = `服食${dan.name}，${danEffectText(dan)}。`;
+    } else {
+      s.danGain = { pct: dan.pct, until };
+      message = `服食${dan.name}，${danEffectText(dan)}。`;
+    }
+    InventorySystem.remove(s, itemId, 1);
+    ensureDay(s, this.now());
+    s.day.dec.grow = 1;
+    this.pollGuide();
+    this.commit();
+    return { ok: true, gold: true, message };
+  }
+
+  refinePill(): ActionResult {
+    return this.craftItem('alchemy', 'dan1');
+  }
+
+  private materialCount(id: string): number {
+    if (id === 'stone') return this.state.stone;
+    const key = MAT_COUNTERS[id as keyof typeof MAT_COUNTERS];
+    return key ? Math.max(0, this.state[key]) : InventorySystem.count(this.state, id);
+  }
+
+  private materialTake(id: string, n: number): void {
+    if (id === 'stone') {
+      this.state.stone = Math.max(0, this.state.stone - n);
+      return;
+    }
+    const key = MAT_COUNTERS[id as keyof typeof MAT_COUNTERS];
+    if (key) this.state[key] = Math.max(0, this.state[key] - n);
+    else InventorySystem.remove(this.state, id, n);
+  }
+
+  private materialGive(id: string, n: number): void {
+    if (id === 'stone') {
+      this.state.stone += n;
+      return;
+    }
+    const key = MAT_COUNTERS[id as keyof typeof MAT_COUNTERS];
+    if (key) this.state[key] += n;
+    else InventorySystem.add(this.state, id, ITEMS[id]?.n, n);
+  }
+
+  private masteryLevel(bld: 'alchemy' | 'forge'): number {
+    return bld === 'alchemy' ? this.state.mastery.alchemyLv : this.state.mastery.forgeLv;
+  }
+
+  private masteryExp(bld: 'alchemy' | 'forge'): number {
+    return bld === 'alchemy' ? this.state.mastery.alchemyExp : this.state.mastery.forgeExp;
+  }
+
+  private gainMasteryExp(bld: 'alchemy' | 'forge', tier: number, success: boolean): void {
+    const lvKey = bld === 'alchemy' ? 'alchemyLv' : 'forgeLv';
+    const expKey = bld === 'alchemy' ? 'alchemyExp' : 'forgeExp';
+    this.state.mastery[expKey] += 10 * (tier || 1) * (success ? 1 : 0.30);
+    while (this.state.mastery[lvKey] < MASTERY_MAX && this.state.mastery[expKey] >= MASTERY_EXP[this.state.mastery[lvKey] - 1]) {
+      this.state.mastery[expKey] -= MASTERY_EXP[this.state.mastery[lvKey] - 1];
+      this.state.mastery[lvKey]++;
+    }
+    if (this.state.mastery[lvKey] >= MASTERY_MAX) this.state.mastery[expKey] = 0;
+  }
+
+  /** 炼丹/炼器共用旧结算；当前 UI 只暴露下品破境丹入口。 */
+  craftItem(bld: 'alchemy' | 'forge', recipeId: string): ActionResult {
+    const s = this.state;
+    const rec = RECIPES[recipeId];
+    if (!rec || rec.bld !== bld) return { ok: false, message: '配方有误。' };
+    const tier = rec.tier || 1;
+    const level = bld === 'alchemy' ? s.dan : s.forge;
+    if (level < rec.reqLv) return { ok: false, message: `【${rec.name}】需${bld === 'alchemy' ? '炼丹房' : '炼器坊'} ${rec.reqLv} 级。` };
+    if (this.masteryLevel(bld) < (rec.reqM || 1)) return { ok: false, message: `【${rec.name}】需匠道 ${rec.reqM || 1} 阶。` };
+    if (rec.soul && Number(s.rv4Souls[rec.out]) > 0) return { ok: false, message: '已持有此兽魂，无需重复炼制。' };
+    if (bld === 'forge' && rec.outLv && !rec.rv4 && artSeg(s, (rec.fam || 'lq') as ArtFamily) >= rec.outLv) {
+      return { ok: false, message: '已持有同阶或更高法宝，无需回炉。' };
+    }
+    if (bld === 'alchemy' && !InventorySystem.canAccept(s, rec.out)) return { ok: false, message: '储物袋已满，先腾出位置。' };
+    for (const mat of rec.mats) {
+      if (this.materialCount(mat.t) < mat.n) return { ok: false, message: `${ITEMS[mat.t]?.n || mat.t}不足，需要 ${mat.n}。` };
+    }
+    const rate = Math.min(0.95, rec.rate + level * 0.02 + (this.masteryLevel(bld) - 1) * 0.01 + (bld === 'alchemy' ? dtCraftPct(s) / 100 + fateAlchemyBonus(s) : 0));
+    rec.mats.forEach(mat => this.materialTake(mat.t, mat.n));
+    const success = this.random() < rate;
+    if (success) {
+      if (rec.out === 'weapon') {
+        s.weapon = rec.outLv || 1;
+      } else if (rec.out === 'art') {
+        const fam = rec.fam || 'lq';
+        if (fam === 'lq') s.weapon = rec.outLv || 1;
+        else s.art[fam as keyof typeof s.art] = rec.outLv || 1;
+      } else if (rec.soul) {
+        s.rv4Souls[rec.out] = 1;
+      } else {
+        InventorySystem.add(s, rec.out, ITEMS[rec.out]?.n || rec.name, 1);
+        if (bld === 'alchemy') s.stats.craftPill = (s.stats.craftPill || 0) + 1;
+      }
+    } else {
+      const refundRate = bld === 'alchemy' ? Math.min(1, 0.30 + dtRefundPct(s) / 100) : 0.30;
+      rec.mats.forEach(mat => {
+        if (mat.t === 'stone') return;
+        const n = Math.floor(mat.n * refundRate);
+        if (n > 0) this.materialGive(mat.t, n);
+      });
+    }
+    s.alchemyN = (s.alchemyN || 0) + (bld === 'alchemy' ? 1 : 0);
+    this.gainMasteryExp(bld, tier, success);
+    this.commit();
+    return {
+      ok: true,
+      gold: success,
+      message: success ? `炼制成功，获得【${rec.name}】。` : `炼制失败，已返还部分非灵石材料（成功率 ${Math.round(rate * 100)}%）。`,
+    };
+  }
+
+  private enhanceMaterial(): string | null {
+    const lv = this.state.weaponLv;
+    if (lv < BAL.enhanceMatFrom) return null;
+    if (lv < 10) return 'boss_core';
+    if (lv < 15) return 'boss_pearl';
+    if (lv < 20) return 'boss_feather';
+    return 'boss_heart';
+  }
+
+  forgeWeapon(): ActionResult {
+    const s = this.state;
+    if (s.weapon <= 0) return { ok: false, message: '尚无法宝，请先炼器。' };
+    if (s.weaponLv >= BAL.enhanceMax) return { ok: false, message: '法宝已强化至 +20。' };
+    const ore = Math.max(1, Math.ceil((BAL.enhanceOreBase + BAL.enhanceOreStep * s.weaponLv) * (1 - dtOreDisc(s) / 100)));
+    const stone = Math.floor(needOf(s.rank) * BAL.enhanceStoneK * Math.pow(BAL.enhanceStoneR, s.weaponLv));
+    const mat = this.enhanceMaterial();
+    if (s.ore < ore || s.stone < stone || (mat && InventorySystem.count(s, mat) < 1)) {
+      return { ok: false, message: `强化需矿石 ${ore}、灵石 ${stone}${mat ? `、【${ITEMS[mat]?.n}】1` : ''}。` };
+    }
+    s.ore -= ore;
+    s.stone -= stone;
+    if (mat) InventorySystem.remove(s, mat, 1);
+    s.stats.enhance = (s.stats.enhance || 0) + 1;
+    const guaranteed = s.weaponBless >= BAL.enhanceBlessMax;
+    const chance = guaranteed
+      ? 1
+      : Math.min(1, Math.max(BAL.enhanceMinChance, 1 - s.weaponLv * BAL.enhanceFailPer) + dtEnhPct(s) / 100);
+    const success = guaranteed || this.random() < chance;
+    if (success) {
+      s.weaponLv++;
+      s.weaponBless = 0;
+    } else {
+      s.weaponBless++;
+    }
+    this.commit();
+    return {
+      ok: true,
+      gold: success,
+      message: success ? `强化成功，本命法宝 +${s.weaponLv}。` : `强化失败，祝福 ${s.weaponBless}/${BAL.enhanceBlessMax}，满值必成。`,
+    };
+  }
+
+  upgradeBuilding(id: 'cave' | 'field' | 'mine' | 'dan' | 'forge'): ActionResult {
+    const s = this.state;
+    const max = id === 'cave' ? BAL.caveMax : id === 'field' || id === 'mine' ? BAL.fieldMax : 10;
+    const cfg = id === 'cave'
+      ? { k: BAL.caveK, r: BAL.caveCostR, name: '洞府' }
+      : id === 'dan' || id === 'forge'
+        ? { k: 0.20, r: 1.35, name: id === 'dan' ? '炼丹房' : '炼器坊', mat: id === 'dan' ? 'herb' : 'ore', base: id === 'dan' ? 25 : 20, step: id === 'dan' ? 30 : 25 }
+        : { k: BAL.fieldK, r: BAL.fieldCostR, name: id === 'field' ? '灵田' : '矿脉' };
+    if (s[id] >= max) return { ok: false, message: `${cfg.name}已满级。` };
+    const cost = Math.floor(needOf(s.rank) * cfg.k * Math.pow(cfg.r, s[id]));
+    const matN = 'mat' in cfg ? (cfg.base ?? 0) + (cfg.step ?? 0) * s[id] : 0;
+    const mat = 'mat' in cfg ? cfg.mat : '';
+    if (s.stone < cost || (mat && this.materialCount(mat) < matN)) {
+      return { ok: false, message: `灵石不足（需 ${cost}）${mat ? `，或${ITEMS[mat]?.n || mat}不足（需 ${matN}）` : ''}。` };
+    }
+    s.stone -= cost;
+    if (mat) this.materialTake(mat, matN);
+    s[id]++;
+    this.commit();
+    return { ok: true, gold: true, message: `${cfg.name}升至 ${s[id]} 级。` };
+  }
+
+  hatchOrTogglePet(): ActionResult {
+    const s = this.state;
+    if (s.pets.length > 0) return { ok: true, message: '灵兽正在随行护道。' };
+    const r = PetSystem.hatch(s, 0);
+    if (!r.ok) return { ok: false, message: this.petFailureText(r.reason) };
+    this.commit();
+    return { ok: true, gold: true, message: `灵兽【${BEAST_BY_ID[r.bid]?.name || r.bid}】破壳出战，战力 +${r.delta}。` };
+  }
+
+  feedPet(index: number): ActionResult {
+    const r = PetSystem.feed(this.state, index, this.now());
+    if (!r.ok) return { ok: false, message: this.petFailureText(r.reason) };
+    this.commit();
+    return { ok: true, gold: r.levelUps > 0, message: `喂养灵兽，经验 +${r.expGain}${r.levelUps ? `，升级 +${r.levelUps}` : ''}。` };
+  }
+
+  private petFailureText(reason: string): string {
+    const messages: Record<string, string> = {
+      'missing-egg': '暂无可孵化的妖兽蛋。', 'invalid-egg': '妖兽蛋有误。',
+      'pet-slots-full': '灵兽槽位已满。', 'not-enough-stone': '灵石不足。',
+      'missing-pet': '灵兽有误。', 'max-level': '灵兽已满级。',
+      'not-enough-herb': '灵草不足。', 'max-slots': '灵兽槽位已满。',
+    };
+    return messages[reason] || '当前无法操作灵兽。';
+  }
+
+  /* ===== 城镇模块 ===== */
+
+  towerPower(floor: number): number {
+    return floor === 1 ? 12 * POW_K : Math.floor(BAL.towerBase * Math.pow(BAL.towerG, floor - 1));
+  }
+
+  startTowerBattle(): BattleState {
+    this.battle = { active: true, floor: this.state.towerMax + 1, meHp: 100, foeHp: 100 };
+    return this.battle;
+  }
+
+  attackTowerFoe(useSkill: boolean): ActionResult {
+    if (this.state.zuo) return { ok: false, message: '此身已坐化，当入轮回。' };
+    if (!this.battle.active || this.battle.floor !== this.state.towerMax + 1) this.startTowerBattle();
+    const floor = this.battle.floor;
+    const need = this.towerPower(floor);
+    const power = this.getTotalPower();
+    if (power < need) {
+      this.battle.active = false;
+      return { ok: false, message: `第 ${floor} 层守卫战力 ${GameEngine.formatNumber(need)}，你仅 ${GameEngine.formatNumber(power)}。` };
+    }
+    ensureDay(this.state, this.now());
+    this.state.day.dec.risk = 1;
+    const mat = floor % 5 === 0 ? 'mat_core' : 'mat_bone';
+    const stoneReward = Math.floor(needOf(this.state.rank) * (0.6 + floor * 0.08));
+    const times = floor % 10 === 0 ? 2 : 1;
+    const stone = stoneReward * times;
+    this.state.stone += stone;
+    this.state.stats.stoneEarned = (this.state.stats.stoneEarned || 0) + stone;
+    let materials = 0;
+    for (let i = 0; i < times; i++) {
+      if (InventorySystem.add(this.state, mat, ITEMS[mat]?.n, 1).ok) materials++;
+    }
+    const extras: string[] = [];
+    const boss = floor % 10 === 0 ? TOWER_BOSS_DROP[Math.min(5, floor / 10)] : null;
+    if (boss) {
+      let n = 0;
+      for (let i = 0; i < boss.n; i++) if (InventorySystem.add(this.state, boss.id, ITEMS[boss.id]?.n, 1).ok) n++;
+      if (n) extras.push(`${ITEMS[boss.id]?.n}×${n}`);
+    }
+    const first = floor > this.state.towerMax;
+    if (first) {
+      this.state.towerMax = floor;
+      const equip = TOWER_EQUIP_DROP[floor];
+      if (equip && !EquipmentSystem.ownsEquip(this.state, equip) && InventorySystem.add(this.state, equip, ITEMS[equip]?.n, 1).ok) {
+        extras.push(`首通装备【${ITEMS[equip]?.n}】`);
+      }
+      NpcSystem.remember(this.state, 'cuijiu', `你登塔破了第 ${floor} 层`, 'combat', this.now());
+      NpcSystem.queueVisit(this.state, 'cuijiu', 'congrats_max', '听闻你破了塔中纪录。老朽守塔几十年，少见这样的身手。', this.now());
+    }
+    this.battle.active = false;
+    this.pollGuide();
+    this.commit();
+    return {
+      ok: true,
+      gold: true,
+      message: `第 ${floor} 层告破，灵石 +${stone}，${ITEMS[mat]?.n}×${materials}${extras.length ? '，' + extras.join('、') : ''}。${useSkill ? `本命绝技「${this.getPathConfig().skill}」镇住塔灵。` : ''}`,
+    };
+  }
+
+  upgradeGong(): ActionResult {
+    const s = this.state;
+    const gong = GONGS.find(g => g.id === 'gong1')!;
+    if (s.gong1 >= gong.max) return { ok: false, message: '引气诀已满级。' };
+    const cost = gongCost(s, 'gong1');
+    if (s.stone < cost) return { ok: false, message: `灵石不足，参悟引气诀需 ${cost}。` };
+    s.stone -= cost;
+    s.gong1++;
+    this.commit();
+    return { ok: true, gold: true, message: `引气诀升至 Lv.${s.gong1}。` };
+  }
+
+  claimBounty(idx: number): ActionResult {
+    ensureDay(this.state, this.now());
+    const it = TOWN_BOUNTIES[idx];
+    if (!it || this.state.townBountyDone[idx]) return { ok: false, message: '该悬赏已领取。' };
+    if (this.state.zuo) return { ok: false, message: '此身已坐化，当入轮回。' };
+    this.state.townBountyDone[idx] = true;
+    this.state.stone += it.stone;
+    this.state.stats.stoneEarned = (this.state.stats.stoneEarned || 0) + it.stone;
+    if (it.exp) addActiveExp(this.state, it.exp, this.now());
+    if (it.herb) this.state.herb += it.herb;
+    this.commit();
+    return { ok: true, gold: true, message: `悬赏完成，灵石 +${it.stone}。` };
+  }
+
+  drinkTea(): ActionResult {
+    const s = this.state;
+    ensureDay(s, this.now());
+    if (s.townTeaDrank) return { ok: false, message: '今日已在松风茶肆品茗。' };
+    s.townTeaDrank = true;
+    const gain = addActiveExp(s, Math.max(expRate(s, this.now()) * 60, needOf(s.rank) * 0.01), this.now());
+    this.commit();
+    return { ok: true, gold: true, message: `品清虚云雾茶，修为 +${GameEngine.formatNumber(gain)}。` };
+  }
+
+  getMarketView(): MarketRow[] {
+    return MarketSystem.view(this.state);
+  }
+
+  buyFromMarket(id: string): ActionResult {
+    const r = MarketSystem.buy(this.state, id);
+    return this.result(r.ok, r.message, r.ok);
+  }
+
+  sellToMarket(id: string): ActionResult {
+    const r = MarketSystem.sell(this.state, id);
+    return this.result(r.ok, r.message, r.ok);
+  }
+
+  /* ===== 历练、垫刀与轮回转世 ===== */
+
+  huntBeast(): ActionResult {
+    const r = HuntSystem.startStrongest(this.state, this.getTotalPower());
+    if (!r.ok) return r;
+    AdventureSystem.append(this.state, r.message);
+    return this.result(true, r.message, true);
+  }
+
+  stopHunt(): ActionResult {
+    const r = HuntSystem.stop(this.state);
+    if (r.ok) AdventureSystem.append(this.state, r.message);
+    return this.result(r.ok, r.message);
+  }
+
+  padTribulationFail(): ActionResult {
+    const s = this.state;
+    if (!this.isFree()) return { ok: false, message: '太虚引路尚未结束。' };
+    if (s.rank > 8) return { ok: false, message: '淬炼只适用于炼气期。' };
+    if (s.failBonus >= WISDOM.failCap) return { ok: false, message: '失败祝福已达三成上限。' };
+    s.failBonus = Math.min(WISDOM.failCap, s.failBonus + WISDOM.failStep);
+    const message = `道心淬炼，下次渡劫失败祝福 +${Math.round(s.failBonus * 100)}%。`;
+    AdventureSystem.append(s, message);
+    return this.result(true, message, true);
+  }
+
+  getExploreView(): ExploreView {
+    const hunt = HuntSystem.view(this.state, this.getTotalPower());
+    const fortuneMult = fortuneMultiplier(this.state);
+    return {
+      ...hunt,
+      failBonus: this.state.failBonus,
+      canPad: this.isFree() && !this.state.zuo && this.state.rank <= 8 && this.state.failBonus < WISDOM.failCap,
+      fortuneMult,
+      fortuneText: `气运机缘 ×${fortuneMult.toFixed(2)}`,
+      logs: AdventureSystem.getLogs(this.state),
+    };
+  }
+
+  claimStory(): ActionResult {
+    const now = this.now();
+    const available = StorySystem.available(this.state, now);
+    if (!available) return { ok: false, message: '当前章回尚未达到领取条件。' };
+    const r = StorySystem.claim(this.state, available.node.id, now);
+    if (r.status !== 'claimed') return { ok: false, message: '章回领取失败。' };
+    this.commit();
+    const rewards = r.rewards.map(x => `${x.name} +${x.n}`).join('、');
+    return { ok: true, gold: true, message: `记下【${r.node?.name}】${rewards ? '，' + rewards : ''}。` };
+  }
+
+  getStoryView(): StoryView {
+    const now = this.now();
+    const story = StorySystem.view(this.state, now);
+    const current = story.current;
+    const life = this.lifecycle.getLifeView(this.state);
+    const available = !!current?.canClaim;
+    return {
+      text: current
+        ? `${current.chapter}\n【${current.node.name}】${current.node.text}\n\n${current.status === 'lock' ? '前章未记。' : current.canClaim ? '此段可记。' : current.node.hint || `进度 ${current.progressText}`}`
+        : '五卷轮回录已尽，后续山河留待你亲自落笔。',
+      lifeText: Number.isFinite(life.max) ? `寿元 ${life.left}/${life.max} 年 · 年庚 ${life.age}` : '仙寿无尽',
+      lowLife: life.low,
+      generation: this.state.gen,
+      dao: this.state.dao,
+      lifeProgress: Number.isFinite(life.max) ? Math.max(0, Math.min(1, life.left / life.max)) : 1,
+      rankText: `${this.getRankName()} · 修为 ${Math.floor(this.state.exp)} / ${this.state.need}`,
+      rankProgress: Math.max(0, Math.min(1, this.state.exp / this.state.need)),
+      historyText: this.state.legacy.hist.length
+        ? this.state.legacy.hist.slice(0, 3).map(h => `第${h.gen}世 · ${RANKS[h.rank] || '凡俗'} · ${h.age}年`).join('\n')
+        : '尚无前世留痕。',
+      relicText: this.state.legacy.relic ? `轮回遗物：${ITEMS[this.state.legacy.relic]?.n || this.state.legacy.relic}` : '轮回遗物：尚无',
+      canClaim: available,
+      claimText: current ? `记下 · ${current.node.name}` : '全卷已记',
+      canSitOut: !this.state.zuo && life.on && Number.isFinite(life.max),
+      canReincarnate: this.state.rank >= TOP_RANK || !!this.state.zuo,
+    };
+  }
+
+  sitOut(): ActionResult {
+    if (!this.lifecycle.getLifeView(this.state).on || !Number.isFinite(this.lifecycle.getLifeView(this.state).max)) {
+      return { ok: false, message: '仙寿无尽，无需坐化。' };
+    }
+    if (!this.lifecycle.sitOut(this.state, this.now())) return { ok: false, message: '此身已经坐化。' };
+    this.dialog = { ...EMPTY_DIALOG, options: [], topics: [] };
+    this.commit();
+    return { ok: true, gold: true, message: '你安然坐化，可选一件遗物带入下一世。' };
+  }
+
+  reincarnate(): ActionResult {
+    const active = !this.state.zuo;
+    const r = this.lifecycle.reincarnate(this.state, this.now(), active);
+    if (!r.ok) {
+      return { ok: false, message: r.reason === 'rank-too-low' ? '唯有飞升后方可主动转世。' : '此身尚未坐化。' };
+    }
+    this.battle.active = false;
+    this.state.curTab = 'cave';
+    this.dialog = { ...EMPTY_DIALOG, options: [], topics: [] };
+    AdventureSystem.clear(this.state);
+    AdventureSystem.append(this.state, `前世入册，开启第 ${r.generation} 世修行。`);
+    this.commit();
+    return {
+      ok: true,
+      gold: true,
+      message: `开启第 ${r.generation} 世修行，灵根【${rootOf(this.state).name}】${r.relic ? `，遗物【${ITEMS[r.relic]?.n || r.relic}】已入袋` : ''}。`,
+      modal: {
+        stamp: '轮回转世',
+        title: `开启第 ${r.generation} 世修行`,
+        delta: `永久修炼 +${this.state.legacyPct}%${r.daoGain ? ` · 道韵 +${r.daoGain}` : ''}`,
+        body: '前尘入册，法宝与产业归零。你带着一缕印记，再入人间。',
+      },
+    };
+  }
+
+  /* ===== 识人录与装备 ===== */
+
+  private relationshipText(npcId: NpcId, result?: NpcActionResult): string {
+    if (npcId === 'taixu') return '太虚真人 · 引路';
+    const st = this.state.npcs[npcId];
+    return `好感 ${st.rel} · 关系阶 ${st.stage} · 见闻 ${st.heard.length}/${npcId === 'stele' ? 5 : 6}${result?.relDelta != null ? ` · 本次 ${result.relDelta >= 0 ? '+' : ''}${result.relDelta}` : ''}`;
+  }
+
+  private applyNpcResult(npcId: NpcId, result: NpcActionResult): void {
+    if (!result.ok) {
+      this.dialog = { ...this.dialog, npcId, text: result.text.text };
+      this.commit();
+      return;
+    }
+    this.dialog = {
+      npcId,
+      text: result.text.text,
+      options: result.options || [],
+      topics: result.topics || [],
+      event: result.event || null,
+      selectedTopicId: result.topicId || null,
+      relationshipText: this.relationshipText(npcId, result),
+    };
+    this.pollGuide();
+    this.commit();
+  }
+
+  talkToNpc(npcId: NpcId): ActionResult {
+    const r = NpcSystem.talk(this.state, npcId, this.now());
+    this.applyNpcResult(npcId, r);
+    return { ok: r.ok, message: r.text.text, gold: r.ok };
+  }
+
+  chooseNpcOption(npcId: NpcId, key: string): ActionResult {
+    const r = NpcSystem.choose(this.state, npcId, key, this.now());
+    if (r.ok && r.kind === 'first') {
+      const next = NpcSystem.talk(this.state, npcId, this.now());
+      this.dialog = {
+        npcId,
+        text: `${r.text.text}\n\n${next.text.text}`,
+        options: next.options || [],
+        topics: next.topics || [],
+        event: next.event || null,
+        selectedTopicId: null,
+        relationshipText: this.relationshipText(npcId, r),
+      };
+      this.pollGuide();
+      this.commit();
+    } else {
+      this.applyNpcResult(npcId, r);
+    }
+    return { ok: r.ok, message: r.text.text, gold: r.ok };
+  }
+
+  closeNpcDialog(): void {
+    this.dialog = { ...EMPTY_DIALOG, options: [], topics: [] };
+    this.commit();
+  }
+
+  selectNpcTopic(npcId: NpcId, topicId: string): void {
+    const topic = this.dialog.topics.find(x => x.id === topicId);
+    if (!topic) return;
+    this.dialog = {
+      ...this.dialog,
+      text: topic.blockHint || topic.lockHint || topic.lines.map(x => x.text).join('\n'),
+      options: topic.options,
+      event: this.dialog.event,
+      selectedTopicId: topicId,
+    };
+    this.commit();
+  }
+
+  activateNpcTopic(npcId: NpcId, topicId: string): ActionResult {
+    const topic = this.dialog.topics.find(x => x.id === topicId);
+    if (!topic) return { ok: false, message: '当前没有这个话题。' };
+    if (!topic.available) {
+      this.selectNpcTopic(npcId, topicId);
+      return { ok: false, message: topic.blockHint || topic.lockHint || '这个话题尚未开启。' };
+    }
+    if (npcId === 'cuijiu') return this.chooseNpcOption(npcId, topic.key);
+    this.selectNpcTopic(npcId, topicId);
+    return { ok: true, message: topic.lines.map(x => x.text).join('\n') };
+  }
+
+  equipSlot(slot: EquipSlot): ActionResult {
+    const r = EquipmentSystem.slotTap(this.state, slot);
+    if (!r.ok) return { ok: false, message: '该槽位没有可穿戴装备。' };
+    this.commit();
+    return { ok: true, gold: true, message: `${r.delta >= 0 ? '战力 +' : '战力 '}${r.delta}。` };
+  }
+
+  getRoleView(): RoleView {
+    const s = this.state;
+    const equipped = (['weapon', 'armor', 'accessory'] as const).map(slot => {
+      const id = s.equipment[slot];
+      return `${slot === 'weapon' ? '兵器' : slot === 'armor' ? '护具' : '饰物'}：${id ? ITEMS[id]?.n || id : '空'}`;
+    }).join('\n');
+    const npcText = `太虚：${s.guide.done || s.guide.skipped ? '已引路' : '引路中'}\n沈碑：好感 ${s.npcs.stele.rel} · 见闻 ${s.npcs.stele.heard.length}/5\n崔九：${s.story.claimed['1-4'] ? `好感 ${s.npcs.cuijiu.rel} · 见闻 ${s.npcs.cuijiu.heard.length}/6` : '尚未结识'}`;
+    const fates = s.fateIds
+      .map(id => FATE_POOL.find(fate => fate.id === id))
+      .filter((fate): fate is (typeof FATE_POOL)[number] => !!fate);
+    const apt = calculateAptitudes(s.path, fates);
+    return {
+      bodyText: `${s.name} · ${this.getPathConfig().name}\n${this.getRankName()} · 灵根【${rootOf(s).name}】\n战力 ${GameEngine.formatNumber(this.getTotalPower())}\n丹田 ${Math.floor(s.exp)} / ${s.need}`,
+      equipmentText: `本命法宝 +${s.weaponLv} · 祝福 ${s.weaponBless}/${BAL.enhanceBlessMax}\n${equipped}`,
+      npcText,
+      aptitudeText: `根骨 ${apt.root} · 悟性 ${apt.comprehension}\n气运 ${apt.fortune} · 道心 ${apt.mind}`,
+      fateText: fates.length ? fates.map(fate => `${fate.name}（${fate.desc}）`).join('\n') : '尚无命格',
+      npcUnread: NpcSystem.visitQueue(s).length > 0,
+      taixuAvailable: true,
+      steleAvailable: !s.zuo,
+      cuijiuAvailable: !s.zuo && !!s.story.claimed['1-4'],
+      dialog: {
+        ...this.dialog,
+        options: [...this.dialog.options],
+        topics: this.dialog.topics.map(t => ({ ...t, options: [...t.options] })),
+        event: this.dialog.event ? { ...this.dialog.event, options: [...this.dialog.event.options] } : null,
+      },
+    };
+  }
+
+  getBagCapacity(): number {
+    return bagCapacity(this.state);
+  }
+}

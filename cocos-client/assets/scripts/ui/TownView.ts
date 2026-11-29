@@ -1,0 +1,86 @@
+import { _decorator, Component, Button, Label } from 'cc';
+import { GameApp } from './GameApp';
+import { PaperModalLayer } from './PaperModalLayer';
+
+const { ccclass, property } = _decorator;
+
+/**
+ * 清虚观仙镇视图：镇妖塔、藏经阁、坊市、宗门、除妖悬赏、松风茶肆与底部实时播报条。
+ */
+@ccclass('TownView')
+export class TownView extends Component {
+  @property(Label) towerFloorLabel: Label | null = null;
+  @property(Label) gongLevelLabel: Label | null = null;
+  @property(Label) tickerLabel: Label | null = null;
+  @property(Button) bountyButton: Button | null = null;
+  @property(Label) bountyLabel: Label | null = null;
+  @property(Button) marketButton: Button | null = null;
+  @property(Button) sectButton: Button | null = null;
+  @property(Button) steleButton: Button | null = null;
+
+  private unsub: (() => void) | null = null;
+
+  onEnable(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    this.unsub = engine.bus.on('state:changed', () => this.refresh());
+    this.refresh();
+  }
+
+  onDisable(): void {
+    this.unsub?.();
+    this.unsub = null;
+  }
+
+  onClickTowerSkill(): void {
+    const res = GameApp.instance?.engine.attackTowerFoe(true);
+    if (res && this.tickerLabel) this.tickerLabel.string = `[镇妖] ${res.message}`;
+  }
+
+  onClickUpgradeGong(): void {
+    const res = GameApp.instance?.engine.upgradeGong();
+    if (res && this.tickerLabel) this.tickerLabel.string = `[藏经] ${res.message}`;
+  }
+
+  onClickDrinkTea(): void {
+    const res = GameApp.instance?.engine.drinkTea();
+    if (res && this.tickerLabel) this.tickerLabel.string = `[茶肆] ${res.message}`;
+  }
+
+  onClickBounty(): void {
+    const engine = GameApp.instance?.engine;
+    const idx = engine?.state.townBountyDone.findIndex(x => !x) ?? -1;
+    if (!engine || idx < 0) return;
+    const res = engine.claimBounty(idx);
+    if (this.tickerLabel) this.tickerLabel.string = `[悬赏] ${res.message}`;
+  }
+
+  onClickMarket(): void {
+    PaperModalLayer.showMarket();
+  }
+
+  onClickSect(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    PaperModalLayer.show('清虚宗门', `${engine.getRankName()} · ${engine.getPathConfig().name}\n引气诀 Lv.${engine.state.gongLv}\n\n藏经阁可参悟功法；宗门委托与经营暂未开放。`);
+  }
+
+  onClickStele(): void {
+    GameApp.instance?.engine.switchTab('role');
+    GameApp.instance?.engine.talkToNpc('stele');
+  }
+
+  protected refresh(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    if (this.towerFloorLabel) {
+      this.towerFloorLabel.string = `已通 ${engine.state.towerMax} 层`;
+    }
+    if (this.gongLevelLabel) {
+      this.gongLevelLabel.string = `引气诀 Lv.${engine.state.gongLv}`;
+    }
+    const pending = engine.state.townBountyDone.filter(x => !x).length;
+    if (this.bountyButton) this.bountyButton.interactable = pending > 0 && !engine.state.zuo;
+    if (this.bountyLabel) this.bountyLabel.string = pending > 0 ? `待办悬赏 ${pending} 件` : '今日悬赏已毕';
+  }
+}

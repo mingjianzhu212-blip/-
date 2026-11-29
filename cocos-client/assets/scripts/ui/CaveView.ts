@@ -1,0 +1,115 @@
+import { _decorator, Component, Button, Label, Sprite, Color } from 'cc';
+import { THEME_COLORS } from '../data/ThemeTokens';
+import { GUIDE_STEPS } from '../data/GameConfigs';
+import { ART_PORTRAITS } from '../core/ArtRegistry';
+import { GameApp } from './GameApp';
+import { PaperModalLayer } from './PaperModalLayer';
+import { CocosArtLoader } from './CocosArtLoader';
+
+const { ccclass, property } = _decorator;
+
+/**
+ * 洞府修炼室视图：丹田太极灵环（Filled Sprite）、吐纳打坐、朱砂破境大印。
+ */
+@ccclass('CaveView')
+export class CaveView extends Component {
+  @property(Sprite) dantianRingFill: Sprite | null = null;
+  @property(Sprite) heroPortrait: Sprite | null = null;
+  @property(Label) dantianStatusLabel: Label | null = null;
+  @property(Button) breakButton: Button | null = null;
+  @property(Label) failBonusBadge: Label | null = null;
+  @property(Label) fieldLabel: Label | null = null;
+  @property(Label) workshopLabel: Label | null = null;
+  @property(Label) feedbackLabel: Label | null = null;
+  @property(Label) bagLabel: Label | null = null;
+  @property(Button) bagButton: Button | null = null;
+  @property(Button) fieldButton: Button | null = null;
+  @property(Button) refineButton: Button | null = null;
+  @property(Button) upgradeDanButton: Button | null = null;
+  @property(Button) forgeButton: Button | null = null;
+  @property(Button) hatchButton: Button | null = null;
+
+  private unsub: (() => void) | null = null;
+  private portraitSex = '';
+
+  onEnable(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    this.unsub = engine.bus.on('state:changed', () => this.refresh());
+    this.refresh();
+  }
+
+  onDisable(): void {
+    this.unsub?.();
+    this.unsub = null;
+  }
+
+  onClickSit(): void {
+    GameApp.instance?.engine.sitAndMeditate();
+  }
+
+  onClickBreakthrough(): void {
+    GameApp.instance?.engine.breakthrough();
+  }
+
+  private action(method: 'interactPlot' | 'refinePill' | 'upgradeBuilding' | 'forgeWeapon' | 'hatchOrTogglePet'): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    const result = method === 'interactPlot'
+      ? engine.interactPlot(GUIDE_STEPS[engine.state.guide.step - 1]?.id === 'field'
+        ? 0
+        : (engine.state.plots.findIndex(x => x === 0) >= 0 ? engine.state.plots.findIndex(x => x === 0) : 0))
+      : method === 'upgradeBuilding' ? engine.upgradeBuilding('dan') : engine[method]();
+    if (this.feedbackLabel) this.feedbackLabel.string = result.message;
+  }
+
+  onClickField(): void { this.action('interactPlot'); }
+  onClickRefine(): void { this.action('refinePill'); }
+  onClickUpgradeDan(): void { this.action('upgradeBuilding'); }
+  onClickForge(): void { this.action('forgeWeapon'); }
+  onClickHatch(): void { this.action('hatchOrTogglePet'); }
+  onClickBag(): void { PaperModalLayer.showBag(); }
+
+  protected refresh(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    const s = engine.state;
+    if (this.heroPortrait && this.portraitSex !== s.sex) {
+      this.portraitSex = s.sex;
+      const key = s.sex === 'f' ? ART_PORTRAITS.female : ART_PORTRAITS.male;
+      void CocosArtLoader.shared.apply(this.heroPortrait, key);
+    }
+    const ratio = Math.min(1, s.exp / s.need);
+    const full = s.exp >= s.need;
+
+    if (this.dantianRingFill) {
+      this.dantianRingFill.type = Sprite.Type.FILLED;
+      this.dantianRingFill.fillType = Sprite.FillType.RADIAL;
+      this.dantianRingFill.fillRange = ratio;
+      this.dantianRingFill.color = new Color().fromHEX(
+        full ? THEME_COLORS.GOLD_BRIGHT : THEME_COLORS.JADE
+      );
+    }
+    if (this.dantianStatusLabel) {
+      const pct = Math.floor(ratio * 100);
+      this.dantianStatusLabel.string = full
+        ? `灵气已满溢（${pct}%）· 速点破境`
+        : `丹田灵气 ${Math.floor(s.exp)} / ${s.need}（${pct}%）`;
+    }
+    if (this.breakButton) this.breakButton.interactable = engine.canBreakthrough();
+    if (this.failBonusBadge) {
+      this.failBonusBadge.node.active = s.failBonus > 0;
+      this.failBonusBadge.string = `+${Math.round(s.failBonus * 100)}%`;
+    }
+    if (this.fieldLabel) this.fieldLabel.string = `灵田 ${s.plots.filter(x => x === 1).length} 生长 / ${s.plots.filter(x => x === 2).length} 成熟 · 灵草 ${s.herb}`;
+    if (this.workshopLabel) this.workshopLabel.string = `炼丹房 ${s.dan} 级 · 炼器坊 ${s.forge} 级 · 法宝 +${s.weaponLv}`;
+    if (this.bagLabel) this.bagLabel.string = `储物袋 ${s.bag.length}/${engine.getBagCapacity()} · 矿石 ${s.ore}`;
+    const alive = !s.zuo;
+    if (this.fieldButton) this.fieldButton.interactable = alive;
+    if (this.refineButton) this.refineButton.interactable = alive && s.dan >= 1;
+    if (this.upgradeDanButton) this.upgradeDanButton.interactable = alive && s.dan < 10;
+    if (this.forgeButton) this.forgeButton.interactable = alive && s.weapon > 0;
+    if (this.hatchButton) this.hatchButton.interactable = alive && s.pets.length === 0;
+    if (this.bagButton) this.bagButton.interactable = alive;
+  }
+}

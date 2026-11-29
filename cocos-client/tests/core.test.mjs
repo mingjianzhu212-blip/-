@@ -1,0 +1,159 @@
+import { ROOT, SCRIPTS_ROOT, fs, path, test, assert, loadTsModule } from './helpers.mjs';
+
+const makeEngine = (fateIds = ['f9', 'f9', 'f9']) => {
+  const { GameEngine } = loadTsModule('core/GameEngine.ts');
+  const { createInitialState } = loadTsModule('core/GameState.ts');
+  return new GameEngine(createInitialState({ fateIds }), { random: () => 0, now: () => Date.UTC(2026, 10, 29, 12) });
+};
+
+test('创角：四大道途数值、三槽独立锁与重骰去重', () => {
+  const { CreationLogic } = loadTsModule('core/CreationLogic.ts');
+  const { PATHS } = loadTsModule('data/GameConfigs.ts');
+  assert.deepEqual(PATHS.map(p => p.apt), [[84,74,78],[66,76,94],[90,82,64],[92,80,68]]);
+  const c = new CreationLogic();
+  for (let i = 0; i < 3; i++) assert.equal(c.toggleLock(i), true);
+  const before = [...c.fates];
+  c.rerollFates(() => 0.5);
+  assert.deepEqual(c.fates, before, '全部锁定时重骰必须原样保留');
+  assert.equal(c.toggleLock(-1), false);
+  assert.equal(c.toggleLock(3), false);
+  c.toggleLock(0); c.toggleLock(1); c.toggleLock(2);
+  for (let i = 0; i < 20; i++) {
+    c.rerollFates(() => ((i * 37) % 97) / 97);
+    assert.equal(new Set(c.fates.map(f => f.id)).size, 3);
+  }
+});
+
+test('引导：新档为 2/8，八步真实操作贯通并持久化完成状态', () => {
+  const { GuideSystem } = loadTsModule('core/GuideSystem.ts');
+  const { SaveManager, MemoryStorage } = loadTsModule('core/SaveManager.ts');
+  const { GUIDE_STEPS } = loadTsModule('data/GameConfigs.ts');
+  const e = makeEngine();
+  assert.equal(GUIDE_STEPS.length, 8);
+  assert.equal(e.state.guideStep, 2);
+  assert.equal(e.state.guideCompleted, false);
+  assert.equal(e.state.guide.completed, undefined);
+  assert.equal(e.clickGuideBar(), true);
+  assert.equal(e.state.guideStep, 3);
+  assert.equal(e.clickGuideBar(), false, '动作拍不能点引导条跳过');
+  e.sitAndMeditate();
+  assert.equal(e.state.guideStep, 3);
+  e.sitAndMeditate();
+  assert.equal(e.state.rank, 0);
+  assert.equal(e.state.guideStep, 4);
+  e.breakthrough();
+  assert.equal(e.state.rank, 1);
+  assert.equal(e.state.guideStep, 5);
+  e.interactPlot(0);
+  assert.equal(e.state.guideStep, 5, '播种后仍需收获');
+  e.interactPlot(0);
+  assert.equal(e.state.herb, 2);
+  assert.equal(e.state.guideStep, 6);
+  assert.equal(e.state.bag.filter(x => x.t === 'dan1').reduce((n,x) => n + x.q, 0), 1);
+  e.eatBreakPill();
+  assert.equal(e.state.guideStep, 7);
+  assert.equal(e.state.curTab, 'town');
+  e.attackTowerFoe(true);
+  assert.equal(e.state.towerMax, 1);
+  assert.ok(e.state.stone > 120);
+  assert.equal(e.state.guideStep, 8);
+  assert.equal(e.state.curTab, 'role');
+  e.talkToNpc('stele');
+  assert.equal(e.state.guideCompleted, true);
+  assert.equal(GuideSystem.getViewState(e.state).visible, false);
+  const storage = new MemoryStorage();
+  const save = new SaveManager(storage);
+  save.save(e.state);
+  const loaded = save.load();
+  assert.equal(loaded.guideStep, 8);
+  assert.equal(loaded.guideCompleted, true);
+  assert.equal(save.storageKey, undefined);
+  assert.equal(SaveManager.STORAGE_KEY, 'jiuxiao_wendao_cocos_client_v1');
+});
+
+test('吐纳与破境：失败积累垫刀，成功清空祝福', () => {
+  const { needOf, WISDOM } = loadTsModule('data/ProgressionData.ts');
+  const { breakthrough } = loadTsModule('core/TribulationSystem.ts');
+  const { createInitialState } = loadTsModule('core/GameState.ts');
+  const s = createInitialState({ fateIds: ['f9','f9','f9'] });
+  s.guide.done = true;
+  s.exp = needOf(s.rank);
+  const fail = breakthrough(s, { rng: () => 0.999999, now: 0 });
+  assert.equal(fail.success, false);
+  assert.equal(s.failBonus, WISDOM.failStep);
+  assert.ok(s.exp < s.need);
+  s.exp = needOf(s.rank);
+  const win = breakthrough(s, { rng: () => 0, now: 0 });
+  assert.equal(win.success, true);
+  assert.equal(s.rank, 1);
+  assert.equal(s.failBonus, 0);
+});
+
+test('灵田与丹药：同一块田播种收获，丹药入袋可服食', () => {
+  const e = makeEngine();
+  e.interactPlot(1);
+  assert.equal(e.state.plots[1], 1);
+  e.interactPlot(1);
+  assert.equal(e.state.plots[1], 0);
+  assert.equal(e.state.stats.farmN, 1);
+  e.state.bag.push({ t: 'dan1', n: '下品破境丹', q: 1 });
+  const result = e.eatDan('dan1');
+  assert.equal(result.ok, true);
+  assert.equal(e.state.bag.some(x => x.t === 'dan1'), false);
+  assert.ok(e.state.pillBonus > 0);
+});
+
+test('轮回转世：飞升主动转世、道韵、历史、遗物与前世残影留痕', () => {
+  const { LifecycleSystem } = loadTsModule('core/LifecycleSystem.ts');
+  const { createInitialState } = loadTsModule('core/GameState.ts');
+  const { TOP_RANK } = loadTsModule('data/GameConfigs.ts');
+  const s = createInitialState({ fateIds: ['f2','f9','f9'] });
+  s.rank = TOP_RANK;
+  s.guide.done = true;
+  s.equipment.weapon = 'eq_qingfeng';
+  const life = new LifecycleSystem();
+  const r = life.reincarnate(s, 1000, true);
+  assert.equal(r.ok, true);
+  assert.equal(r.generation, 1);
+  assert.equal(r.daoGain, 1);
+  assert.equal(s.dao, 1);
+  assert.equal(s.rank, 0);
+  assert.equal(s.legacy.gens, 1);
+  assert.equal(s.legacy.hist.length, 1);
+  assert.equal(s.bag.some(x => x.t === 'eq_qingfeng'), true);
+  assert.match(s.worldFoot, /前世残影/);
+});
+
+test('气运：明确倍率接入破境、修炼、悟道、战力、打坐与炼丹', () => {
+  const { createInitialState } = loadTsModule('core/GameState.ts');
+  const { expRate, combatPower, wisdomGainAt } = loadTsModule('core/ProgressionMath.ts');
+  const { breakChanceParts } = loadTsModule('core/TribulationSystem.ts');
+  const base = createInitialState({ fateIds: ['f9','f9','f9'] });
+  const withFate = ids => createInitialState({ fateIds: ids });
+  const exp = withFate(['f3','f9','f9']);
+  assert.ok(Math.abs(expRate(exp, 0) / expRate(base, 0) - 1.25) < 1e-9);
+  const pow = withFate(['f6','f9','f9']);
+  assert.ok(Math.abs(combatPower(pow) / combatPower(base) - 1.12) < 1e-9);
+  const brk = withFate(['f1','f9','f9']);
+  assert.ok(Math.abs((breakChanceParts(brk).raw - breakChanceParts(base).raw) - 0.08) < 1e-9);
+  const wisdom = withFate(['f5','f9','f9']);
+  assert.equal(wisdomGainAt(wisdom, 10), Math.floor(wisdomGainAt(base, 10) * 1.2));
+  const { GameEngine } = loadTsModule('core/GameEngine.ts');
+  const sit = (fates) => {
+    const s = createInitialState({ fateIds: fates }); s.guide.done = true;
+    return new GameEngine(s, { random: () => 0, now: () => 0 }).sitAndMeditate();
+  };
+  const sitBase = makeEngine(); sitBase.state.guide.done = true;
+  const sitFate = makeEngine(['f8','f9','f9']); sitFate.state.guide.done = true;
+  sitBase.sitAndMeditate(); sitFate.sitAndMeditate();
+  assert.ok(Math.abs(sitFate.state.exp / sitBase.state.exp - 1.18) < 0.01);
+  const craft = (fates) => {
+    const s = createInitialState({ fateIds: fates }); s.guide.done = true;
+    s.dan = 1; s.herb = 20; s.stone = 200;
+    const e = new GameEngine(s, { random: () => 0.93, now: () => 0 });
+    e.craftItem('alchemy', 'dan1');
+    return s.bag.some(x => x.t === 'dan1');
+  };
+  assert.equal(craft(['f7','f9','f9']), true);
+  assert.equal(craft(['f9','f9','f9']), false);
+});

@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noImplicitAny": false,
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@data/*": ["assets/scripts/data/*"],
+      "@core/*": ["assets/scripts/core/*"],
+      "@ui/*": ["assets/scripts/ui/*"]
+    }
+  },
+  "include": ["assets/scripts/**/*.ts", "types/**/*.d.ts"]
+}

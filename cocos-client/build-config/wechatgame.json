@@ -1,0 +1,14 @@
+{
+  "platform": "wechatgame",
+  "outputName": "jiuxiao-wendao-wechat",
+  "outputPath": "build/wechatgame",
+  "orientation": "portrait",
+  "remoteServerAddress": "",
+  "wechatgame": {
+    "appid": "touristappid",
+    "orientation": "portrait",
+    "deviceOrientation": "portrait",
+    "showStatusBar": false,
+    "subpackages": []
+  }
+}
