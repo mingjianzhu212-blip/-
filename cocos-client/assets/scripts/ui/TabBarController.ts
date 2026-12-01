@@ -54,7 +54,7 @@ export class TabBarController extends Component {
     this.refresh();
   }
 
-  /** 将平庸长方形底栏升级为古木鎏金导航栏 + 彩墨仙侠页签图标。 */
+  /** 清雅宣纸底栏（去除厚重棕金页游雕花框），仅留细金上线与统一青玉工笔五图标。 */
   private setupNavDockAndIcons(): void {
     if (this.styled || typeof UITransform !== 'function') return;
     this.styled = true;
@@ -62,10 +62,29 @@ export class TabBarController extends Component {
     const transEnum = (Button as unknown as { Transition?: { SCALE?: number } }).Transition;
     const dockSp = this.node.getComponent(Sprite);
     if (dockSp) {
-      dockSp.type = Sprite.Type.SIMPLE;
-      if (sizeModeEnum?.CUSTOM !== undefined) (dockSp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
       dockSp.color = new Color(255, 255, 255, 255);
-      void applySprite(dockSp, ART_MANIFEST.ui.navDock);
+      dockSp.spriteFrame = null;
+      dockSp.enabled = false;
+    }
+    if (typeof Graphics === 'function') {
+      let cleanDock = this.node.getChildByName('CleanPaperDock');
+      if (!cleanDock) {
+        cleanDock = new Node('CleanPaperDock');
+        cleanDock.layer = this.node.layer;
+        cleanDock.addComponent(UITransform).setContentSize(750, 114);
+        this.node.addChild(cleanDock);
+        (cleanDock as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
+      }
+      const g = cleanDock.getComponent(Graphics) ?? cleanDock.addComponent(Graphics);
+      g.clear();
+      g.fillColor = new Color(250, 246, 237, 245);
+      g.roundRect(-375, -56, 750, 112, 0);
+      g.fill();
+      g.strokeColor = new Color(204, 188, 156, 165);
+      g.lineWidth = 1.4;
+      g.moveTo(-375, 55);
+      g.lineTo(375, 55);
+      g.stroke();
     }
     this.tabIcons = [];
     TAB_BAR_ITEMS.forEach((item, index) => {

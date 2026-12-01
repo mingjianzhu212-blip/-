@@ -112,6 +112,8 @@ export const ART_MANIFEST = {
     icHerb: 'art/ui/ic_herb/spriteFrame',
     icOre: 'art/ui/ic_ore/spriteFrame',
     icPower: 'art/ui/ic_power/spriteFrame',
+    avatarFemale: 'art/ui/avatar_female/spriteFrame',
+    avatarMale: 'art/ui/avatar_male/spriteFrame',
     bldPagoda: 'art/ui/bld_pagoda/spriteFrame',
     bldXiu: 'art/ui/bld_xiu/spriteFrame',
     bldMarket: 'art/ui/bld_market/spriteFrame',

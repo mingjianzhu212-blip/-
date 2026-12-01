@@ -166,7 +166,81 @@ function drawPlaque(parent: Node, name: string, w: number, h: number, x: number,
 }
 
 /**
- * 圆形青玉鎏金法印按钮：彻底替代平庸长方形，适合洞府丹房/营造/器室/灵兽/灵田等核心设施。
+ * 清雅无框浮空水墨图标（去页游重金属圆环，仅留淡云托与小楷铭文，让山水与留白自由呼吸）。
+ */
+export function applyAiryInkIconStyle(
+  btnNode: Node | null | undefined,
+  iconPath: string,
+  opts?: { iconSize?: number; labelText?: string },
+): void {
+  if (!btnNode || typeof UITransform !== 'function') return;
+  const iconSize = opts?.iconSize ?? 68;
+  hideRectBase(btnNode);
+  const ui = btnNode.getComponent(UITransform) ?? btnNode.addComponent(UITransform);
+  ui.setContentSize(iconSize + 36, iconSize + 38);
+
+  // 清除旧版重金属底座与白框名牌（若曾切换过样式）
+  for (const oldName of ['MedallionBase', 'MedallionPlaque', 'MedallionHalo']) {
+    const old = btnNode.getChildByName(oldName);
+    if (old) old.active = false;
+  }
+
+  // 极淡宣纸云晕（无硬边，衬出彩墨轮廓）
+  if (typeof Graphics === 'function') {
+    let mist = btnNode.getChildByName('AiryMist');
+    if (!mist) {
+      mist = new Node('AiryMist');
+      mist.layer = btnNode.layer;
+      btnNode.addChild(mist);
+    }
+    mist.setPosition(0, 12, 0);
+    const g = mist.getComponent(Graphics) ?? mist.addComponent(Graphics);
+    g.clear();
+    g.fillColor = new Color(252, 249, 241, 145);
+    g.circle(0, 0, iconSize * 0.54);
+    g.fill();
+    (mist as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
+    const pos = btnNode.getPosition();
+    attachAliveFloat(mist, { baseY: 12, ampY: 0, ampScale: 0.04, speed: 1.7, phase: (pos.y || 0) * 0.01 });
+  }
+
+  const iconSp = ensureChildSprite(btnNode, 'AiryIcon', iconSize, iconSize, 0, 14, 1);
+  void applySprite(iconSp, iconPath);
+  const posX = btnNode.getPosition().x || 0;
+  attachAliveFloat(iconSp.node, { baseY: 14, ampY: 3.0, ampScale: 0.016, speed: 2.0, phase: posX * 0.012 });
+
+  // 底部极轻宣纸墨签（无厚边框，微透融合山水）
+  if (typeof Graphics === 'function') {
+    let tag = btnNode.getChildByName('AiryTag');
+    if (!tag) {
+      tag = new Node('AiryTag');
+      tag.layer = btnNode.layer;
+      btnNode.addChild(tag);
+    }
+    tag.setPosition(0, -iconSize * 0.48, 0);
+    const tg = tag.getComponent(Graphics) ?? tag.addComponent(Graphics);
+    tg.clear();
+    tg.fillColor = new Color(252, 249, 241, 195);
+    tg.roundRect(-42, -12, 84, 24, 12);
+    tg.fill();
+    (tag as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(2);
+  }
+
+  const lbl = findButtonLabel(btnNode);
+  if (lbl && opts?.labelText) lbl.string = opts.labelText;
+  syncLabelNode(btnNode, {
+    x: 0,
+    y: -iconSize * 0.48,
+    w: 96,
+    h: 24,
+    fontSize: 18,
+    lineHeight: 22,
+    colorHex: THEME_COLORS.INK_PRIMARY,
+  });
+}
+
+/**
+ * 圆形青玉鎏金法印按钮（仅保留给核心法印或兼容调用）。
  */
 export function applyJadeMedallionStyle(
   btnNode: Node | null | undefined,
@@ -245,7 +319,7 @@ export function applyTownBuildingStyle(
   const ui = btnNode.getComponent(UITransform) ?? btnNode.addComponent(UITransform);
   ui.setContentSize(w, h);
 
-  // 建筑背后淡暖宣纸云托，让水墨飞檐层次分明
+  // 建筑背后无边框淡宣纸云晕，与山水自然融为一体
   if (typeof Graphics === 'function') {
     let mist = btnNode.getChildByName('BuildingMist');
     if (!mist) {
@@ -256,32 +330,48 @@ export function applyTownBuildingStyle(
     mist.setPosition(0, 14, 0);
     const g = mist.getComponent(Graphics) ?? mist.addComponent(Graphics);
     g.clear();
-    g.fillColor = new Color(250, 245, 232, 165);
-    g.circle(0, 0, iconSize * 0.54);
+    g.fillColor = new Color(252, 248, 238, 132);
+    g.circle(0, 0, iconSize * 0.52);
     g.fill();
-    g.strokeColor = new Color(198, 164, 104, 120);
-    g.lineWidth = 1.6;
-    g.circle(0, 0, iconSize * 0.54);
-    g.stroke();
     (mist as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
     const bp = btnNode.getPosition();
-    attachAliveFloat(mist, { baseY: 14, ampY: 0, ampScale: 0.045, speed: 1.7, phase: (bp.y || 0) * 0.012 });
+    attachAliveFloat(mist, { baseY: 14, ampY: 0, ampScale: 0.035, speed: 1.6, phase: (bp.y || 0) * 0.012 });
   }
 
   const bldSp = ensureChildSprite(btnNode, 'BuildingArt', iconSize, iconSize, 0, 18, 1);
   void applySprite(bldSp, bldPath);
   const bPos = btnNode.getPosition();
-  attachAliveFloat(bldSp.node, { baseY: 18, ampY: 2.4, ampScale: 0.015, speed: 1.85, phase: (bPos.x || 0) * 0.01 + (bPos.y || 0) * 0.01 });
+  attachAliveFloat(bldSp.node, { baseY: 18, ampY: 2.2, ampScale: 0.012, speed: 1.75, phase: (bPos.x || 0) * 0.01 + (bPos.y || 0) * 0.01 });
 
-  drawPlaque(btnNode, 'BuildingPlaque', Math.min(w - 10, 174), 34, 0, -40, '#FCF8EE', accentHex, 14, 2);
+  // 极简微透宣纸小牌（去厚重金框，仅留一丝细线与朱砂印点）
+  if (typeof Graphics === 'function') {
+    let plaque = btnNode.getChildByName('BuildingPlaque');
+    if (!plaque) {
+      plaque = new Node('BuildingPlaque');
+      plaque.layer = btnNode.layer;
+      btnNode.addChild(plaque);
+    }
+    const pw = Math.min(w - 30, 134);
+    plaque.setPosition(0, -40, 0);
+    const pg = plaque.getComponent(Graphics) ?? plaque.addComponent(Graphics);
+    pg.clear();
+    pg.fillColor = new Color(252, 249, 241, 212);
+    pg.roundRect(-pw / 2, -15, pw, 30, 15);
+    pg.fill();
+    const ac = new Color().fromHEX(accentHex);
+    pg.fillColor = new Color(ac.r, ac.g, ac.b, 200);
+    pg.circle(-pw / 2 + 13, 0, 3.2);
+    pg.fill();
+    (plaque as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(2);
+  }
 
   syncLabelNode(btnNode, {
-    x: 0,
+    x: 4,
     y: -40,
-    w: Math.min(w - 18, 166),
-    h: 30,
-    fontSize: 20,
-    lineHeight: 26,
+    w: Math.min(w - 36, 126),
+    h: 28,
+    fontSize: 19,
+    lineHeight: 24,
     colorHex: THEME_COLORS.INK_PRIMARY,
   });
 }
