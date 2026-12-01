@@ -1,8 +1,11 @@
 import { _decorator, Component, Button, Label, Node, Sprite, Color } from 'cc';
-import { THEME_COLORS } from '../data/ThemeTokens';
+import { ART_SCENES } from '../core/ArtRegistry';
+import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GUIDE_STEPS } from '../data/GameConfigs';
 import { ART_PATHS } from '../data/AssetPaths';
+import { applySprite } from './AssetLoader';
 import { GameApp } from './GameApp';
+import { GuqinAudio } from './GuqinAudio';
 import { PaperModalLayer } from './PaperModalLayer';
 import { CocosArtLoader } from './CocosArtLoader';
 import { InkMotion } from './InkMotion';
@@ -73,6 +76,7 @@ export class CaveView extends Component {
   }
 
   onClickSit(): void {
+    GuqinAudio.playWoodblock();
     const res = GameApp.instance?.engine.sitAndMeditate();
     if (res && this.feedbackLabel) this.feedbackLabel.string = res.message;
   }
@@ -83,12 +87,32 @@ export class CaveView extends Component {
     const isFree = engine.state.guide.done || engine.state.guide.skipped;
     const res = engine.breakthrough();
     if (this.feedbackLabel) this.feedbackLabel.string = res.message;
-    if (isFree && res.modal) {
+    if (res.ok) {
+      GuqinAudio.playBell(!!res.majorTribulation);
+    }
+    if (res.majorTribulation) {
+      this.playTribulationSkyEffect();
+    }
+    if ((isFree || res.majorTribulation) && res.modal) {
       PaperModalLayer.show(
         `${res.modal.stamp} · ${res.modal.title}`,
         `${res.modal.delta}\n\n${res.modal.body}`,
       );
     }
+  }
+
+  /** 大境界渡劫天象：短暂将洞府水墨天幕切换为九霄劫云，3.6 秒后云散复原。 */
+  private playTribulationSkyEffect(): void {
+    const bgNode = this.node.getChildByName('CaveBg') ?? this.node.children.find(c => c.getComponent(Sprite));
+    const bgSprite = bgNode?.getComponent(Sprite) ?? null;
+    if (!bgSprite) return;
+    void applySprite(bgSprite, ART_MANIFEST.bg.tribulation);
+    InkMotion.fadeIn(bgSprite.node, 0.3);
+    this.scheduleOnce?.(() => {
+      if (!bgSprite.isValid) return;
+      void CocosArtLoader.shared.apply(bgSprite, ART_SCENES.caveCultivation);
+      InkMotion.fadeIn(bgSprite.node, 0.35);
+    }, 3.6);
   }
 
   private action(method: 'interactPlot' | 'refinePill' | 'upgradeBuilding' | 'forgeWeapon' | 'hatchOrTogglePet'): void {
@@ -103,16 +127,25 @@ export class CaveView extends Component {
   }
 
   onClickField(): void { this.action('interactPlot'); }
-  onClickRefine(): void { this.action('refinePill'); }
+  onClickRefine(): void {
+    GuqinAudio.playScroll();
+    PaperModalLayer.showWorkshop('alchemy');
+  }
   onClickUpgradeDan(): void { this.action('upgradeBuilding'); }
-  onClickForge(): void { this.action('forgeWeapon'); }
+  onClickForge(): void {
+    GuqinAudio.playScroll();
+    PaperModalLayer.showWorkshop('forge');
+  }
   onClickHatch(): void {
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     const res = engine.state.pets.length > 0 ? engine.feedPet(0) : engine.hatchOrTogglePet();
     if (this.feedbackLabel) this.feedbackLabel.string = res.message;
   }
-  onClickBag(): void { PaperModalLayer.showBag(); }
+  onClickBag(): void {
+    GuqinAudio.playScroll();
+    PaperModalLayer.showBag();
+  }
 
   protected refresh(): void {
     const engine = GameApp.instance?.engine;
@@ -152,9 +185,9 @@ export class CaveView extends Component {
     if (this.bagLabel) this.bagLabel.string = `储物袋 ${s.bag.length}/${engine.getBagCapacity()} · 矿石 ${s.ore}`;
     const alive = !s.zuo;
     if (this.fieldButton) this.fieldButton.interactable = alive;
-    if (this.refineButton) this.refineButton.interactable = alive && s.dan >= 1;
+    if (this.refineButton) this.refineButton.interactable = alive;
     if (this.upgradeDanButton) this.upgradeDanButton.interactable = alive && s.dan < 10;
-    if (this.forgeButton) this.forgeButton.interactable = alive && s.weapon > 0;
+    if (this.forgeButton) this.forgeButton.interactable = alive;
     if (this.hatchButton) {
       this.hatchButton.interactable = alive && (s.pets.length > 0 || s.eggs.length > 0);
       const lbl = this.hatchButton.node.getComponent(Label)

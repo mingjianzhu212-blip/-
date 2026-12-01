@@ -63,13 +63,42 @@ import {
 } from './ProgressionMath';
 import { EQUIP_SLOTS, SLOT_NAME } from '../data/EquipmentData';
 import { StorySystem } from './StorySystem';
-import { breakthrough, breakChanceFinal, type BreakOptions } from './TribulationSystem';
+import {
+  breakthrough,
+  breakChanceFinal,
+  buildMajorTribulationReport,
+  isMajorTribulation,
+  type BreakOptions,
+} from './TribulationSystem';
 
 export interface ActionResult {
   ok: boolean;
   message: string;
   gold?: boolean;
+  majorTribulation?: boolean;
   modal?: { stamp: string; title: string; delta: string; body: string };
+}
+
+export interface WorkshopRecipeEntry {
+  recipeId: string;
+  name: string;
+  reqLv: number;
+  ratePct: number;
+  matsText: string;
+  canCraft: boolean;
+  unlocked: boolean;
+  note: string;
+}
+
+export interface WorkshopView {
+  bld: 'alchemy' | 'forge';
+  title: string;
+  headerText: string;
+  upgradeText: string;
+  canUpgrade: boolean;
+  enhanceText: string;
+  canEnhance: boolean;
+  recipes: WorkshopRecipeEntry[];
 }
 
 export interface BattleState {
@@ -276,6 +305,11 @@ export class GameEngine {
     return breakChanceFinal(this.state, { now: this.now() });
   }
 
+  /** 当前下一阶是否为跨越式大境界天劫。 */
+  isNextMajorTribulation(): boolean {
+    return isMajorTribulation(this.state.rank);
+  }
+
   /* ===== 洞府模块 ===== */
 
   sitAndMeditate(): ActionResult {
@@ -303,14 +337,48 @@ export class GameEngine {
 
   breakthrough(opts: BreakOptions = {}): ActionResult {
     const before = this.getTotalPower();
+    const major = isMajorTribulation(this.state.rank);
+    const targetRank = this.state.rank + 1;
     const r = breakthrough(this.state, { ...opts, now: this.now(), rng: this.random });
     if (!r.ok) return r;
     this.pollGuide();
     this.commit();
+    const after = this.getTotalPower();
     if (!r.success) {
       return {
         ok: true,
+        majorTribulation: major,
         message: `${r.message}失败祝福 +${Math.round(WISDOM.failStep * 100)}%，顿悟 +${r.insightGain}，悟道值 +${r.wisdomGain}。`,
+        modal: major
+          ? buildMajorTribulationReport({
+              targetRank,
+              success: false,
+              powerBeforeText: GameEngine.formatNumber(before),
+              powerAfterText: GameEngine.formatNumber(after),
+              lifeBefore: r.lifeBefore,
+              lifeAfter: r.lifeAfter,
+              failBonusPct: Math.round(this.state.failBonus * 100),
+              insightGain: r.insightGain,
+            })
+          : undefined,
+      };
+    }
+    if (major) {
+      return {
+        ok: true,
+        gold: true,
+        majorTribulation: true,
+        message: r.message,
+        modal: buildMajorTribulationReport({
+          targetRank: this.state.rank,
+          success: true,
+          powerBeforeText: GameEngine.formatNumber(before),
+          powerAfterText: GameEngine.formatNumber(after),
+          lifeBefore: r.lifeBefore,
+          lifeAfter: r.lifeAfter,
+          failBonusPct: 0,
+          insightGain: 0,
+        }),
       };
     }
     return {
@@ -320,7 +388,7 @@ export class GameEngine {
       modal: {
         stamp: '破境成功',
         title: r.message,
-        delta: `战力 ${GameEngine.formatNumber(before)} → ${GameEngine.formatNumber(this.getTotalPower())}`,
+        delta: `战力 ${GameEngine.formatNumber(before)} → ${GameEngine.formatNumber(after)}`,
         body: `丹田灵气骤然凝实，寿元上限 ${r.lifeBefore} → ${r.lifeAfter}。你又向前迈出一步。`,
       },
     };
@@ -523,6 +591,92 @@ export class GameEngine {
     return this.craftItem('alchemy', 'dan1');
   }
 
+  /** 生成丹房或器室多配方宣纸卷轴视图（智能精选 4 阶最适用的丹方/器谱）。 */
+  getWorkshopView(bld: 'alchemy' | 'forge'): WorkshopView {
+    const s = this.state;
+    const lv = bld === 'alchemy' ? s.dan : s.forge;
+    const mLv = this.masteryLevel(bld);
+    const bldName = bld === 'alchemy' ? '炼丹房' : '炼器坊';
+    const upCost = lv >= 10 ? 0 : Math.floor(needOf(s.rank) * 0.20 * Math.pow(1.35, lv));
+    const upMatId = bld === 'alchemy' ? 'herb' : 'ore';
+    const upMatNeed = lv >= 10 ? 0 : (bld === 'alchemy' ? 25 + 30 * lv : 20 + 25 * lv);
+    const canUpgrade = !s.zuo && lv < 10 && s.stone >= upCost && this.materialCount(upMatId) >= upMatNeed;
+    const upgradeText = lv >= 10
+      ? `${bldName}已满级`
+      : `升${bld === 'alchemy' ? '丹房' : '器坊'}Lv.${lv + 1}·${upCost}石`;
+
+    const enhOre = Math.max(1, Math.ceil((BAL.enhanceOreBase + BAL.enhanceOreStep * s.weaponLv) * (1 - dtOreDisc(s) / 100)));
+    const enhStone = Math.floor(needOf(s.rank) * BAL.enhanceStoneK * Math.pow(BAL.enhanceStoneR, s.weaponLv));
+    const enhMat = this.enhanceMaterial();
+    const canEnhance = !s.zuo && s.weapon > 0 && s.weaponLv < BAL.enhanceMax &&
+      s.ore >= enhOre && s.stone >= enhStone && (!enhMat || InventorySystem.count(s, enhMat) >= 1);
+    const enhanceText = s.weapon <= 0
+      ? '先铸法宝再淬炼'
+      : s.weaponLv >= BAL.enhanceMax
+        ? '本命法宝已+20'
+        : `淬炼+${s.weaponLv + 1}·${enhOre}矿/${enhStone}石`;
+
+    const all = Object.values(RECIPES).filter(r => r.bld === bld);
+    all.sort((a, b) => (a.reqLv - b.reqLv) || ((a.tier || 1) - (b.tier || 1)));
+
+    let picked = all.filter(r => {
+      if (r.soul && Number(s.rv4Souls[r.out]) > 0) return false;
+      if (bld === 'forge' && r.outLv && !r.rv4 && artSeg(s, (r.fam || 'lq') as ArtFamily) >= r.outLv) return false;
+      return r.reqLv <= Math.max(2, lv + 1);
+    });
+    if (bld === 'alchemy') {
+      const preferredIds = ['dan1', 'jl1', 'ct1', 'dan2_core', 'dan2', 'jl2', 'dan3', 'dan4'];
+      const preferred = preferredIds
+        .map(id => RECIPES[id])
+        .filter((r): r is NonNullable<typeof r> => !!r && r.reqLv <= Math.max(2, lv + 2));
+      if (preferred.length >= 4) picked = preferred;
+    }
+    const shown = (picked.length ? picked : all).slice(0, 4);
+
+    const recipes: WorkshopRecipeEntry[] = shown.map(rec => {
+      const unlocked = lv >= rec.reqLv && mLv >= (rec.reqM || 1);
+      const matsEnough = rec.mats.every(m => this.materialCount(m.t) >= m.n);
+      const bagOk = bld !== 'alchemy' || InventorySystem.canAccept(s, rec.out);
+      const rate = Math.min(
+        0.95,
+        rec.rate + lv * 0.02 + (mLv - 1) * 0.01 + (bld === 'alchemy' ? dtCraftPct(s) / 100 + fateAlchemyBonus(s) : 0),
+      );
+      const matsText = rec.mats.map(m => {
+        const have = Math.floor(this.materialCount(m.t));
+        return `${this.materialName(m.t)} ${have}/${m.n}`;
+      }).join(' · ');
+      return {
+        recipeId: rec.recipeId,
+        name: rec.name,
+        reqLv: rec.reqLv,
+        ratePct: Math.round(rate * 100),
+        matsText,
+        canCraft: !s.zuo && unlocked && matsEnough && bagOk,
+        unlocked,
+        note: rec.note || '',
+      };
+    });
+
+    const headerText = `${bldName} Lv.${lv} · ${bld === 'alchemy' ? '丹道' : '器道'} ${mLv} 阶\n灵石 ${Math.floor(s.stone)} · 青灵草 ${Math.floor(s.herb)} · 玄铁矿 ${Math.floor(s.ore)}`;
+    return {
+      bld,
+      title: bld === 'alchemy' ? '清虚丹鼎谱' : '百炼器道谱',
+      headerText,
+      upgradeText,
+      canUpgrade,
+      enhanceText,
+      canEnhance,
+      recipes,
+    };
+  }
+
+  private materialName(id: string): string {
+    if (id === 'stone') return '灵石';
+    if (id === 'herb') return '青灵草';
+    if (id === 'ore') return '玄铁矿';
+    return ITEMS[id]?.n || id;
+  }
+
   private materialCount(id: string): number {
     if (id === 'stone') return this.state.stone;
     const key = MAT_COUNTERS[id as keyof typeof MAT_COUNTERS];
@@ -583,7 +737,7 @@ export class GameEngine {
     }
     if (bld === 'alchemy' && !InventorySystem.canAccept(s, rec.out)) return { ok: false, message: '储物袋已满，先腾出位置。' };
     for (const mat of rec.mats) {
-      if (this.materialCount(mat.t) < mat.n) return { ok: false, message: `${ITEMS[mat.t]?.n || mat.t}不足，需要 ${mat.n}。` };
+      if (this.materialCount(mat.t) < mat.n) return { ok: false, message: `${this.materialName(mat.t)}不足，需要 ${mat.n}。` };
     }
     const rate = Math.min(0.95, rec.rate + level * 0.02 + (this.masteryLevel(bld) - 1) * 0.01 + (bld === 'alchemy' ? dtCraftPct(s) / 100 + fateAlchemyBonus(s) : 0));
     rec.mats.forEach(mat => this.materialTake(mat.t, mat.n));
@@ -674,7 +828,7 @@ export class GameEngine {
     const matN = 'mat' in cfg ? (cfg.base ?? 0) + (cfg.step ?? 0) * s[id] : 0;
     const mat = 'mat' in cfg ? cfg.mat : '';
     if (s.stone < cost || (mat && this.materialCount(mat) < matN)) {
-      return { ok: false, message: `灵石不足（需 ${cost}）${mat ? `，或${ITEMS[mat]?.n || mat}不足（需 ${matN}）` : ''}。` };
+      return { ok: false, message: `灵石不足（需 ${cost}）${mat ? `，或${this.materialName(mat)}不足（需 ${matN}）` : ''}。` };
     }
     s.stone -= cost;
     if (mat) this.materialTake(mat, matN);

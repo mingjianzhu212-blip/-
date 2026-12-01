@@ -1,4 +1,4 @@
-import { RANKS, TOP_RANK } from '../data/GameConfigs';
+import { BIG_RANKS, RANKS, TOP_RANK } from '../data/GameConfigs';
 import { BAL, BREAK_GUARDS, SHOP_CFG, WISDOM, breakPillMeta, breakTierOf, gateCdMs, needOf } from '../data/ProgressionData';
 import { GameStateData, recomputeDerived } from './GameState';
 import { artBrkPct, affixBreak, breakImprintK, combatPowerBase, expRate, fateBreakBonus, lifeMax, passiveRate, pillBonus, rootOf, wisdomGainAt } from './ProgressionMath';
@@ -185,3 +185,53 @@ export function breakthrough(state: GameStateData, opts: BreakOptions = {}): Bre
 }
 
 export const guardMeta = (id: keyof typeof BREAK_GUARDS) => ({ id, ...BREAK_GUARDS[id] });
+
+/** 判断当前境界向下一层冲击是否属于跨越式大境界天劫（如炼气九层→筑基、筑基后期→金丹等）。 */
+export function isMajorTribulation(currentRank: number): boolean {
+  const next = (currentRank | 0) + 1;
+  return next > 0 && next <= TOP_RANK && BIG_RANKS.includes(next);
+}
+
+export interface TribulationScrollReport {
+  stamp: string;
+  title: string;
+  delta: string;
+  body: string;
+}
+
+/** 生成大境界渡劫三重天雷战报（纯数据推演，零 cc 依赖）。 */
+export function buildMajorTribulationReport(params: {
+  targetRank: number;
+  success: boolean;
+  powerBeforeText: string;
+  powerAfterText: string;
+  lifeBefore: number;
+  lifeAfter: number;
+  failBonusPct: number;
+  insightGain: number;
+}): TribulationScrollReport {
+  const realmName = RANKS[Math.min(params.targetRank, RANKS.length - 1)] ?? '新境';
+  if (params.success) {
+    const lifeAfterText = Number.isFinite(params.lifeAfter) ? `${params.lifeAfter}载` : '仙寿无尽';
+    return {
+      stamp: '九霄渡劫',
+      title: `雷尽云开 · 证道【${realmName}】`,
+      delta: `战力 ${params.powerBeforeText} → ${params.powerAfterText} · 寿元上限 ${params.lifeBefore} → ${lifeAfterText}`,
+      body: [
+        '第一重【玄冥罡风雷】：肉身硬撼雷弧，经脉尽洗凡尘；',
+        '第二重【赤霄焚心雷】：丹田真火迎击，灵台澄澈不摇；',
+        '第三重【紫微问心雷】：一念斩破迷障，漫天劫云化甘霖倒灌百骸！',
+      ].join('\n'),
+    };
+  }
+  return {
+    stamp: '渡劫受挫',
+    title: `劫雷淬体 · 止步【${realmName}】门前`,
+    delta: `下次渡劫祝福累计 +${params.failBonusPct}% · 顿悟 +${params.insightGain}`,
+    body: [
+      '第一重【玄冥罡风雷】：仗护身气机勉力抵住；',
+      '第二重【赤霄焚心雷】：气海翻涌，道基微裂；',
+      '第三重【紫微问心雷】：天威浩荡震散灵光，虽未破境，劫雷余韵已淬入骨髓，再聚气机必破此关！',
+    ].join('\n'),
+  };
+}

@@ -16,8 +16,18 @@ export class CavePanel extends CaveView {
     const engine = GameApp.instance?.engine;
     if (!engine || !this.breakthroughChanceLabel) return;
     const chance = engine.getBreakthroughChance();
-    this.breakthroughChanceLabel.string = `破境成功率 ${Math.round(chance * 100)}%`;
-    this.breakthroughChanceLabel.color = new Color().fromHEX(chance >= 0.5 ? THEME_COLORS.GOLD : THEME_COLORS.CINNABAR);
+    const major = engine.isNextMajorTribulation();
+    this.breakthroughChanceLabel.string = major
+      ? `⚡ 九霄天劫将至 · 渡劫率 ${Math.round(chance * 100)}%`
+      : `破境成功率 ${Math.round(chance * 100)}%`;
+    this.breakthroughChanceLabel.color = new Color().fromHEX(
+      major ? THEME_COLORS.CINNABAR : (chance >= 0.5 ? THEME_COLORS.GOLD : THEME_COLORS.CINNABAR),
+    );
     this.breakthroughChanceLabel.node.active = engine.state.rank < TOP_RANK && !engine.state.zuo;
+    if (this.breakButton) {
+      const btnLbl = this.breakButton.node.getComponent(Label)
+        ?? this.breakButton.node.getChildByName(`${this.breakButton.node.name}Text`)?.getComponent(Label);
+      if (btnLbl) btnLbl.string = major ? '引动天劫' : '破境';
+    }
   }
 }

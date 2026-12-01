@@ -2,6 +2,7 @@ import { _decorator, Component, Button, Label, Node, Color } from 'cc';
 import { GameEngine } from '../core/GameEngine';
 import { THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
+import { GuqinAudio } from './GuqinAudio';
 import { PaperModalLayer } from './PaperModalLayer';
 
 const { ccclass, property } = _decorator;
@@ -46,7 +47,10 @@ export class MainHudController extends Component {
     this.unsub = null;
   }
 
-  onClickBag(): void { PaperModalLayer.showBag(); }
+  onClickBag(): void {
+    GuqinAudio.playScroll();
+    PaperModalLayer.showBag();
+  }
 
   private refreshHud(): void {
     const engine = GameApp.instance?.engine;

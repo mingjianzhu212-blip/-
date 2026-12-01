@@ -5,6 +5,7 @@ import { TabId } from '../data/GameConfigs';
 import { THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
 import { CocosArtLoader } from './CocosArtLoader';
+import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
 
 const { ccclass, property } = _decorator;
@@ -63,6 +64,8 @@ export class TabBarController extends Component {
   }
 
   onSwitchTab(_ev: unknown, tab: string): void {
+    const idx = TAB_BAR_ITEMS.findIndex(item => item.id === tab);
+    GuqinAudio.playGuqin(idx >= 0 ? idx : 0);
     GameApp.instance?.engine.switchTab(tab as TabId);
   }
 

@@ -17,7 +17,7 @@ export class PaperModalLayer extends Component {
 
   static instance: PaperModalLayer | null = null;
 
-  private mode: 'none' | 'bag' | 'text' | 'market' | 'confirm' = 'none';
+  private mode: 'none' | 'bag' | 'text' | 'market' | 'confirm' | 'workshop' = 'none';
   private title = '';
   private body = '';
   private unsub: (() => void) | null = null;
@@ -26,6 +26,11 @@ export class PaperModalLayer extends Component {
   private equipButton: Button | null = null;
   private bagNotice = '';
   private marketNotice = '';
+  private workshopBld: 'alchemy' | 'forge' = 'alchemy';
+  private workshopNotice = '';
+  private workshopRecipeButtons: Array<{ button: Button; label: Label; recipeId: string }> = [];
+  private workshopUpgradeButton: { button: Button; label: Label } | null = null;
+  private workshopEnhanceButton: { button: Button; label: Label } | null = null;
   private marketActions: Array<{ button: Button; label: Label; id: string; action: 'buy' | 'sell' }> = [];
   private confirmAction: (() => void) | null = null;
   private confirmButtons: Array<{ button: Button; action: 'cancel' | 'confirm' }> = [];
@@ -35,6 +40,7 @@ export class PaperModalLayer extends Component {
     this.ensureEatButton();
     this.ensureMarketButtons();
     this.ensureConfirmButtons();
+    this.ensureWorkshopButtons();
   }
   onDestroy(): void { if (PaperModalLayer.instance === this) PaperModalLayer.instance = null; }
 
@@ -93,6 +99,16 @@ export class PaperModalLayer extends Component {
     modal.mode = 'market';
     modal.title = '清虚坊市';
     modal.marketNotice = '';
+    modal.refresh();
+  }
+
+  static showWorkshop(bld: 'alchemy' | 'forge'): void {
+    const modal = PaperModalLayer.instance;
+    if (!modal) return;
+    modal.mode = 'workshop';
+    modal.workshopBld = bld;
+    modal.title = bld === 'alchemy' ? '清虚丹鼎谱' : '百炼器道谱';
+    modal.workshopNotice = '';
     modal.refresh();
   }
 
@@ -214,6 +230,75 @@ export class PaperModalLayer extends Component {
     });
   }
 
+  private ensureWorkshopButtons(): void {
+    if (this.workshopRecipeButtons.length || !this.modalRoot) return;
+    const panel = this.modalRoot.getChildByPath('PaperPanel');
+    if (!panel) return;
+    for (let i = 0; i < 4; i++) {
+      const idx = i;
+      const made = this.makeButton(
+        panel,
+        `BtnWorkshopRecipe${i}`,
+        `开炉配方${i + 1}`,
+        i % 2 === 0 ? -150 : 150,
+        -118 - Math.floor(i / 2) * 58,
+        280,
+        50,
+        THEME_COLORS.JADE,
+        () => this.onWorkshopCraft(idx),
+      );
+      this.workshopRecipeButtons.push({ button: made.button, label: made.label, recipeId: '' });
+    }
+    this.workshopUpgradeButton = this.makeButton(
+      panel,
+      'BtnWorkshopUpgrade',
+      '升级工坊',
+      -150,
+      -242,
+      280,
+      50,
+      THEME_COLORS.GOLD,
+      () => this.onWorkshopUpgrade(),
+    );
+    this.workshopEnhanceButton = this.makeButton(
+      panel,
+      'BtnWorkshopEnhance',
+      '淬炼法宝',
+      150,
+      -242,
+      280,
+      50,
+      THEME_COLORS.CINNABAR,
+      () => this.onWorkshopEnhance(),
+    );
+  }
+
+  private onWorkshopCraft(slotIdx: number): void {
+    const engine = GameApp.instance?.engine;
+    const recipeId = this.workshopRecipeButtons[slotIdx]?.recipeId;
+    if (!engine || !recipeId) return;
+    const res = engine.craftItem(this.workshopBld, recipeId);
+    this.workshopNotice = res.message;
+    this.refresh();
+  }
+
+  private onWorkshopUpgrade(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    const id = this.workshopBld === 'alchemy' ? 'dan' : 'forge';
+    const res = engine.upgradeBuilding(id);
+    this.workshopNotice = res.message;
+    this.refresh();
+  }
+
+  private onWorkshopEnhance(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    const res = engine.forgeWeapon();
+    this.workshopNotice = res.message;
+    this.refresh();
+  }
+
   private onMarketAction(id: string, action: 'buy' | 'sell'): void {
     const engine = GameApp.instance?.engine;
     if (!engine) return;
@@ -259,6 +344,33 @@ export class PaperModalLayer extends Component {
         });
       }
     }
+    if (this.mode === 'workshop') {
+      const engine = GameApp.instance?.engine;
+      if (engine) {
+        const ws = engine.getWorkshopView(this.workshopBld);
+        this.title = ws.title;
+        const lines = ws.recipes.map((r, i) => {
+          const lockTag = r.unlocked ? `成丹率 ${r.ratePct}%` : `需 Lv.${r.reqLv}`;
+          return `${i + 1}.【${r.name}】(${lockTag})\n   ${r.matsText}`;
+        });
+        this.body = `${ws.headerText}\n\n${lines.join('\n')}${this.workshopNotice ? `\n\n${this.workshopNotice}` : ''}`;
+        this.workshopRecipeButtons.forEach((slot, idx) => {
+          const r = ws.recipes[idx];
+          slot.recipeId = r?.recipeId ?? '';
+          slot.button.node.active = !!r;
+          slot.button.interactable = !!r && r.canCraft;
+          if (r) slot.label.string = `${r.unlocked ? '炼' : '锁'}·${r.name.slice(0, 6)} ${r.ratePct}%`;
+        });
+        if (this.workshopUpgradeButton) {
+          this.workshopUpgradeButton.button.interactable = ws.canUpgrade;
+          this.workshopUpgradeButton.label.string = ws.upgradeText.slice(0, 14);
+        }
+        if (this.workshopEnhanceButton) {
+          this.workshopEnhanceButton.button.interactable = ws.canEnhance;
+          this.workshopEnhanceButton.label.string = ws.enhanceText.slice(0, 14);
+        }
+      }
+    }
     if (this.modalRoot) this.modalRoot.active = this.mode !== 'none';
     if (this.titleLabel) this.titleLabel.string = this.title;
     if (this.bodyLabel) this.bodyLabel.string = this.body;
@@ -285,6 +397,15 @@ export class PaperModalLayer extends Component {
     this.marketActions.forEach(action => {
       action.button.node.active = this.mode === 'market';
     });
+    if (this.mode !== 'workshop') {
+      this.workshopRecipeButtons.forEach(slot => { slot.button.node.active = false; });
+    }
+    if (this.workshopUpgradeButton) {
+      this.workshopUpgradeButton.button.node.active = this.mode === 'workshop';
+    }
+    if (this.workshopEnhanceButton) {
+      this.workshopEnhanceButton.button.node.active = this.mode === 'workshop' && this.workshopBld === 'forge';
+    }
     this.confirmButtons.forEach(action => {
       action.button.node.active = this.mode === 'confirm';
       action.button.interactable = this.mode === 'confirm';

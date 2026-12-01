@@ -2,6 +2,7 @@ import { _decorator, Color, Component, Button, Label, Node } from 'cc';
 import { GameEngine } from '../core/GameEngine';
 import { THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
+import { GuqinAudio } from './GuqinAudio';
 import { PaperModalLayer } from './PaperModalLayer';
 
 const { ccclass, property } = _decorator;
@@ -80,6 +81,7 @@ export class TownView extends Component {
   }
 
   onClickMarket(): void {
+    GuqinAudio.playScroll();
     PaperModalLayer.showMarket();
   }
 

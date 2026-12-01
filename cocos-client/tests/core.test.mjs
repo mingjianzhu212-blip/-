@@ -332,3 +332,69 @@ test('云渊山水奇遇：寻访机缘触发天机/寻常奖励、写入奇遇�
   assert.ok(engine.getExploreView().logs.some(line => line.includes('奇遇') || line.includes('机缘')));
   assert.equal(engine.state.bag.some(x => x.t === 'dan1'), true);
 });
+
+test('大境界渡劫演出：炼气九层冲筑基识别为天劫，无论成败均生成三重天雷战报', () => {
+  const { createInitialState, recomputeDerived } = loadTsModule('core/GameState.ts');
+  const { GameEngine } = loadTsModule('core/GameEngine.ts');
+  const { isMajorTribulation } = loadTsModule('core/TribulationSystem.ts');
+
+  assert.equal(isMajorTribulation(0), false, '炼气一→二非大劫');
+  assert.equal(isMajorTribulation(8), true, '炼气九层→筑基初期为大境界天劫');
+  assert.equal(isMajorTribulation(11), true, '筑基后期→金丹初期为大境界天劫');
+
+  // 渡劫受挫分支：生成渡劫受挫三重劫雷战报并累加垫刀
+  const failState = createInitialState();
+  failState.guide.done = true;
+  failState.rank = 8;
+  recomputeDerived(failState);
+  failState.exp = failState.need;
+  const failEng = new GameEngine(failState, { now: () => 1_700_000_000_000, random: () => 0.999 });
+  assert.equal(failEng.isNextMajorTribulation(), true);
+  const failRes = failEng.breakthrough();
+  assert.equal(failRes.ok, true);
+  assert.equal(failRes.majorTribulation, true);
+  assert.equal(failRes.modal.stamp, '渡劫受挫');
+  assert.match(failRes.modal.body, /玄冥罡风雷/);
+
+  // 渡劫证道分支：晋入筑基初期，寿元提升并生成九霄渡劫战报
+  const winState = createInitialState();
+  winState.guide.done = true;
+  winState.rank = 8;
+  recomputeDerived(winState);
+  winState.exp = winState.need;
+  const winEng = new GameEngine(winState, { now: () => 1_700_000_000_000, random: () => 0.001 });
+  const winRes = winEng.breakthrough();
+  assert.equal(winRes.ok, true);
+  assert.equal(winRes.majorTribulation, true);
+  assert.equal(winState.rank, 9);
+  assert.equal(winRes.modal.stamp, '九霄渡劫');
+  assert.match(winRes.modal.title, /筑基初期/);
+  assert.match(winRes.modal.body, /紫微问心雷/);
+});
+
+test('丹房与器室多配方卷轴：列出 4 阶丹方/器谱，材料与等级齐备时可直接开炉炼制', () => {
+  const { createInitialState } = loadTsModule('core/GameState.ts');
+  const { GameEngine } = loadTsModule('core/GameEngine.ts');
+  const s = createInitialState();
+  s.guide.done = true;
+  s.dan = 1;
+  s.forge = 1;
+  s.herb = 30;
+  s.ore = 30;
+  s.stone = 500;
+  const engine = new GameEngine(s, { now: () => 1_700_000_000_000, random: () => 0.01 });
+
+  const alch = engine.getWorkshopView('alchemy');
+  assert.equal(alch.title, '清虚丹鼎谱');
+  assert.equal(alch.recipes.length, 4);
+  const dan1Entry = alch.recipes.find(r => r.recipeId === 'dan1');
+  assert.ok(dan1Entry && dan1Entry.canCraft);
+
+  const craftDan = engine.craftItem('alchemy', 'dan1');
+  assert.equal(craftDan.ok, true);
+  assert.equal(s.bag.some(x => x.t === 'dan1'), true);
+
+  const forge = engine.getWorkshopView('forge');
+  assert.equal(forge.title, '百炼器道谱');
+  assert.ok(forge.recipes.length >= 1);
+});
