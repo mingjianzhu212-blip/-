@@ -5,6 +5,7 @@ import { ART_PATHS } from '../data/AssetPaths';
 import { GameApp } from './GameApp';
 import { PaperModalLayer } from './PaperModalLayer';
 import { CocosArtLoader } from './CocosArtLoader';
+import { InkMotion } from './InkMotion';
 
 const { ccclass, property } = _decorator;
 
@@ -32,6 +33,7 @@ export class CaveView extends Component {
   private unsub: (() => void) | null = null;
   private portraitSex = '';
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
+  private pressUnbinds: Array<() => void> = [];
 
   onEnable(): void {
     this.unbindEvents();
@@ -39,6 +41,7 @@ export class CaveView extends Component {
       if (!node) return;
       node.on(Button.EventType.CLICK, handler, this);
       this.boundHandlers.push({ node, handler });
+      this.pressUnbinds.push(InkMotion.bindPressScale(node));
     };
     bind(this.node.getChildByName('BtnSit'), () => this.onClickSit());
     bind(this.breakButton?.node ?? this.node.getChildByName('BtnBreak'), () => this.onClickBreakthrough());
@@ -65,14 +68,27 @@ export class CaveView extends Component {
       if (node?.isValid) node.off(Button.EventType.CLICK, handler, this);
     }
     this.boundHandlers = [];
+    this.pressUnbinds.forEach(fn => fn());
+    this.pressUnbinds = [];
   }
 
   onClickSit(): void {
-    GameApp.instance?.engine.sitAndMeditate();
+    const res = GameApp.instance?.engine.sitAndMeditate();
+    if (res && this.feedbackLabel) this.feedbackLabel.string = res.message;
   }
 
   onClickBreakthrough(): void {
-    GameApp.instance?.engine.breakthrough();
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    const isFree = engine.state.guide.done || engine.state.guide.skipped;
+    const res = engine.breakthrough();
+    if (this.feedbackLabel) this.feedbackLabel.string = res.message;
+    if (isFree && res.modal) {
+      PaperModalLayer.show(
+        `${res.modal.stamp} · ${res.modal.title}`,
+        `${res.modal.delta}\n\n${res.modal.body}`,
+      );
+    }
   }
 
   private action(method: 'interactPlot' | 'refinePill' | 'upgradeBuilding' | 'forgeWeapon' | 'hatchOrTogglePet'): void {
@@ -90,7 +106,12 @@ export class CaveView extends Component {
   onClickRefine(): void { this.action('refinePill'); }
   onClickUpgradeDan(): void { this.action('upgradeBuilding'); }
   onClickForge(): void { this.action('forgeWeapon'); }
-  onClickHatch(): void { this.action('hatchOrTogglePet'); }
+  onClickHatch(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    const res = engine.state.pets.length > 0 ? engine.feedPet(0) : engine.hatchOrTogglePet();
+    if (this.feedbackLabel) this.feedbackLabel.string = res.message;
+  }
   onClickBag(): void { PaperModalLayer.showBag(); }
 
   protected refresh(): void {
@@ -115,9 +136,11 @@ export class CaveView extends Component {
     }
     if (this.dantianStatusLabel) {
       const pct = Math.floor(ratio * 100);
+      const idleRate = engine.getIdleRate();
+      const rateSuffix = idleRate > 0 ? ` · 周天 +${idleRate}/秒` : '';
       this.dantianStatusLabel.string = full
         ? `灵气已满溢（${pct}%）· 速点破境`
-        : `丹田灵气 ${Math.floor(s.exp)} / ${s.need}（${pct}%）`;
+        : `丹田灵气 ${Math.floor(s.exp)} / ${s.need}（${pct}%）${rateSuffix}`;
     }
     if (this.breakButton) this.breakButton.interactable = engine.canBreakthrough();
     if (this.failBonusBadge) {
@@ -132,7 +155,12 @@ export class CaveView extends Component {
     if (this.refineButton) this.refineButton.interactable = alive && s.dan >= 1;
     if (this.upgradeDanButton) this.upgradeDanButton.interactable = alive && s.dan < 10;
     if (this.forgeButton) this.forgeButton.interactable = alive && s.weapon > 0;
-    if (this.hatchButton) this.hatchButton.interactable = alive && s.pets.length === 0;
+    if (this.hatchButton) {
+      this.hatchButton.interactable = alive && (s.pets.length > 0 || s.eggs.length > 0);
+      const lbl = this.hatchButton.node.getComponent(Label)
+        ?? this.hatchButton.node.getChildByName(`${this.hatchButton.node.name}Text`)?.getComponent(Label);
+      if (lbl) lbl.string = s.pets.length > 0 ? '喂养灵兽' : '孵化灵兽';
+    }
     if (this.bagButton) this.bagButton.interactable = alive;
   }
 }

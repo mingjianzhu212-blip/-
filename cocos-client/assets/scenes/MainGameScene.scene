@@ -19506,7 +19506,7 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -285,
+      "x": -272.0,
       "y": 0,
       "z": 0
     },
@@ -19545,7 +19545,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 132,
+      "width": 126,
       "height": 80
     },
     "_anchorPoint": {
@@ -19701,7 +19701,7 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -142.5,
+      "x": -136.0,
       "y": 0,
       "z": 0
     },
@@ -19740,7 +19740,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 132,
+      "width": 126,
       "height": 80
     },
     "_anchorPoint": {
@@ -19900,7 +19900,7 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 0,
+      "x": 0.0,
       "y": 0,
       "z": 0
     },
@@ -19939,7 +19939,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 132,
+      "width": 126,
       "height": 80
     },
     "_anchorPoint": {
@@ -20099,7 +20099,7 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 142.5,
+      "x": 136.0,
       "y": 0,
       "z": 0
     },
@@ -20138,7 +20138,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 132,
+      "width": 126,
       "height": 80
     },
     "_anchorPoint": {
@@ -20298,7 +20298,7 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 285,
+      "x": 272.0,
       "y": 0,
       "z": 0
     },
@@ -20337,7 +20337,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 132,
+      "width": 126,
       "height": 80
     },
     "_anchorPoint": {
@@ -21774,7 +21774,7 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -280,
+      "x": -292.0,
       "y": 0,
       "z": 0
     },
@@ -21813,8 +21813,8 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 105,
-      "height": 132
+      "width": 94,
+      "height": 124
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -21853,7 +21853,7 @@
     },
     "_enabled": true,
     "__prefab": null,
-    "enableMultiply": true
+    "enableMultiply": false
   },
   {
     "__type__": "cc.Node",
@@ -21876,8 +21876,8 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -175,
-      "y": 47,
+      "x": -176.0,
+      "y": 47.0,
       "z": 0
     },
     "_lrot": {
@@ -21915,7 +21915,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 180,
+      "width": 112,
       "height": 28
     },
     "_anchorPoint": {
@@ -21975,8 +21975,8 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -65,
-      "y": 47,
+      "x": 58.0,
+      "y": 47.0,
       "z": 0
     },
     "_lrot": {
@@ -22014,7 +22014,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 390,
+      "width": 330,
       "height": 28
     },
     "_anchorPoint": {
@@ -22074,8 +22074,8 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -55,
-      "y": 0,
+      "x": 46.0,
+      "y": 0.0,
       "z": 0
     },
     "_lrot": {
@@ -22113,7 +22113,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 500,
+      "width": 536,
       "height": 72
     },
     "_anchorPoint": {
@@ -22173,8 +22173,8 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -55,
-      "y": -48,
+      "x": 46.0,
+      "y": -48.0,
       "z": 0
     },
     "_lrot": {
@@ -22212,7 +22212,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 500,
+      "width": 536,
       "height": 28
     },
     "_anchorPoint": {
@@ -23325,7 +23325,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 440,
+      "y": 426.0,
       "z": 0
     },
     "_lrot": {

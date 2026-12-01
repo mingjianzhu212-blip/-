@@ -1,6 +1,7 @@
-import { _decorator, Component, Button, Label, Node, ProgressBar, Color } from 'cc';
+import { _decorator, Component, Button, Label, Node, ProgressBar, UITransform, Color } from 'cc';
 import { THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
+import { InkMotion } from './InkMotion';
 
 const { ccclass, property } = _decorator;
 
@@ -18,9 +19,11 @@ export class ExploreView extends Component {
 
   private unsub: (() => void) | null = null;
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
+  private encounterButton: Button | null = null;
 
   onEnable(): void {
     this.unbindEvents();
+    this.ensureEncounterButton();
     const bind = (node: Node | null | undefined, handler: () => void): void => {
       if (!node) return;
       node.on(Button.EventType.CLICK, handler, this);
@@ -29,6 +32,7 @@ export class ExploreView extends Component {
     bind(this.huntButton?.node, () => this.onClickHunt());
     bind(this.stopHuntButton?.node, () => this.onClickStopHunt());
     bind(this.padButton?.node, () => this.onClickPad());
+    bind(this.encounterButton?.node, () => this.onClickEncounter());
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
@@ -51,6 +55,34 @@ export class ExploreView extends Component {
   onClickHunt(): void { GameApp.instance?.engine.huntBeast(); }
   onClickStopHunt(): void { GameApp.instance?.engine.stopHunt(); }
   onClickPad(): void { GameApp.instance?.engine.padTribulationFail(); }
+  onClickEncounter(): void {
+    GameApp.instance?.engine.exploreEncounter();
+  }
+
+  private ensureEncounterButton(): void {
+    if (this.encounterButton) return;
+    let node = this.node.getChildByName('BtnSeekEncounter');
+    if (!node) {
+      node = new Node('BtnSeekEncounter');
+      node.layer = this.node.layer;
+      node.addComponent(UITransform).setContentSize(220, 52);
+      node.setPosition(0, -78, 0);
+      const btn = node.addComponent(Button);
+      const lblNode = new Node('BtnSeekEncounterText');
+      lblNode.layer = this.node.layer;
+      lblNode.addComponent(UITransform).setContentSize(220, 52);
+      const lbl = lblNode.addComponent(Label);
+      lbl.string = '寻访山水机缘';
+      lbl.fontSize = 22;
+      lbl.color = new Color().fromHEX(THEME_COLORS.JADE);
+      node.addChild(lblNode);
+      this.node.addChild(node);
+      InkMotion.bindPressScale(node);
+      this.encounterButton = btn;
+      return;
+    }
+    this.encounterButton = node.getComponent(Button);
+  }
 
   protected refresh(): void {
     const engine = GameApp.instance?.engine;

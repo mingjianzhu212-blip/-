@@ -1,4 +1,6 @@
-import { _decorator, Component, Button, Label, Node } from 'cc';
+import { _decorator, Color, Component, Button, Label, Node } from 'cc';
+import { GameEngine } from '../core/GameEngine';
+import { THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
 import { PaperModalLayer } from './PaperModalLayer';
 
@@ -96,7 +98,12 @@ export class TownView extends Component {
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     if (this.towerFloorLabel) {
-      this.towerFloorLabel.string = `已通 ${engine.state.towerMax} 层`;
+      const nextFloor = engine.state.towerMax + 1;
+      const needPow = engine.towerPower(nextFloor);
+      const myPow = engine.getTotalPower();
+      const canBeat = myPow >= needPow;
+      this.towerFloorLabel.string = `已通 ${engine.state.towerMax} 层 · 下层需 ${GameEngine.formatNumber(needPow)}`;
+      this.towerFloorLabel.color = new Color().fromHEX(canBeat ? THEME_COLORS.JADE : THEME_COLORS.INK_MUTE);
     }
     if (this.gongLevelLabel) {
       this.gongLevelLabel.string = `引气诀 Lv.${engine.state.gongLv}`;

@@ -5,6 +5,7 @@ import { TabId } from '../data/GameConfigs';
 import { THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
 import { CocosArtLoader } from './CocosArtLoader';
+import { InkMotion } from './InkMotion';
 
 const { ccclass, property } = _decorator;
 
@@ -27,6 +28,8 @@ export class TabBarController extends Component {
   private unsub: (() => void) | null = null;
   private readonly loaded = new Map<Sprite, ArtResourceKey>();
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
+  private pressUnbinds: Array<() => void> = [];
+  private lastTab: TabId | null = null;
 
   onEnable(): void {
     this.unbindEvents();
@@ -36,6 +39,7 @@ export class TabBarController extends Component {
       const handler = () => this.onSwitchTab(null, item.id);
       node.on(Button.EventType.CLICK, handler, this);
       this.boundHandlers.push({ node, handler });
+      this.pressUnbinds.push(InkMotion.bindPressScale(node));
     });
     const engine = GameApp.instance?.engine;
     if (!engine) return;
@@ -54,6 +58,8 @@ export class TabBarController extends Component {
       if (node?.isValid) node.off(Button.EventType.CLICK, handler, this);
     }
     this.boundHandlers = [];
+    this.pressUnbinds.forEach(fn => fn());
+    this.pressUnbinds = [];
   }
 
   onSwitchTab(_ev: unknown, tab: string): void {
@@ -64,9 +70,14 @@ export class TabBarController extends Component {
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     const current = engine.state.curTab;
+    const switched = this.lastTab !== null && this.lastTab !== current;
+    this.lastTab = current;
     TAB_BAR_ITEMS.forEach((item, index) => {
       const panel = this.tabPanels[index];
-      if (panel) panel.active = item.id === current;
+      if (panel) {
+        panel.active = item.id === current;
+        if (switched && item.id === current) InkMotion.fadeIn(panel, 0.2, 6);
+      }
       const label = this.tabLabels[index];
       if (label) label.color = new Color().fromHEX(item.id === current ? THEME_COLORS.CINNABAR : THEME_COLORS.INK_MUTE);
       const background = this.tabBackgrounds[index];

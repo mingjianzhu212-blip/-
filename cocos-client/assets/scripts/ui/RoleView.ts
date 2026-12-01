@@ -100,7 +100,11 @@ export class RoleView extends Component {
     if (this.cuijiuButton) this.cuijiuButton.interactable = view.cuijiuAvailable;
     if (this.npcRedDot) this.npcRedDot.active = view.npcUnread;
     const dialog = view.dialog;
-    if (this.dialogNode) this.dialogNode.active = dialog.npcId !== null;
+    const inDialog = dialog.npcId !== null;
+    if (this.bodyLabel) this.bodyLabel.node.active = !inDialog;
+    if (this.equipmentLabel) this.equipmentLabel.node.active = !inDialog;
+    if (this.npcLabel) this.npcLabel.node.active = !inDialog;
+    if (this.dialogNode) this.dialogNode.active = inDialog;
     if (this.dialogLabel) this.dialogLabel.string = dialog.text;
     if (this.dialogRelationshipLabel) this.dialogRelationshipLabel.string = dialog.relationshipText;
     const topics = dialog.topics.slice(0, 6);

@@ -22,6 +22,8 @@ export class PaperModalLayer extends Component {
   private body = '';
   private unsub: (() => void) | null = null;
   private eatButton: Button | null = null;
+  private eatLabel: Label | null = null;
+  private equipButton: Button | null = null;
   private bagNotice = '';
   private marketNotice = '';
   private marketActions: Array<{ button: Button; label: Label; id: string; action: 'buy' | 'sell' }> = [];
@@ -153,7 +155,11 @@ export class PaperModalLayer extends Component {
     if (this.eatButton || !this.modalRoot) return;
     const panel = this.modalRoot.getChildByPath('PaperPanel');
     if (!panel) return;
-    this.eatButton = this.makeButton(panel, 'BtnEatBreakPill', '服食下品破境丹', 0, -250, 360, 64, THEME_COLORS.JADE, () => this.onEatBreakPill()).button;
+    const eatMade = this.makeButton(panel, 'BtnEatBreakPill', '服食灵丹', -150, -245, 276, 58, THEME_COLORS.JADE, () => this.onEatBreakPill());
+    this.eatButton = eatMade.button;
+    this.eatLabel = eatMade.label;
+    const equipMade = this.makeButton(panel, 'BtnAutoEquip', '一键换装', 150, -245, 276, 58, THEME_COLORS.CINNABAR, () => this.onAutoEquip());
+    this.equipButton = equipMade.button;
   }
 
   private ensureMarketButtons(): void {
@@ -219,7 +225,15 @@ export class PaperModalLayer extends Component {
   private onEatBreakPill(): void {
     const engine = GameApp.instance?.engine;
     if (!engine) return;
-    const result = engine.eatBreakPill();
+    const result = engine.useBestPill();
+    this.bagNotice = result.message;
+    this.refresh();
+  }
+
+  private onAutoEquip(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    const result = engine.autoEquipBest();
     this.bagNotice = result.message;
     this.refresh();
   }
@@ -228,8 +242,7 @@ export class PaperModalLayer extends Component {
     if (this.mode === 'bag') {
       const engine = GameApp.instance?.engine;
       if (engine) {
-        const lines = engine.state.bag.map(item => `${ITEMS[item.t]?.n || item.n || item.t} ×${item.q ?? 1}`);
-        this.body = `${lines.join('\n') || '储物袋尚空。'}\n\n占用 ${engine.state.bag.length}/${engine.getBagCapacity()} 格${this.bagNotice ? `\n\n${this.bagNotice}` : ''}`;
+        this.body = engine.getBagSummaryText(this.bagNotice);
       }
     }
     if (this.mode === 'market') {
@@ -255,9 +268,19 @@ export class PaperModalLayer extends Component {
     }
     if (this.eatButton) {
       const engine = GameApp.instance?.engine;
-      const hasDan = !!engine?.state.bag.some(x => x.t === 'dan1');
-      this.eatButton.node.active = this.mode === 'bag' && hasDan;
+      const pillId = engine?.findUsablePillId() ?? null;
+      const hasDan = !!pillId;
+      this.eatButton.node.active = this.mode === 'bag';
       this.eatButton.interactable = this.mode === 'bag' && hasDan;
+      if (this.eatLabel) {
+        this.eatLabel.string = pillId ? `服食${ITEMS[pillId]?.n || '灵丹'}` : '暂无灵丹';
+      }
+    }
+    if (this.equipButton) {
+      const engine = GameApp.instance?.engine;
+      const canEquip = !!engine?.hasEquippableUpgrade();
+      this.equipButton.node.active = this.mode === 'bag';
+      this.equipButton.interactable = this.mode === 'bag' && canEquip;
     }
     this.marketActions.forEach(action => {
       action.button.node.active = this.mode === 'market';

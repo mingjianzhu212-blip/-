@@ -45,6 +45,7 @@ import {
   bagCapacity,
   dtCraftPct,
   dtEnhPct,
+  dtOffSec,
   dtOreDisc,
   dtRefundPct,
   ensureDay,
@@ -60,6 +61,7 @@ import {
   stoneRate,
   wisdomGainAt,
 } from './ProgressionMath';
+import { EQUIP_SLOTS, SLOT_NAME } from '../data/EquipmentData';
 import { StorySystem } from './StorySystem';
 import { breakthrough, breakChanceFinal, type BreakOptions } from './TribulationSystem';
 
@@ -348,6 +350,142 @@ export class GameEngine {
 
   eatBreakPill(): ActionResult {
     return this.eatDan('dan1');
+  }
+
+  /** 查找储物袋中当前可服食的最佳灵丹（引导第 6 步固定优先下品破境丹）。 */
+  findUsablePillId(): string | null {
+    const s = this.state;
+    const guideStep = GUIDE_STEPS[s.guide.step - 1];
+    if (!this.isFree() && guideStep?.id === 'bag' && InventorySystem.count(s, 'dan1') > 0) {
+      return 'dan1';
+    }
+    for (const item of s.bag) {
+      if (item && (item.q ?? 1) > 0 && (DAN_BY_ID[item.t] || RV4_DAN_BY_ID[item.t])) {
+        return item.t;
+      }
+    }
+    return null;
+  }
+
+  /** 服食袋内最佳灵丹（突破不再受限于单一 dan1）。 */
+  useBestPill(): ActionResult {
+    const pillId = this.findUsablePillId();
+    if (!pillId) return { ok: false, message: '储物袋中暂无可服食的灵丹。' };
+    return this.eatDan(pillId);
+  }
+
+  /** 检测储物袋中是否存在比当前身上更高战力的装备。 */
+  hasEquippableUpgrade(): boolean {
+    return EQUIP_SLOTS.some(slot => {
+      const curPower = EquipmentSystem.powerOf(EquipmentSystem.equippedId(this.state, slot));
+      const cand = EquipmentSystem.candidates(this.state, slot).top;
+      return !!cand && cand.power > curPower;
+    });
+  }
+
+  /** 生成储物袋宣纸弹窗摘要（含当前三槽法器与袋中物品明细）。 */
+  getBagSummaryText(notice = ''): string {
+    const worn = EQUIP_SLOTS.map(slot => {
+      const id = this.state.equipment[slot];
+      const meta = id ? ITEMS[id] : null;
+      return `${SLOT_NAME[slot]}：${meta ? `${meta.n}(+${meta.power ?? 0})` : '空'}`;
+    }).join('\n');
+    const lines = this.state.bag.map(item => {
+      const meta = ITEMS[item.t];
+      const extra = meta?.power ? `（战力 +${meta.power}）` : '';
+      return `${meta?.n || item.n || item.t} ×${item.q ?? 1}${extra}`;
+    });
+    return `【已佩法器】\n${worn}\n\n【袋中储物】\n${lines.join('\n') || '储物袋尚空。'}\n\n占用 ${this.state.bag.length}/${this.getBagCapacity()} 格${notice ? `\n\n${notice}` : ''}`;
+  }
+
+  /** 一键穿戴储物袋中各部位最高战力法宝/护具/饰物。 */
+  autoEquipBest(): ActionResult {
+    if (this.state.zuo) return { ok: false, message: '此身已坐化，难御法宝。' };
+    const before = this.getTotalPower();
+    const equippedNames: string[] = [];
+    for (const slot of EQUIP_SLOTS) {
+      const curPower = EquipmentSystem.powerOf(EquipmentSystem.equippedId(this.state, slot));
+      const cand = EquipmentSystem.candidates(this.state, slot).top;
+      if (cand && cand.power > curPower) {
+        const res = EquipmentSystem.equip(this.state, cand.id);
+        if (res.ok) equippedNames.push(`${SLOT_NAME[slot]}【${cand.n}】`);
+      }
+    }
+    if (equippedNames.length === 0) {
+      return { ok: false, message: '储物袋中暂无更高战力的装备可替换。' };
+    }
+    this.pollGuide();
+    this.commit();
+    const after = this.getTotalPower();
+    const delta = Math.max(0, after - before);
+    return {
+      ok: true,
+      gold: true,
+      message: `已佩带${equippedNames.join('、')}，战力 +${GameEngine.formatNumber(delta)}（当前 ${GameEngine.formatNumber(after)}）！`,
+    };
+  }
+
+  /**
+   * 离线闭关收益结算：重登时若距上次存档 ≥ 60 秒（上限 8 小时 + 洞天加成），自动结算周天修为/灵石/矿石/猎妖。
+   */
+  settleOffline(now = this.now()): {
+    settled: boolean;
+    seconds: number;
+    expGain: number;
+    stoneGain: number;
+    oreGain: number;
+    summary: string;
+  } {
+    const empty = { settled: false, seconds: 0, expGain: 0, stoneGain: 0, oreGain: 0, summary: '' };
+    const s = this.state;
+    if (s.zuo || !Number.isFinite(s.last) || s.last <= 0) return empty;
+    const rawSec = Math.floor((now - s.last) / 1000);
+    if (rawSec < 60) return empty;
+    const maxSec = 8 * 3600 + dtOffSec(s);
+    const seconds = Math.min(maxSec, rawSec);
+    const expBefore = s.exp;
+    const stoneBefore = s.stone;
+    const oreBefore = s.ore;
+
+    if (this.isFree()) {
+      this.tickIdle(seconds);
+    } else {
+      // 引导未完但离线归来：结算基础吐纳灵气与灵石（不消耗寿元、不破坏引导步序）
+      s.exp += passiveRate(s, now) * seconds * 0.5;
+      s.stone += stoneRate(s) * seconds * 0.5;
+      this.commit();
+    }
+    s.last = now;
+    const expGain = Math.max(0, Math.floor(s.exp - expBefore));
+    const stoneGain = Math.max(0, Math.floor(s.stone - stoneBefore));
+    const oreGain = Math.max(0, Math.floor(s.ore - oreBefore));
+    if (expGain <= 0 && stoneGain <= 0 && oreGain <= 0) return empty;
+
+    const mins = Math.max(1, Math.floor(seconds / 60));
+    const durText = mins >= 60 ? `${Math.floor(mins / 60)}时${mins % 60}分` : `${mins}分钟`;
+    const parts = [
+      expGain > 0 ? `修为 +${GameEngine.formatNumber(expGain)}` : '',
+      stoneGain > 0 ? `灵石 +${GameEngine.formatNumber(stoneGain)}` : '',
+      oreGain > 0 ? `玄铁矿 +${GameEngine.formatNumber(oreGain)}` : '',
+    ].filter(Boolean);
+    const summary = `闭关 ${durText} 出定，周天自转不息：\n\n${parts.join('\n')}`;
+    return { settled: true, seconds, expGain, stoneGain, oreGain, summary };
+  }
+
+  /** 主动寻访云渊山水奇遇（每日最多 5 次，结合「福缘深厚」提升天机奇遇率）。 */
+  exploreEncounter(): ActionResult {
+    const s = this.state;
+    if (s.zuo) return { ok: false, message: '此身已坐化，当入轮回。' };
+    ensureDay(s, this.now());
+    const used = s.acts.herb || 0;
+    const limit = 5;
+    if (used >= limit) {
+      return { ok: false, message: `今日云渊寻访机缘已满（${limit}/${limit}），明日雾散再来。` };
+    }
+    s.acts.herb = used + 1;
+    const enc = AdventureSystem.triggerWildEncounter(s, 0.72, this.random, this.now());
+    this.commit();
+    return { ok: true, gold: enc.rare, message: `${enc.message}（今日寻访 ${s.acts.herb}/${limit}）` };
   }
 
   eatDan(itemId: string): ActionResult {

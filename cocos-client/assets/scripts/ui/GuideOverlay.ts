@@ -1,8 +1,9 @@
-import { _decorator, Button, Component, Label, Node, Sprite, UITransform, Vec3, director } from 'cc';
+import { _decorator, Button, Component, Label, Node, Sprite, UIOpacity, UITransform, Vec3, director } from 'cc';
 import { GuideSystem } from '../core/GuideSystem';
-import { ART_PATHS } from '../data/AssetPaths';
-import { GameApp } from './GameApp';
+import { ART_PATHS, type ArtResourceKey } from '../data/AssetPaths';
 import { CocosArtLoader } from './CocosArtLoader';
+import { GameApp } from './GameApp';
+import { InkMotion } from './InkMotion';
 
 const { ccclass, property } = _decorator;
 
@@ -23,7 +24,7 @@ export class GuideOverlay extends Component {
 
   private unsub: (() => void) | null = null;
   private pulseTime = 0;
-  private portraitLoaded = false;
+  private portraitKey = '';
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
 
   onEnable(): void {
@@ -69,14 +70,23 @@ export class GuideOverlay extends Component {
   update(dt: number): void {
     if (!this.highlightFrame?.active) return;
     this.pulseTime += dt;
-    const scale = 1 + Math.sin(this.pulseTime * 3.2) * 0.012;
+    const wave = Math.sin(this.pulseTime * 3.2);
+    const scale = 1 + wave * 0.018;
     this.highlightFrame.setScale(scale, scale, 1);
+    const op = this.highlightFrame.getComponent(UIOpacity) ?? this.highlightFrame.addComponent(UIOpacity);
+    if (op) op.opacity = Math.round(220 + wave * 35);
   }
 
-  private loadTaixu(): void {
-    if (this.portraitLoaded || !this.taixuPortrait) return;
-    this.portraitLoaded = true;
-    void CocosArtLoader.shared.apply(this.taixuPortrait, ART_PATHS.NPC_TAIXU);
+  private syncSpeakerPortrait(whoText: string): void {
+    if (!this.taixuPortrait) return;
+    const key: ArtResourceKey = whoText.includes('沈碑')
+      ? ART_PATHS.NPC_SHENBEI
+      : whoText.includes('崔九')
+        ? ART_PATHS.NPC_CUIJIU
+        : ART_PATHS.NPC_TAIXU;
+    if (this.portraitKey === key) return;
+    this.portraitKey = key;
+    void CocosArtLoader.shared.apply(this.taixuPortrait, key);
   }
 
   private refresh(): void {
@@ -84,8 +94,8 @@ export class GuideOverlay extends Component {
     if (!engine) return;
     const skip = this.sceneRoot?.getChildByPath('GuideOverlayLayer/GuideBarRoot/SkipButton');
     if (skip) skip.active = false;
-    this.loadTaixu();
     const view = GuideSystem.getViewState(engine.state);
+    this.syncSpeakerPortrait(view.step?.who ?? '');
     // 创角页只负责建角，踏入仙途后再展示引导与遮罩，避免遮挡输入和入场按钮。
     const mainActive = GameApp.instance?.mainGameLayer?.active
       ?? director.getScene()?.name === 'MainGameScene';

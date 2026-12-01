@@ -61,6 +61,22 @@ declare module 'cc' {
     setContentSize(width: number, height: number): void;
   }
 
+  export class UIOpacity extends Component {
+    opacity: number;
+  }
+
+  export class Tween<T = unknown> {
+    to(duration: number, props: Record<string, unknown>, opts?: { easing?: string }): this;
+    call(callback: () => void): this;
+    start(): this;
+    stop(): this;
+  }
+
+  export function tween<T>(target: T): Tween<T>;
+  export namespace Tween {
+    export function stopAllByTarget(target: unknown): void;
+  }
+
   export class Sprite extends Component {
     spriteFrame: SpriteFrame | null;
     fillRange: number;

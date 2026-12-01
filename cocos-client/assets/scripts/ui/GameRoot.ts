@@ -14,6 +14,7 @@ export class GameRoot extends Component {
   private static _instance: GameRoot | null = null;
   public engine!: GameEngine;
   public saveManager!: SaveManager;
+  public hasValidSave = false;
 
   public static get instance(): GameRoot {
     if (!this._instance) {
@@ -34,8 +35,10 @@ export class GameRoot extends Component {
     GameRoot._instance = this;
     this.saveManager = new SaveManager(sys.localStorage);
     const saved = this.saveManager.load();
+    this.hasValidSave = !!saved && saved.name.trim().length > 0;
     this.engine = new GameEngine(saved ?? createInitialState());
     this.engine.bus.on('state:changed', () => {
+      this.hasValidSave = this.engine.state.name.trim().length > 0;
       this.saveManager.save(this.engine.state);
     });
     director.addPersistRootNode?.(this.node);
@@ -44,5 +47,13 @@ export class GameRoot extends Component {
         this.engine.tickIdle(1);
       }
     }, 1.0);
+  }
+
+  /** 清空本地存档并重开角色流程，返回测灵台创角场景。 */
+  public resetToCreation(): void {
+    this.saveManager.clear();
+    this.hasValidSave = false;
+    this.engine.state = createInitialState();
+    director.loadScene('CreationScene');
   }
 }

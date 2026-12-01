@@ -6,6 +6,7 @@ import { ART_MANIFEST, QUALITY_COLORS, STARTER_THEME_COLORS } from '../data/Them
 import { applySprite } from './AssetLoader';
 import { GameApp } from './GameApp';
 import { GameRoot } from './GameRoot';
+import { InkMotion } from './InkMotion';
 
 const { ccclass, property } = _decorator;
 
@@ -38,15 +39,24 @@ export class CreationSceneController extends Component {
   private readonly logic = new CreationLogic();
   private portraitKey = '';
   private initialized = false;
+  private transitioning = false;
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
+  private pressUnbinds: Array<() => void> = [];
 
   onEnable(): void {
+    // 读档续玩闭环：若本地已有有效角色存档，自动直达主场景
+    if (GameRoot.current?.hasValidSave) {
+      director.loadScene('MainGameScene');
+      return;
+    }
+    this.transitioning = false;
     this.bindEvents();
     if (!this.initialized) {
       this.logic.rollRandomName();
       this.initialized = true;
     }
     void applySprite(this.bgSprite, ART_MANIFEST.bg.creation);
+    InkMotion.fadeIn(this.node, 0.25);
     this.refreshUI();
     this.syncNameInput();
     this.scheduleOnce?.(() => {
@@ -73,37 +83,48 @@ export class CreationSceneController extends Component {
     const name = this.logic.rollRandomName();
     if (this.nameInput) this.nameInput.string = name;
     this.syncNameInput();
+    InkMotion.popElastic(this.findDescendantByName(this.node, 'BtnDice'));
   }
 
   public onSelectPath(_event: unknown, pathId: string): void {
     this.logic.setPath(pathId as PathId);
     this.refreshUI();
+    InkMotion.fadeIn(this.portraitSprite?.node, 0.24);
+    InkMotion.popElastic(this.mottoLabel?.node?.parent ?? this.mottoLabel?.node, 0.97, 1.02, 0.16);
   }
 
   public onToggleFateLock(_event: unknown, slotIndex: string): void {
     this.logic.toggleLock(Number(slotIndex));
     this.refreshUI();
+    InkMotion.popElastic(this.fateLockButtons[Number(slotIndex)]?.node, 0.95, 1.03, 0.14);
   }
 
   public onRerollFates(): void {
     this.logic.rerollFates();
     this.refreshUI();
+    this.fateNameLabels.forEach((lbl) => InkMotion.popElastic(lbl?.node?.parent ?? lbl?.node, 0.97, 1.02, 0.18));
   }
 
   public onEnterWorld(): void {
+    if (this.transitioning) return;
+    this.transitioning = true;
     if (this.nameInput && this.nameInput.string.trim()) {
       this.logic.name = this.nameInput.string.trim();
     }
     const payload = this.logic.toCreationPayload();
-    const root = GameRoot.current;
-    if (root) {
-      root.engine.state = createInitialState(payload);
-      root.saveManager.save(root.engine.state);
-      root.engine.bus.emit('state:changed', root.engine.state);
-      director.loadScene('MainGameScene');
-      return;
-    }
-    GameApp.instance?.startNewCharacter(payload);
+    const enter = (): void => {
+      const root = GameRoot.current;
+      if (root) {
+        root.engine.state = createInitialState(payload);
+        root.hasValidSave = true;
+        root.saveManager.save(root.engine.state);
+        root.engine.bus.emit('state:changed', root.engine.state);
+        director.loadScene('MainGameScene');
+        return;
+      }
+      GameApp.instance?.startNewCharacter(payload);
+    };
+    InkMotion.fadeOut(this.node, 0.2, enter);
   }
 
   private bindEvents(): void {
@@ -112,6 +133,7 @@ export class CreationSceneController extends Component {
       if (!node) return;
       node.on(Button.EventType.CLICK, handler, this);
       this.boundHandlers.push({ node, handler });
+      this.pressUnbinds.push(InkMotion.bindPressScale(node));
     };
     this.sexButtons.forEach((btn, idx) =>
       bind(btn?.node, () => (idx === 1 ? this.onSelectFemale() : this.onSelectMale())),
@@ -133,6 +155,8 @@ export class CreationSceneController extends Component {
       if (node?.isValid) node.off(Button.EventType.CLICK, handler, this);
     }
     this.boundHandlers = [];
+    this.pressUnbinds.forEach(fn => fn());
+    this.pressUnbinds = [];
   }
 
   private findDescendantByName(root: Node | null, name: string): Node | null {
@@ -198,6 +222,7 @@ export class CreationSceneController extends Component {
     if (this.portraitKey !== targetPortrait) {
       this.portraitKey = targetPortrait;
       void applySprite(this.portraitSprite, targetPortrait);
+      InkMotion.fadeIn(this.portraitSprite?.node, 0.28);
     }
   }
 

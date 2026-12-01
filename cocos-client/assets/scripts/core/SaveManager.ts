@@ -28,10 +28,20 @@ export class SaveManager {
     try {
       const parsed = JSON.parse(raw) as unknown;
       if (!parsed || typeof parsed !== 'object' || typeof (parsed as { name?: unknown }).name !== 'string') return null;
+      if ((parsed as { name: string }).name.trim().length === 0) return null;
       return normalizeGameState(parsed);
     } catch {
       return null;
     }
+  }
+
+  hasValidSave(): boolean {
+    const loaded = this.load();
+    return !!loaded && loaded.name.trim().length > 0;
+  }
+
+  static resolveStartScene(storage: StorageLike): 'MainGameScene' | 'CreationScene' {
+    return new SaveManager(storage).hasValidSave() ? 'MainGameScene' : 'CreationScene';
   }
 
   clear(): void {

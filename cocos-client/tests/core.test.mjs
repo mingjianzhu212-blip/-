@@ -234,3 +234,101 @@ test('前世残影：每世 +3% 灵气吸收与悟性效率，上限 +30%，0 �
   echo.legacy.gens = -3;
   assert.equal(fatePastLifeMult(echo), 1);
 });
+
+test('读档续玩闭环：无档走 CreationScene，有有效角色存档直达 MainGameScene，清档后回归 CreationScene', () => {
+  const { createInitialState } = loadTsModule('core/GameState.ts');
+  const { MemoryStorage, SaveManager } = loadTsModule('core/SaveManager.ts');
+  const storage = new MemoryStorage();
+  const sm = new SaveManager(storage);
+
+  assert.equal(sm.hasValidSave(), false);
+  assert.equal(SaveManager.resolveStartScene(storage), 'CreationScene');
+
+  // 写入无效/空名存档不视为有效续玩
+  storage.setItem(SaveManager.STORAGE_KEY, JSON.stringify({ name: '   ' }));
+  assert.equal(sm.hasValidSave(), false);
+  assert.equal(SaveManager.resolveStartScene(storage), 'CreationScene');
+
+  // 写入有效角色存档后自动直达 MainGameScene
+  const saved = createInitialState({ name: '听竹', sex: 'f', path: 'dan', fateIds: ['f1', 'f3', 'f4'] });
+  sm.save(saved);
+  assert.equal(sm.hasValidSave(), true);
+  assert.equal(SaveManager.resolveStartScene(storage), 'MainGameScene');
+  assert.equal(sm.load().name, '听竹');
+
+  // 清档重开后回归 CreationScene
+  sm.clear();
+  assert.equal(sm.hasValidSave(), false);
+  assert.equal(SaveManager.resolveStartScene(storage), 'CreationScene');
+});
+
+test('一键换装闭环：镇妖塔首通掉落青锋剑后一键佩带，战力暴涨且旧装自动退包', () => {
+  const engine = makeEngine();
+  engine.state.guide.done = true;
+  engine.state.rank = 1;
+  assert.equal(engine.hasEquippableUpgrade(), false);
+
+  // 通关第 1 层掉落青锋剑（战力 +500）
+  const win1 = engine.attackTowerFoe(true);
+  assert.equal(win1.ok, true);
+  assert.equal(engine.hasEquippableUpgrade(), true);
+
+  const before = engine.getTotalPower();
+  const eq1 = engine.autoEquipBest();
+  assert.equal(eq1.ok, true);
+  assert.equal(engine.state.equipment.weapon, 'eq_qingfeng');
+  assert.equal(engine.getTotalPower(), before + 500);
+  assert.equal(engine.hasEquippableUpgrade(), false);
+
+  // 获得更高阶赤霄剑后再次一键替换，青锋剑安全退回储物袋
+  engine.state.bag.push({ t: 'eq_chixiao', n: '赤霄剑', q: 1 });
+  assert.equal(engine.hasEquippableUpgrade(), true);
+  const eq2 = engine.autoEquipBest();
+  assert.equal(eq2.ok, true);
+  assert.equal(engine.state.equipment.weapon, 'eq_chixiao');
+  assert.equal(engine.state.bag.some(x => x.t === 'eq_qingfeng'), true);
+});
+
+test('离线闭关收益结算：不足 60 秒不触发，超时自动结算修为/灵石并受 8 小时上限保护', () => {
+  const { createInitialState } = loadTsModule('core/GameState.ts');
+  const { GameEngine } = loadTsModule('core/GameEngine.ts');
+  let curNow = 1_700_000_000_000;
+  const s = createInitialState();
+  s.guide.done = true;
+  s.last = curNow;
+  const engine = new GameEngine(s, { now: () => curNow, random: () => 0.5 });
+
+  curNow += 30 * 1000;
+  assert.equal(engine.settleOffline(curNow).settled, false);
+
+  // 离线 2 小时：结算修为与灵石
+  curNow += 2 * 3600 * 1000;
+  const off2h = engine.settleOffline(curNow);
+  assert.equal(off2h.settled, true);
+  assert.ok(off2h.expGain > 0);
+  assert.ok(off2h.stoneGain > 0);
+  assert.match(off2h.summary, /闭关/);
+
+  // 离线 24 小时：单次最多按 8 小时（28800 秒）封顶
+  curNow += 24 * 3600 * 1000;
+  const off24h = engine.settleOffline(curNow);
+  assert.equal(off24h.settled, true);
+  assert.equal(off24h.seconds, 8 * 3600);
+});
+
+test('云渊山水奇遇：寻访机缘触发天机/寻常奖励、写入奇遇见闻并遵守每日 5 次上限', () => {
+  const { createInitialState } = loadTsModule('core/GameState.ts');
+  const { GameEngine } = loadTsModule('core/GameEngine.ts');
+  const s = createInitialState({ fateIds: ['f4', 'f9', 'f9'] });
+  s.guide.done = true;
+  // random=0.05 必触发且命中天机稀有分支（拾得下品破境丹）
+  const engine = new GameEngine(s, { now: () => 1_700_000_000_000, random: () => 0.05 });
+
+  for (let i = 0; i < 5; i++) {
+    const r = engine.exploreEncounter();
+    assert.equal(r.ok, true);
+  }
+  assert.equal(engine.exploreEncounter().ok, false, '第 6 次应受每日上限拦截');
+  assert.ok(engine.getExploreView().logs.some(line => line.includes('奇遇') || line.includes('机缘')));
+  assert.equal(engine.state.bag.some(x => x.t === 'dan1'), true);
+});

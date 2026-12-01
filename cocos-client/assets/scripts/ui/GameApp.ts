@@ -6,6 +6,7 @@ import { createInitialState } from '../core/GameState';
 import { PathId, SexId } from '../data/GameConfigs';
 import { ArtLoaderController } from './ArtLoaderController';
 import { GameRoot } from './GameRoot';
+import { PaperModalLayer } from './PaperModalLayer';
 import { SafeAreaController } from './SafeAreaController';
 
 const { ccclass, property } = _decorator;
@@ -60,8 +61,16 @@ export class GameApp extends Component {
       });
     }
 
-    if (saved) this.showMainGame();
-    else this.showCreateRole();
+    if (saved) {
+      this.showMainGame();
+      const offline = this.engine.settleOffline();
+      if (offline.settled) {
+        this.saveManager.save(this.engine.state);
+        this.scheduleOnce?.(() => {
+          PaperModalLayer.show('闭关出定 · 周天收益', offline.summary);
+        }, 0.35);
+      }
+    } else this.showCreateRole();
   }
 
   onDestroy(): void {
@@ -198,13 +207,18 @@ export class GameApp extends Component {
     if (this.mainGameLayer) this.mainGameLayer.active = false;
   }
 
-  /** 回创角会清除当前独立存档；确认入口位于仙途页，避免误触旧档。 */
+  /** 回创角会清除当前独立存档；确认入口位于仙途页与人物页，避免误触旧档。 */
   returnToCreation(): void {
     if (!this.engine) return;
     AdventureSystem.clear(this.engine.state);
+    const persistRoot = GameRoot.current;
+    if (persistRoot) {
+      persistRoot.resetToCreation();
+      return;
+    }
     this.engine.state = createInitialState();
     this.saveManager.clear();
-    director.loadScene('CreateRoleScene');
+    director.loadScene('CreationScene');
   }
 
   showMainGame(): void {
