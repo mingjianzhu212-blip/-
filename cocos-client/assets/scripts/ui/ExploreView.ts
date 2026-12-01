@@ -3,7 +3,7 @@ import { HuntSystem } from '../core/HuntSystem';
 import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
 import { HuntBattleStage } from './HuntBattleStage';
-import { applyIconPillStyle } from './InkButtonSkin';
+import { applyAiryInkIconStyle, applyIconPillStyle } from './InkButtonSkin';
 import { InkMotion } from './InkMotion';
 
 const { ccclass, property } = _decorator;
@@ -70,85 +70,53 @@ export class ExploreView extends Component {
   private applyExploreSkins(): void {
     if (this.styled || typeof UITransform !== 'function') return;
     this.styled = true;
-    // 顶部概要与进度重新排布，给中央实时剑气斗法台留出 C 位
+    // 彻底去掉底部无用「奇遇见闻」大段文本墙和多余标签，让云渊斗法台与山水留白成为主角
+    const logNode = this.node.getChildByName('AdventureLogLabel');
+    if (logNode) logNode.active = false;
+    const oldLogCard = this.node.getChildByName('ExploreLogCard');
+    if (oldLogCard) oldLogCard.active = false;
     const fortune = this.node.getChildByName('FortuneLabel');
-    if (fortune) fortune.setPosition(0, 410, 0);
-    if (this.summaryLabel?.node) this.summaryLabel.node.setPosition(0, 368, 0);
-    if (this.huntLabel?.node) this.huntLabel.node.setPosition(0, 74, 0);
-    if (this.huntProgress?.node) this.huntProgress.node.setPosition(0, 46, 0);
+    if (fortune) fortune.active = false;
+    if (this.failBonusLabel?.node) this.failBonusLabel.node.active = false;
 
-    if (this.huntButton?.node) this.huntButton.node.setPosition(-138, -8, 0);
-    if (this.stopHuntButton?.node) this.stopHuntButton.node.setPosition(138, -8, 0);
+    if (this.summaryLabel?.node) this.summaryLabel.node.setPosition(0, 392, 0);
+    const stageNode = this.node.getChildByName('HuntBattleStage');
+    if (stageNode) stageNode.setPosition(0, 178, 0);
+    if (this.huntLabel?.node) this.huntLabel.node.setPosition(0, 26, 0);
+    if (this.huntProgress?.node) this.huntProgress.node.setPosition(0, -4, 0);
+
+    // 主按钮精简为一对并排圆润主操作（开始/收剑）
+    if (this.huntButton?.node) this.huntButton.node.setPosition(-128, -94, 0);
+    if (this.stopHuntButton?.node) this.stopHuntButton.node.setPosition(128, -94, 0);
     applyIconPillStyle(this.huntButton?.node, ART_MANIFEST.ui.tabLilian, {
-      fillHex: '#246668',
-      borderHex: '#D4A84E',
+      fillHex: '#2B6E6E',
+      borderHex: '#C6A86C',
       textHex: '#FAF6EC',
-      width: 244,
-      height: 60,
-      iconSize: 40,
+      width: 220,
+      height: 58,
+      iconSize: 38,
     });
     applyIconPillStyle(this.stopHuntButton?.node, ART_MANIFEST.ui.qishi, {
-      fillHex: '#FCF7EA',
-      borderHex: '#C6A468',
+      fillHex: '#FAF6EC',
+      borderHex: '#C6A86C',
       textHex: '#22201D',
-      width: 244,
-      height: 60,
-      iconSize: 40,
-    });
-    if (this.padButton?.node) this.padButton.node.setPosition(0, -78, 0);
-    applyIconPillStyle(this.padButton?.node, ART_MANIFEST.ui.tabXiantu, {
-      fillHex: '#A62D26',
-      borderHex: '#E0B866',
-      textHex: '#FAF6EC',
-      width: 440,
+      width: 220,
       height: 58,
-      iconSize: 40,
+      iconSize: 38,
     });
-    if (this.encounterButton?.node) this.encounterButton.node.setPosition(-138, -144, 0);
-    if (this.cycleTargetButton?.node) this.cycleTargetButton.node.setPosition(138, -144, 0);
-    applyIconPillStyle(this.encounterButton?.node, ART_MANIFEST.ui.bldSecret, {
-      fillHex: '#FCF7EA',
-      borderHex: '#287577',
-      textHex: '#236E7B',
-      width: 244,
-      height: 52,
-      iconSize: 36,
-    });
-    applyIconPillStyle(this.cycleTargetButton?.node, ART_MANIFEST.ui.lingshou, {
-      fillHex: '#FCF7EA',
-      borderHex: '#C6A468',
-      textHex: '#8C5E1F',
-      width: 244,
-      height: 52,
-      iconSize: 36,
-    });
-    if (this.failBonusLabel?.node) {
-      this.failBonusLabel.node.setPosition(0, -186, 0);
-    }
 
-    // 底部奇遇见闻：铺一层半透宣纸卷轴底卡，告别浮在山水上的散乱文字
-    const logNode = this.node.getChildByName('AdventureLogLabel');
-    if (logNode && typeof Graphics === 'function') {
-      logNode.setPosition(0, -308, 0);
-      let card = this.node.getChildByName('ExploreLogCard');
-      if (!card) {
-        card = new Node('ExploreLogCard');
-        card.layer = this.node.layer;
-        card.addComponent(UITransform).setContentSize(672, 184);
-        this.node.addChild(card);
-        const logIdx = this.node.children.indexOf(logNode);
-        if (logIdx >= 0) (card as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(logIdx);
-      }
-      card.setPosition(0, -308, 0);
-      const g = card.getComponent(Graphics) ?? card.addComponent(Graphics);
-      g.clear();
-      g.fillColor = new Color(252, 248, 238, 224);
-      g.roundRect(-336, -92, 672, 184, 14);
-      g.fill();
-      g.strokeColor = new Color(198, 164, 104, 180);
-      g.lineWidth = 1.8;
-      g.roundRect(-335, -91, 670, 182, 13);
-      g.stroke();
+    // 三个辅助功能全部改为无框清雅小圆图标（彻底告别 5 个长方形按钮堆砌！）
+    if (this.encounterButton?.node) {
+      this.encounterButton.node.setPosition(-190, -252, 0);
+      applyAiryInkIconStyle(this.encounterButton.node, ART_MANIFEST.ui.bldSecret, { iconSize: 60, labelText: '机缘' });
+    }
+    if (this.cycleTargetButton?.node) {
+      this.cycleTargetButton.node.setPosition(0, -252, 0);
+      applyAiryInkIconStyle(this.cycleTargetButton.node, ART_MANIFEST.ui.lingshou, { iconSize: 60, labelText: '换妖' });
+    }
+    if (this.padButton?.node) {
+      this.padButton.node.setPosition(190, -252, 0);
+      applyAiryInkIconStyle(this.padButton.node, ART_MANIFEST.ui.tabXiantu, { iconSize: 60, labelText: '垫刀' });
     }
   }
 

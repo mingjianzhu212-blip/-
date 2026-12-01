@@ -42,9 +42,9 @@ export class FloatTipLayer extends Component {
         this.show(`破境成功 · 晋入【${RANKS[state.rank] ?? ''}】`, THEME_COLORS.CINNABAR);
       } else if (failGain > 0) {
         this.show(`气机受阻 · 下次破境 +${Math.round(state.failBonus * 100)}%`, THEME_COLORS.GOLD);
-      } else if (expGain > 0) {
+      } else if (expGain > 0 && state.curTab === 'cave') {
         this.show(`修为 +${GameEngine.formatNumber(expGain)}`, THEME_COLORS.JADE);
-      } else if (stoneGain > 0) {
+      } else if (stoneGain > 0 && state.curTab === 'cave') {
         this.show(`灵石 +${GameEngine.formatNumber(stoneGain)}`, THEME_COLORS.GOLD);
       }
     });

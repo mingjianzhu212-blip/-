@@ -72,12 +72,23 @@ export class DaoPathPanel extends StoryView {
     }
   }
 
-  /** 不引入额外模块，直接用 Graphics + 宣纸色板精雕仙途三段卷轴卡与鎏金印章按钮。 */
+  /**
+   * 仙途页彻底告别纯文字墙：
+   * 1. 隐藏「回到创角」避免误触与视觉干扰；
+   * 2. 上半屏绘制可视化【九霄境界天梯图】（炼气→筑基→金丹→元婴→化神→合体→飞升 发光节点与云路）；
+   * 3. 下半屏精简呈现当章核心进度与「问心洞天 / 记下章回 / 轮回转世」印牌。
+   */
   private applyDaoPathSkins(): void {
     if (this.styled || typeof UITransform !== 'function' || typeof Graphics !== 'function') return;
     this.styled = true;
 
-    // 1. 隐藏场景旧版零散 StoryCard，改为完整三段宣纸鎏金卷轴架构
+    // 隐藏「回到创角」按钮（放仙途页太违和）与冗长历史大段文字墙
+    if (this.backToCreationButton?.node) this.backToCreationButton.node.active = false;
+    if (this.historyLabel?.node) this.historyLabel.node.active = false;
+    if (this.relicLabel?.node) this.relicLabel.node.active = false;
+    if (this.lifeLabel?.node) this.lifeLabel.node.active = false;
+    if (this.lifeProgress?.node) this.lifeProgress.node.active = false;
+
     const oldCard = this.node.getChildByName?.('StoryCard');
     if (oldCard) {
       const oldSp = oldCard.getComponent(Sprite);
@@ -97,93 +108,103 @@ export class DaoPathPanel extends StoryView {
       const bgIdx = this.node.children.findIndex(c => c.name === 'BG');
       (bgLayer as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(bgIdx >= 0 ? bgIdx + 1 : 1);
     }
+
+    // 1. 绘制可视化【九霄境界天梯图】（7 大境界石阶节点 + 灵脉连线 + 当前境界发光信标）
+    const engine = GameApp.instance?.engine;
+    const rank = engine?.state.rank ?? 0;
+    const curStage = rank < 9 ? 0 : rank < 12 ? 1 : rank < 15 ? 2 : rank < 18 ? 3 : rank < 21 ? 4 : rank < 24 ? 5 : 6;
+    const stages: Array<{ name: string; x: number; y: number }> = [
+      { name: '炼气', x: -210, y: 125 },
+      { name: '筑基', x: -70, y: 185 },
+      { name: '金丹', x: 110, y: 145 },
+      { name: '元婴', x: 215, y: 245 },
+      { name: '化神', x: 55, y: 295 },
+      { name: '合体', x: -135, y: 315 },
+      { name: '飞升', x: 0, y: 392 },
+    ];
+
     if (bgLayer) {
       const g = bgLayer.getComponent(Graphics) ?? bgLayer.addComponent(Graphics);
       g.clear();
-      const drawScrollCard = (cx: number, cy: number, w: number, h: number, borderHex: string): void => {
-        g.fillColor = new Color(46, 38, 28, 36);
-        g.roundRect(cx - w / 2 + 2, cy - h / 2 - 3, w, h, 16);
-        g.fill();
-        g.fillColor = new Color(252, 248, 238, 234);
-        g.roundRect(cx - w / 2, cy - h / 2, w, h, 16);
-        g.fill();
-        g.strokeColor = new Color().fromHEX(borderHex);
-        g.lineWidth = 2.2;
-        g.roundRect(cx - w / 2 + 1, cy - h / 2 + 1, w - 2, h - 2, 15);
+      // 连线灵脉（已达玉青，未达淡墨虚感）
+      for (let i = 0; i < stages.length - 1; i++) {
+        const a = stages[i];
+        const b = stages[i + 1];
+        const reached = i < curStage;
+        g.strokeColor = reached ? new Color(40, 132, 128, 220) : new Color(160, 148, 126, 135);
+        g.lineWidth = reached ? 4 : 2.2;
+        g.moveTo(a.x, a.y);
+        g.lineTo(b.x, b.y);
         g.stroke();
-        const c = new Color().fromHEX(borderHex);
-        g.strokeColor = new Color(c.r, c.g, c.b, 85);
-        g.lineWidth = 1;
-        g.roundRect(cx - w / 2 + 6, cy - h / 2 + 6, w - 12, h - 12, 11);
+      }
+      // 7 枚境界云台圆点
+      stages.forEach((st, idx) => {
+        const isCur = idx === curStage;
+        const done = idx < curStage;
+        if (isCur) {
+          g.fillColor = new Color(166, 45, 38, 48);
+          g.circle(st.x, st.y, 44);
+          g.fill();
+        }
+        g.fillColor = isCur
+          ? new Color(166, 45, 38, 238)
+          : done
+            ? new Color(42, 118, 116, 230)
+            : new Color(248, 244, 234, 228);
+        g.circle(st.x, st.y, isCur ? 30 : 25);
+        g.fill();
+        g.strokeColor = isCur || done ? new Color(220, 182, 108, 235) : new Color(176, 160, 132, 185);
+        g.lineWidth = isCur ? 2.6 : 1.6;
+        g.circle(st.x, st.y, isCur ? 30 : 25);
         g.stroke();
-      };
 
-      // 上卡：世数道韵 + 境界 + 寿元玉简
-      drawScrollCard(0, 314, 676, 174, '#287577');
-      // 中卡：《断天门·五卷轮回录》主线剧情大卷轴
-      drawScrollCard(0, 62, 676, 294, '#C6A468');
-      // 卷轴左右古木画轴装饰条
-      g.fillColor = new Color(168, 134, 80, 170);
-      g.roundRect(-344, -84, 12, 292, 6);
+        // 节点内境界名
+        const tagName = `LadderNode_${idx}`;
+        let lblNode = bgLayer!.getChildByName(tagName);
+        if (!lblNode) {
+          lblNode = new Node(tagName);
+          lblNode.layer = bgLayer!.layer;
+          lblNode.addComponent(UITransform).setContentSize(64, 28);
+          bgLayer!.addChild(lblNode);
+        }
+        lblNode.setPosition(st.x, st.y, 0);
+        const l = lblNode.getComponent(Label) ?? lblNode.addComponent(Label);
+        l.string = st.name;
+        l.fontSize = isCur ? 20 : 17;
+        l.color = new Color().fromHEX(isCur || done ? '#FAF6EC' : THEME_COLORS.INK_SECONDARY);
+      });
+
+      // 底部紧凑章回宣纸卡片（只占下方 1/3，给天梯留出 2/3 呼吸空间）
+      g.fillColor = new Color(252, 248, 238, 224);
+      g.roundRect(-330, -340, 660, 320, 16);
       g.fill();
-      g.roundRect(332, -84, 12, 292, 6);
-      g.fill();
-      // 下卡：前世留痕 & 本命遗物
-      drawScrollCard(0, -250, 676, 286, '#9A6E28');
-      // 本命遗物内嵌金槽
-      g.fillColor = new Color(245, 236, 214, 210);
-      g.roundRect(-314, -172, 628, 48, 10);
-      g.fill();
-      g.strokeColor = new Color(198, 164, 104, 150);
-      g.lineWidth = 1.2;
-      g.roundRect(-314, -172, 628, 48, 10);
+      g.strokeColor = new Color(198, 164, 104, 170);
+      g.lineWidth = 1.6;
+      g.roundRect(-329, -339, 658, 318, 15);
       g.stroke();
     }
 
-    // 2. 精排三段文字与进度条坐标，零重叠
     if (this.generationLabel?.node) {
-      this.generationLabel.node.setPosition(-120, 368, 0);
-      this.generationLabel.fontSize = 24;
+      this.generationLabel.node.setPosition(-210, 410, 0);
+      this.generationLabel.fontSize = 19;
       this.generationLabel.color = new Color().fromHEX(THEME_COLORS.GOLD);
     }
     if (this.rankLabel?.node) {
-      this.rankLabel.node.setPosition(-115, 322, 0);
-      this.rankLabel.fontSize = 20;
+      this.rankLabel.node.setPosition(0, -54, 0);
+      this.rankLabel.fontSize = 19;
       this.rankLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
     }
     if (this.rankProgress?.node) {
-      this.rankProgress.node.setPosition(-115, 294, 0);
-      this.rankProgress.node.getComponent(UITransform)?.setContentSize(370, 14);
+      this.rankProgress.node.setPosition(0, -82, 0);
+      this.rankProgress.node.getComponent(UITransform)?.setContentSize(520, 12);
     }
-    if (this.lifeLabel?.node) {
-      this.lifeLabel.node.setPosition(-115, 264, 0);
-      this.lifeLabel.fontSize = 19;
-    }
-    if (this.lifeProgress?.node) {
-      this.lifeProgress.node.setPosition(-115, 240, 0);
-      this.lifeProgress.node.getComponent(UITransform)?.setContentSize(370, 14);
-    }
-
     if (this.storyLabel?.node) {
-      this.storyLabel.node.setPosition(0, 104, 0);
-      this.storyLabel.node.getComponent(UITransform)?.setContentSize(610, 186);
-      this.storyLabel.fontSize = 21;
+      this.storyLabel.node.setPosition(0, -172, 0);
+      this.storyLabel.node.getComponent(UITransform)?.setContentSize(590, 168);
+      this.storyLabel.fontSize = 18;
       this.storyLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
     }
 
-    if (this.relicLabel?.node) {
-      this.relicLabel.node.setPosition(0, -148, 0);
-      this.relicLabel.node.getComponent(UITransform)?.setContentSize(604, 42);
-      this.relicLabel.fontSize = 20;
-    }
-    if (this.historyLabel?.node) {
-      this.historyLabel.node.setPosition(0, -280, 0);
-      this.historyLabel.node.getComponent(UITransform)?.setContentSize(616, 198);
-      this.historyLabel.fontSize = 19;
-      this.historyLabel.color = new Color().fromHEX(THEME_COLORS.INK_SECONDARY);
-    }
-
-    // 3. 按钮全部升级为鎏金双线印牌（去除平庸长方形）
     const stylePill = (btnNode: Node | null | undefined, x: number, y: number, w: number, h: number, fillHex: string, borderHex: string, textHex: string): void => {
       if (!btnNode) return;
       btnNode.setPosition(x, y, 0);
@@ -209,7 +230,7 @@ export class DaoPathPanel extends StoryView {
       g.roundRect(-w / 2, -h / 2, w, h, r);
       g.fill();
       g.strokeColor = new Color().fromHEX(borderHex);
-      g.lineWidth = 2;
+      g.lineWidth = 1.6;
       g.roundRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, Math.max(4, r - 1));
       g.stroke();
 
@@ -218,7 +239,7 @@ export class DaoPathPanel extends StoryView {
         ?? btnNode.getComponent(Label);
       if (lbl) {
         lbl.color = new Color().fromHEX(textHex);
-        lbl.fontSize = 20;
+        lbl.fontSize = 19;
         if (lbl.node !== btnNode) {
           lbl.node.setPosition(0, 0, 0);
           lbl.node.getComponent(UITransform)?.setContentSize(w - 12, h - 4);
@@ -227,11 +248,10 @@ export class DaoPathPanel extends StoryView {
       }
     };
 
-    stylePill(this.sanctumBtnNode, 224, 344, 174, 48, '#246668', '#D4A84E', '#FAF6EC');
-    stylePill(this.backToCreationButton?.node, 224, 276, 174, 44, '#FCF7EA', '#A62D26', '#A62D26');
-    stylePill(this.claimButton?.node, -206, -42, 198, 52, '#246668', '#D4A84E', '#FAF6EC');
-    stylePill(this.sitOutButton?.node, 0, -42, 186, 52, '#FCF7EA', '#C6A468', '#22201D');
-    stylePill(this.reincarnateButton?.node, 206, -42, 198, 52, '#A62D26', '#E0B866', '#FAF6EC');
+    stylePill(this.sanctumBtnNode, 224, 405, 166, 44, '#2B6E6E', '#C6A86C', '#FAF6EC');
+    stylePill(this.claimButton?.node, -200, -288, 186, 48, '#2B6E6E', '#C6A86C', '#FAF6EC');
+    stylePill(this.sitOutButton?.node, 0, -288, 176, 48, '#FAF6EC', '#C6A468', '#22201D');
+    stylePill(this.reincarnateButton?.node, 200, -288, 186, 48, '#A62D26', '#D6B06C', '#FAF6EC');
   }
 
   onClickDaoSanctum(): void {

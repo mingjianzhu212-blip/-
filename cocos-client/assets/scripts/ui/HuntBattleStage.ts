@@ -14,6 +14,7 @@ interface SlashArc {
   endX: number;
   yOff: number;
   crit: boolean;
+  fromBeast?: boolean;
 }
 
 interface HitSpark {
@@ -47,6 +48,7 @@ export class HuntBattleStage extends Component {
   private bgGfx: Graphics | null = null;
   private fxGfx: Graphics | null = null;
   private hpGfx: Graphics | null = null;
+  private heroHpGfx: Graphics | null = null;
   private heroNode: Node | null = null;
   private heroSprite: Sprite | null = null;
   private beastNode: Node | null = null;
@@ -57,7 +59,11 @@ export class HuntBattleStage extends Component {
   private built = false;
   private time = 0;
   private attackTimer = 0.6;
+  private beastAttackTimer = 1.6;
   private heroLunge = 0;
+  private beastLunge = 0;
+  private heroHitTimer = 0;
+  private heroHpRatio = 1.0;
   private beastHitTimer = 0;
   private beastEnterTimer = 0;
   private lastProgress = 0;
@@ -129,6 +135,14 @@ export class HuntBattleStage extends Component {
     this.hpGfx = hpNode.addComponent(Graphics);
     this.node.addChild(hpNode);
 
+    // 4b. 主角气血条（双向斗法：主角也会受妖兽反击掉血并运功回气）
+    const heroHpNode = new Node('HeroHpBar');
+    heroHpNode.layer = this.node.layer;
+    heroHpNode.addComponent(UITransform).setContentSize(180, 18);
+    heroHpNode.setPosition(-175, 86, 0);
+    this.heroHpGfx = heroHpNode.addComponent(Graphics);
+    this.node.addChild(heroHpNode);
+
     // 5. 中央「斗法 / 伺机」篆印标识
     const vsNode = new Node('BattleVsBadge');
     vsNode.layer = this.node.layer;
@@ -194,6 +208,28 @@ export class HuntBattleStage extends Component {
     }
 
     this.drawBeastHpBar();
+    this.drawHeroHpBar();
+  }
+
+  private drawHeroHpBar(): void {
+    const g = this.heroHpGfx;
+    if (!g) return;
+    g.clear();
+    const w = 166;
+    const h = 11;
+    const remain = Math.max(0.18, Math.min(1, this.heroHpRatio));
+    g.fillColor = new Color(48, 40, 34, 150);
+    g.roundRect(-w / 2, -h / 2, w, h, 5.5);
+    g.fill();
+    g.fillColor = this.heroHitTimer > 0.08
+      ? new Color(245, 166, 150, 255)
+      : new Color(46, 142, 128, 245);
+    g.roundRect(-w / 2 + 1.5, -h / 2 + 1.5, Math.max(8, (w - 3) * remain), h - 3, 4);
+    g.fill();
+    g.strokeColor = new Color(207, 160, 72, 195);
+    g.lineWidth = 1.3;
+    g.roundRect(-w / 2, -h / 2, w, h, 5.5);
+    g.stroke();
   }
 
   private drawStageFrame(): void {
@@ -300,27 +336,60 @@ export class HuntBattleStage extends Component {
     }, 0.22);
   }
 
+  private triggerBeastCounterAttack(): void {
+    this.beastLunge = 1.0;
+    this.slashes.push({
+      t: 0,
+      dur: 0.36,
+      startX: 118,
+      endX: -148,
+      yOff: (Math.random() - 0.5) * 38,
+      crit: false,
+      fromBeast: true,
+    });
+    this.scheduleOnce?.(() => {
+      if (!this.isValid) return;
+      this.heroHitTimer = 0.28;
+      const dmgPct = 0.08 + Math.random() * 0.07;
+      this.heroHpRatio = Math.max(0.28, this.heroHpRatio - dmgPct);
+      this.sparks.push({ t: 0, dur: 0.32, x: -168 + (Math.random() - 0.5) * 20, y: -4 + (Math.random() - 0.5) * 26, crit: true });
+      const dmg = Math.max(18, Math.round(this.heroPower * (0.04 + Math.random() * 0.03)));
+      this.spawnFloatText(`-${dmg}`, -175 + (Math.random() - 0.5) * 30, 34, '#A62D26', 21);
+    }, 0.24);
+  }
+
   update(dt: number): void {
     if (!this.built) return;
     const step = Math.min(dt, 0.05);
     this.time += step;
 
-    // 1. 角色呼吸与前冲出剑
+    // 1. 角色呼吸、前冲出剑、受妖兽反击震颤泛红与缓慢运功回血
     if (this.heroNode?.isValid) {
       if (this.heroLunge > 0) this.heroLunge = Math.max(0, this.heroLunge - step * 3.8);
+      if (this.heroHitTimer > 0) this.heroHitTimer = Math.max(0, this.heroHitTimer - step);
+      if (this.heroHpRatio < 1) this.heroHpRatio = Math.min(1, this.heroHpRatio + step * 0.055);
       const lungeX = Math.sin(this.heroLunge * Math.PI) * 32;
+      const hitRecoil = this.heroHitTimer > 0 ? Math.sin(this.heroHitTimer * 65) * 8 - 10 : 0;
       const floatY = Math.sin(this.time * 2.2) * 4.5;
-      this.heroNode.setPosition(-175 + lungeX, -8 + floatY, 0);
+      this.heroNode.setPosition(-175 + lungeX + hitRecoil, -8 + floatY, 0);
+      if (this.heroSprite?.isValid) {
+        this.heroSprite.color = this.heroHitTimer > 0.06
+          ? new Color(255, 160, 148, 255)
+          : new Color(255, 255, 255, 255);
+      }
+      this.drawHeroHpBar();
     }
 
-    // 2. 妖兽游弋呼吸、受击震颤与新怪入场
+    // 2. 妖兽游弋呼吸、扑击反击、受击震颤与新怪入场
     if (this.beastNode?.isValid) {
+      if (this.beastLunge > 0) this.beastLunge = Math.max(0, this.beastLunge - step * 3.6);
       if (this.beastHitTimer > 0) this.beastHitTimer = Math.max(0, this.beastHitTimer - step);
       if (this.beastEnterTimer > 0) this.beastEnterTimer = Math.max(0, this.beastEnterTimer - step);
       const enterSlide = this.beastEnterTimer > 0 ? (this.beastEnterTimer / 0.45) * 85 : 0;
+      const lungeLeft = -Math.sin(this.beastLunge * Math.PI) * 34;
       const shakeX = this.beastHitTimer > 0 ? Math.sin(this.beastHitTimer * 65) * 9 + 10 : 0;
       const prowlY = Math.sin(this.time * 2.7 + 1.2) * 5;
-      this.beastNode.setPosition(175 + enterSlide + shakeX, -14 + prowlY, 0);
+      this.beastNode.setPosition(175 + enterSlide + lungeLeft + shakeX, -14 + prowlY, 0);
       if (this.beastSprite?.isValid) {
         this.beastSprite.color = this.beastHitTimer > 0.06
           ? new Color(255, 168, 154, 255)
@@ -329,16 +398,21 @@ export class HuntBattleStage extends Component {
       this.drawBeastHpBar();
     }
 
-    // 3. 猎妖中定时自动御剑出招
+    // 3. 猎妖中双方有来有回：主角御剑斩击 + 妖兽妖气反击
     if (this.activeHunting) {
       this.attackTimer -= step;
       if (this.attackTimer <= 0) {
-        this.attackTimer = 1.15 + Math.random() * 0.45;
+        this.attackTimer = 1.25 + Math.random() * 0.4;
         this.triggerSwordAttack();
+      }
+      this.beastAttackTimer -= step;
+      if (this.beastAttackTimer <= 0) {
+        this.beastAttackTimer = 2.05 + Math.random() * 0.65;
+        this.triggerBeastCounterAttack();
       }
     }
 
-    // 4. 绘制剑气光弧与受击斩痕
+    // 4. 绘制剑气光弧（右向）与妖气爪痕（左向）
     const g = this.fxGfx;
     if (g) {
       g.clear();
@@ -349,6 +423,18 @@ export class HuntBattleStage extends Component {
         const x = s.startX + (s.endX - s.startX) * p;
         const y = s.yOff;
         const alpha = Math.round(Math.sin(p * Math.PI) * 235);
+        if (s.fromBeast) {
+          // 妖兽暗红妖气爪弧（自右向左扑击主角）
+          g.strokeColor = new Color(176, 42, 46, alpha);
+          g.lineWidth = 4.2;
+          g.arc(x + 16, y, 26, Math.PI - 0.72, Math.PI + 0.72, false);
+          g.stroke();
+          g.strokeColor = new Color(62, 30, 38, Math.round(alpha * 0.85));
+          g.lineWidth = 2.2;
+          g.arc(x + 22, y + 6, 22, Math.PI - 0.6, Math.PI + 0.6, false);
+          g.stroke();
+          return true;
+        }
         // 主剑气月牙弧
         g.strokeColor = s.crit
           ? new Color(218, 152, 52, alpha)

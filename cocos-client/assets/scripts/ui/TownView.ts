@@ -3,7 +3,7 @@ import { GameEngine } from '../core/GameEngine';
 import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
-import { applyTownBuildingStyle } from './InkButtonSkin';
+import { applyAiryInkIconStyle } from './InkButtonSkin';
 import { InkMotion } from './InkMotion';
 import { PaperModalLayer } from './PaperModalLayer';
 
@@ -55,93 +55,47 @@ export class TownView extends Component {
   }
 
   /**
-   * 借鉴《一念逍遥》全景仙镇地图：
-   * 彻底告别 2×3 表格排布与大文字块，按“主次大/小建筑 + 错落山水动线”散布 7 座水墨地标。
+   * 清爽小圆图标城镇布局：
+   * 去除大块散落围亭与歪斜 NPC，7 处清虚观功能以精致小圆水墨图标清晰排列，保留山水画卷留白。
    */
   private applyTownSkins(): void {
     if (this.styled || typeof UITransform !== 'function') return;
     this.styled = true;
-    const layout: Array<{ node: Node | null | undefined; x: number; y: number; art: string; accent: string; size: number }> = [
-      // 上层两大主建筑：镇妖塔（高耸左峰）、藏经阁（云岭右阁）
-      { node: this.node.getChildByName('BtnTower'), x: -195, y: 240, art: ART_MANIFEST.ui.bldPagoda, accent: '#A62D26', size: 126 },
-      { node: this.node.getChildByName('BtnGong'), x: 192, y: 205, art: ART_MANIFEST.ui.bldXiu, accent: '#287577', size: 118 },
-      // 中层错落：清虚宗门（中轴大殿）、坊市（左街牌楼）、松风茶肆（右崖茶亭）
-      { node: this.sectButton?.node ?? this.node.getChildByName('BtnSect'), x: 18, y: 60, art: ART_MANIFEST.ui.bldZong, accent: '#3B6F9C', size: 116 },
-      { node: this.marketButton?.node ?? this.node.getChildByName('BtnMarket'), x: -215, y: -32, art: ART_MANIFEST.ui.bldMarket, accent: '#C68B3A', size: 104 },
-      { node: this.node.getChildByName('BtnTea'), x: 222, y: -88, art: ART_MANIFEST.ui.bldVault, accent: '#4F6B4F', size: 96 },
-      // 下层石阶：除妖悬赏（左下演武台）、问道碑（中下古碑）
-      { node: this.bountyButton?.node ?? this.node.getChildByName('BtnBounty'), x: -158, y: -215, art: ART_MANIFEST.ui.bldArena, accent: '#9A6E28', size: 96 },
-      { node: this.steleButton?.node ?? this.node.getChildByName('BtnStele'), x: 62, y: -228, art: ART_MANIFEST.ui.bldRank, accent: '#7A5B32', size: 94 },
-    ];
-    for (const item of layout) {
-      if (!item.node) continue;
-      item.node.setPosition(item.x, item.y, 0);
-      applyTownBuildingStyle(item.node, item.art, {
-        width: item.size + 84,
-        height: item.size + 34,
-        iconSize: item.size,
-        accentHex: item.accent,
-      });
+
+    // 隐藏多余的歪斜 NPC 立绘（CuiJiuPortrait）与底部空传音框（TickerPanel）
+    for (const hideName of ['CuiJiuPortrait', 'TickerPanel', 'TownScrollFrames']) {
+      const n = this.node.getChildByName(hideName);
+      if (n) n.active = false;
     }
-    if (this.bountyLabel?.node) {
-      this.bountyLabel.node.setPosition(-158, -305, 0);
-      this.bountyLabel.fontSize = 18;
-    }
-    // 城镇人物立绘置于右下角竹影处，与问道碑错开
     for (const child of this.node.children) {
-      if (child.name.startsWith('Npc') || child.name.includes('Cuijiu') || child.name.includes('Shenbei')) {
-        child.setPosition(235, -245, 0);
+      if (child.name.startsWith('Npc') || child.name.includes('Cuijiu') || child.name.includes('CuiJiu') || child.name.includes('Shenbei')) {
+        child.active = false;
       }
     }
-    // 顶部仅留两枚轻巧胶囊（镇妖层数 + 功法重数），彻底释放山门天空；底部保留单行传音条
-    if (typeof Graphics === 'function') {
-      let frame = this.node.getChildByName('TownScrollFrames');
-      if (!frame) {
-        frame = new Node('TownScrollFrames');
-        frame.layer = this.node.layer;
-        frame.addComponent(UITransform).setContentSize(750, 1000);
-        this.node.addChild(frame);
-        const bgIdx = this.node.children.findIndex(c => c.name === 'BG' || c.name === 'TownBg');
-        (frame as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(bgIdx >= 0 ? bgIdx + 1 : 1);
-      }
-      const g = frame.getComponent(Graphics) ?? frame.addComponent(Graphics);
-      g.clear();
-      // 左上镇妖轻胶囊
-      g.fillColor = new Color(252, 248, 238, 224);
-      g.roundRect(-340, 368, 326, 38, 19);
-      g.fill();
-      g.strokeColor = new Color(166, 45, 38, 170);
-      g.lineWidth = 1.6;
-      g.roundRect(-339, 369, 324, 36, 18);
-      g.stroke();
-      // 右上功法轻胶囊
-      g.fillColor = new Color(252, 248, 238, 224);
-      g.roundRect(14, 368, 326, 38, 19);
-      g.fill();
-      g.strokeColor = new Color(40, 117, 119, 175);
-      g.lineWidth = 1.6;
-      g.roundRect(15, 369, 324, 36, 18);
-      g.stroke();
-      // 底部单行传音卷轴
-      g.fillColor = new Color(252, 248, 238, 232);
-      g.roundRect(-332, -414, 664, 48, 14);
-      g.fill();
-      g.strokeColor = new Color(198, 164, 104, 195);
-      g.lineWidth = 1.8;
-      g.roundRect(-331, -413, 662, 46, 13);
-      g.stroke();
-    }
+    if (this.bountyLabel?.node) this.bountyLabel.node.active = false;
+    if (this.tickerLabel?.node) this.tickerLabel.node.active = false;
     if (this.towerFloorLabel?.node) {
-      this.towerFloorLabel.node.setPosition(-177, 387, 0);
+      this.towerFloorLabel.node.setPosition(-170, 392, 0);
       this.towerFloorLabel.fontSize = 18;
     }
     if (this.gongLevelLabel?.node) {
-      this.gongLevelLabel.node.setPosition(177, 387, 0);
+      this.gongLevelLabel.node.setPosition(170, 392, 0);
       this.gongLevelLabel.fontSize = 18;
     }
-    if (this.tickerLabel?.node) {
-      this.tickerLabel.node.setPosition(0, -390, 0);
-      this.tickerLabel.fontSize = 18;
+
+    const icons: Array<{ node: Node | null | undefined; x: number; y: number; art: string; label: string }> = [
+      { node: this.node.getChildByName('BtnTower'), x: -200, y: 215, art: ART_MANIFEST.ui.bldPagoda, label: '镇妖塔' },
+      { node: this.node.getChildByName('BtnGong'), x: 0, y: 215, art: ART_MANIFEST.ui.bldXiu, label: '藏经阁' },
+      { node: this.sectButton?.node ?? this.node.getChildByName('BtnSect'), x: 200, y: 215, art: ART_MANIFEST.ui.bldZong, label: '宗门' },
+      { node: this.marketButton?.node ?? this.node.getChildByName('BtnMarket'), x: -200, y: 12, art: ART_MANIFEST.ui.bldMarket, label: '坊市' },
+      { node: this.bountyButton?.node ?? this.node.getChildByName('BtnBounty'), x: 0, y: 12, art: ART_MANIFEST.ui.bldArena, label: '悬赏' },
+      { node: this.node.getChildByName('BtnTea'), x: 200, y: 12, art: ART_MANIFEST.ui.bldVault, label: '茶肆' },
+      { node: this.steleButton?.node ?? this.node.getChildByName('BtnStele'), x: 0, y: -185, art: ART_MANIFEST.ui.bldRank, label: '问道碑' },
+    ];
+    for (const item of icons) {
+      if (!item.node) continue;
+      item.node.setPosition(item.x, item.y, 0);
+      applyAiryInkIconStyle(item.node, item.art, { iconSize: 66, labelText: item.label });
     }
   }
 

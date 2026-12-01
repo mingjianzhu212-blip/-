@@ -1,8 +1,10 @@
 import { _decorator, Button, Color, Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { ART_PATHS } from '../data/AssetPaths';
 import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
+import { applySprite } from './AssetLoader';
 import { GameApp } from './GameApp';
 import { CocosArtLoader } from './CocosArtLoader';
+import { GuqinAudio } from './GuqinAudio';
 import { applyIconPillStyle, attachAliveFloat } from './InkButtonSkin';
 import { InkMotion } from './InkMotion';
 import { PaperModalLayer } from './PaperModalLayer';
@@ -10,25 +12,31 @@ import { RoleView } from './RoleView';
 
 const { ccclass, property } = _decorator;
 
-/** 人物页：对标成熟水墨修仙手游“左图右档 + 装备法宝卡 + 资质气运双卡 + 红尘识人画卷”。 */
+/**
+ * 人物页（严格对标《一念逍遥》人物装备界面）：
+ * 彻底移除太虚/沈碑/崔九杂乱 NPC 堆砌；左侧居中大立绘展示角色道姿，右侧纵列 4 枚可视装备/法宝/服饰槽（点击直开储物袋换装），底部精简展示四维资质与先天气运。
+ */
 @ccclass('CharacterPanel')
 export class CharacterPanel extends RoleView {
   @property(Sprite) heroPortrait: Sprite | null = null;
   @property(Label) aptitudeLabel: Label | null = null;
   @property(Label) fateLabel: Label | null = null;
+
   private portraitKey = '';
   private restartBtnNode: Node | null = null;
   private unbindRestartPress: (() => void) | null = null;
-  private cardLayer: Node | null = null;
+  private gearLayer: Node | null = null;
+  private gearLabels: Label[] = [];
   private styled = false;
 
   override onEnable(): void {
     super.onEnable();
     this.ensureRestartButton();
-    this.applyRoleLayoutAndSkins();
+    this.applyYinianRoleLayout();
     this.scheduleOnce?.(() => {
       this.styled = false;
-      this.applyRoleLayoutAndSkins();
+      this.applyYinianRoleLayout();
+      this.refresh();
     }, 0);
   }
 
@@ -44,23 +52,20 @@ export class CharacterPanel extends RoleView {
     });
   }
 
-  /** 在人物页右上角提供淡墨朱砂「重开新档」入口，方便反复体验创角与引导。 */
   private ensureRestartButton(): void {
     let btnNode = this.node.getChildByName('BtnRestartRole');
     if (!btnNode) {
       btnNode = new Node('BtnRestartRole');
       btnNode.layer = this.node.layer;
-      const ut = btnNode.addComponent(UITransform);
-      ut.setContentSize(156, 46);
-      btnNode.setPosition(235, 396, 0);
+      btnNode.addComponent(UITransform).setContentSize(144, 40);
+      btnNode.setPosition(-246, 386, 0);
       btnNode.addComponent(Button);
-
       const textNode = new Node('BtnRestartRoleText');
       textNode.layer = this.node.layer;
-      textNode.addComponent(UITransform).setContentSize(156, 46);
+      textNode.addComponent(UITransform).setContentSize(144, 40);
       const label = textNode.addComponent(Label);
       label.string = '重开新档';
-      label.fontSize = 20;
+      label.fontSize = 18;
       label.color = new Color().fromHEX(THEME_COLORS.CINNABAR);
       btnNode.addChild(textNode);
       this.node.addChild(btnNode);
@@ -73,161 +78,181 @@ export class CharacterPanel extends RoleView {
     this.unbindRestartPress = InkMotion.bindPressScale(btnNode);
   }
 
-  private applyRoleLayoutAndSkins(): void {
+  private applyYinianRoleLayout(): void {
     if (this.styled || typeof UITransform !== 'function') return;
     this.styled = true;
 
-    // 1. 宣纸鎏金卡片底层（左图右档 + 资质气运双联卡 + 红尘识人画卷卡）
+    // 1. 彻底隐藏旧版杂乱的太虚真人 / 沈碑 / 崔九 NPC 立绘与按钮
+    for (const pName of ['NpcTaixu', 'NpcStele', 'NpcCuijiu', 'RolePaperCards']) {
+      const n = this.node.getChildByName(pName);
+      if (n) n.active = false;
+    }
+    if (this.npcLabel?.node) this.npcLabel.node.active = false;
+    if (this.taixuButton?.node) this.taixuButton.node.active = false;
+    if (this.steleButton?.node) this.steleButton.node.active = false;
+    if (this.cuijiuButton?.node) this.cuijiuButton.node.active = false;
+    if (this.equipmentLabel?.node) this.equipmentLabel.node.active = false;
+
+    // 2. 左侧主角大立绘 C 位（290×395 飘逸悬浮，配淡青莲台背光）
+    if (this.heroPortrait?.node) {
+      this.heroPortrait.node.setPosition(-122, 92, 0);
+      this.heroPortrait.node.getComponent(UITransform)?.setContentSize(288, 392);
+      attachAliveFloat(this.heroPortrait.node, { baseY: 92, ampY: 4.5, ampScale: 0.012, speed: 1.9, phase: 0 });
+    }
+
+    // 3. 顶部精简道号与战力摘要（留足高度防裁切）
+    if (this.bodyLabel?.node) {
+      this.bodyLabel.node.setPosition(-112, 314, 0);
+      this.bodyLabel.node.getComponent(UITransform)?.setContentSize(360, 140);
+      this.bodyLabel.fontSize = 19;
+      this.bodyLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
+    }
+
+    // 4. 右侧 4 枚可视装备/法宝/服饰槽（对标《一念逍遥》右侧装备纵列，点击直开储物袋换装）
     if (typeof Graphics === 'function') {
-      let layer = this.node.getChildByName('RolePaperCards');
+      let layer = this.node.getChildByName('YinianGearColumn');
       if (!layer) {
-        layer = new Node('RolePaperCards');
+        layer = new Node('YinianGearColumn');
         layer.layer = this.node.layer;
         layer.addComponent(UITransform).setContentSize(750, 1000);
         this.node.addChild(layer);
         const bgIdx = this.node.children.findIndex(c => c.name === 'BG');
         (layer as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(bgIdx >= 0 ? bgIdx + 1 : 1);
       }
-      this.cardLayer = layer;
+      this.gearLayer = layer;
       const g = layer.getComponent(Graphics) ?? layer.addComponent(Graphics);
       g.clear();
-
-      const drawCard = (cx: number, cy: number, w: number, h: number, borderHex = '#C6A468', fillAlpha = 232): void => {
-        g.fillColor = new Color(46, 38, 28, 34);
-        g.roundRect(cx - w / 2 + 2, cy - h / 2 - 3, w, h, 16);
-        g.fill();
-        g.fillColor = new Color(252, 248, 238, fillAlpha);
-        g.roundRect(cx - w / 2, cy - h / 2, w, h, 16);
-        g.fill();
-        g.strokeColor = new Color().fromHEX(borderHex);
-        g.lineWidth = 2;
-        g.roundRect(cx - w / 2 + 1, cy - h / 2 + 1, w - 2, h - 2, 15);
-        g.stroke();
-        const b = new Color().fromHEX(borderHex);
-        g.strokeColor = new Color(b.r, b.g, b.b, 85);
-        g.lineWidth = 1;
-        g.roundRect(cx - w / 2 + 5, cy - h / 2 + 5, w - 10, h - 10, 12);
-        g.stroke();
-      };
-
-      // 上区：主角档案大卡
-      drawCard(0, 246, 680, 324, '#C6A468', 228);
-      // 左侧人物背后青玉莲台光环
-      g.fillColor = new Color(40, 117, 119, 24);
-      g.circle(-198, 244, 108);
+      // 主角脚下极淡青玉光环
+      g.fillColor = new Color(40, 117, 119, 26);
+      g.circle(-122, 86, 136);
       g.fill();
-      g.strokeColor = new Color(198, 164, 104, 120);
-      g.lineWidth = 1.6;
-      g.circle(-198, 244, 108);
-      g.stroke();
-      // 右侧内嵌：装备法宝分隔底槽
-      g.fillColor = new Color(242, 234, 216, 185);
-      g.roundRect(-52, 102, 376, 118, 10);
-      g.fill();
-      g.strokeColor = new Color(198, 164, 104, 140);
-      g.lineWidth = 1.2;
-      g.roundRect(-52, 102, 376, 118, 10);
+      g.strokeColor = new Color(198, 164, 104, 110);
+      g.lineWidth = 1.4;
+      g.circle(-122, 86, 136);
       g.stroke();
 
-      // 中区：四维资质（左） + 先天气运（右）双联卡
-      drawCard(-174, 4, 330, 134, '#287577', 232);
-      drawCard(174, 4, 330, 134, '#C68B3A', 232);
+      // 底部双卡（四维资质 + 先天气运）
+      g.fillColor = new Color(252, 248, 238, 224);
+      g.roundRect(-338, -365, 326, 142, 14);
+      g.fill();
+      g.roundRect(12, -365, 326, 142, 14);
+      g.fill();
+      g.strokeColor = new Color(198, 164, 104, 165);
+      g.lineWidth = 1.4;
+      g.roundRect(-337, -364, 324, 140, 13);
+      g.stroke();
+      g.roundRect(13, -364, 324, 140, 13);
+      g.stroke();
 
-      // 下区：红尘识人录大卡 + 三位仙友独立画框
-      drawCard(0, -242, 680, 326, '#C6A468', 228);
-      for (const nx of [-214, 0, 214]) {
-        g.fillColor = new Color(246, 240, 226, 220);
-        g.roundRect(nx - 96, -388, 192, 214, 12);
-        g.fill();
-        g.strokeColor = new Color(198, 164, 104, 145);
-        g.lineWidth = 1.4;
-        g.roundRect(nx - 96, -388, 192, 214, 12);
-        g.stroke();
-      }
+      // 右侧 4 个装备/服饰槽按钮
+      const slotDefs: Array<{ id: string; tag: string; icon: string; y: number; border: string }> = [
+        { id: 'SlotBenming', tag: '本命法宝', icon: ART_MANIFEST.ui.qishi, y: 292, border: '#C68B3A' },
+        { id: 'SlotWeapon', tag: '神兵武器', icon: ART_MANIFEST.ui.icPower, y: 162, border: '#A62D26' },
+        { id: 'SlotArmor', tag: '护体法宝', icon: ART_MANIFEST.ui.tabRenwu, y: 32, border: '#287577' },
+        { id: 'SlotRobe', tag: '仙衣佩饰', icon: ART_MANIFEST.ui.bag, y: -98, border: '#6A4C93' },
+      ];
+      const sizeModeEnum = (Sprite as unknown as { SizeMode?: { CUSTOM?: number } }).SizeMode;
+      this.gearLabels = [];
+      slotDefs.forEach((slot, idx) => {
+        let sNode = layer!.getChildByName(slot.id);
+        if (!sNode) {
+          sNode = new Node(slot.id);
+          sNode.layer = layer!.layer;
+          sNode.addComponent(UITransform).setContentSize(210, 112);
+          sNode.addComponent(Button);
+          sNode.on(Button.EventType.CLICK, () => {
+            GuqinAudio.playScroll();
+            PaperModalLayer.showBag();
+          }, this);
+          InkMotion.bindPressScale(sNode);
+          layer!.addChild(sNode);
+        }
+        sNode.setPosition(222, slot.y, 0);
+
+        let bg = sNode.getChildByName('SlotBg');
+        if (!bg) {
+          bg = new Node('SlotBg');
+          bg.layer = sNode.layer;
+          bg.addComponent(UITransform).setContentSize(210, 112);
+          sNode.addChild(bg);
+        }
+        const sg = bg.getComponent(Graphics) ?? bg.addComponent(Graphics);
+        sg.clear();
+        sg.fillColor = new Color(252, 248, 238, 232);
+        sg.roundRect(-105, -56, 210, 112, 14);
+        sg.fill();
+        sg.strokeColor = new Color().fromHEX(slot.border);
+        sg.lineWidth = 1.6;
+        sg.roundRect(-104, -55, 208, 110, 13);
+        sg.stroke();
+
+        // 左侧装备图标
+        let icNode = sNode.getChildByName('SlotIcon');
+        if (!icNode) {
+          icNode = new Node('SlotIcon');
+          icNode.layer = sNode.layer;
+          sNode.addChild(icNode);
+        }
+        (icNode.getComponent(UITransform) ?? icNode.addComponent(UITransform)).setContentSize(62, 62);
+        icNode.setPosition(-64, 0, 0);
+        const icSp = icNode.getComponent(Sprite) ?? icNode.addComponent(Sprite);
+        icSp.type = Sprite.Type.SIMPLE;
+        if (sizeModeEnum?.CUSTOM !== undefined) (icSp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
+        void applySprite(icSp, slot.icon);
+
+        // 右侧槽位分类小字 + 装备名
+        let tagNode = sNode.getChildByName('SlotTag');
+        if (!tagNode) {
+          tagNode = new Node('SlotTag');
+          tagNode.layer = sNode.layer;
+          sNode.addChild(tagNode);
+        }
+        (tagNode.getComponent(UITransform) ?? tagNode.addComponent(UITransform)).setContentSize(116, 24);
+        tagNode.setPosition(34, 22, 0);
+        const tLbl = tagNode.getComponent(Label) ?? tagNode.addComponent(Label);
+        tLbl.string = slot.tag;
+        tLbl.fontSize = 14;
+        tLbl.color = new Color().fromHEX(THEME_COLORS.INK_MUTE);
+
+        let valNode = sNode.getChildByName('SlotVal');
+        if (!valNode) {
+          valNode = new Node('SlotVal');
+          valNode.layer = sNode.layer;
+          sNode.addChild(valNode);
+        }
+        (valNode.getComponent(UITransform) ?? valNode.addComponent(UITransform)).setContentSize(124, 38);
+        valNode.setPosition(34, -14, 0);
+        const vLbl = valNode.getComponent(Label) ?? valNode.addComponent(Label);
+        vLbl.fontSize = 19;
+        vLbl.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
+        this.gearLabels[idx] = vLbl;
+      });
     }
 
-    // 2. 放大主角剑修立绘到左侧 C 位，并加轻盈呼吸悬浮
-    if (this.heroPortrait?.node) {
-      this.heroPortrait.node.setPosition(-198, 242, 0);
-      const hui = this.heroPortrait.node.getComponent(UITransform);
-      hui?.setContentSize(214, 286);
-      attachAliveFloat(this.heroPortrait.node, { baseY: 242, ampY: 3.5, ampScale: 0.012, speed: 2.0, phase: 0 });
-    }
-
-    // 3. 右侧道体 & 法宝装备文字精排
-    if (this.bodyLabel?.node) {
-      this.bodyLabel.node.setPosition(136, 312, 0);
-      this.bodyLabel.node.getComponent(UITransform)?.setContentSize(360, 138);
-      this.bodyLabel.fontSize = 21;
-      this.bodyLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
-    }
-    if (this.equipmentLabel?.node) {
-      this.equipmentLabel.node.setPosition(136, 160, 0);
-      this.equipmentLabel.node.getComponent(UITransform)?.setContentSize(356, 108);
-      this.equipmentLabel.fontSize = 19;
-      this.equipmentLabel.color = new Color().fromHEX(THEME_COLORS.INK_SECONDARY);
-    }
-
-    // 4. 四维资质 & 先天气运双联卡排版
+    // 5. 底部四维资质 & 先天气运双卡排版
     if (this.aptitudeLabel?.node) {
-      this.aptitudeLabel.node.setPosition(-174, 4, 0);
-      this.aptitudeLabel.node.getComponent(UITransform)?.setContentSize(304, 118);
-      this.aptitudeLabel.fontSize = 19;
+      this.aptitudeLabel.node.setPosition(-175, -294, 0);
+      this.aptitudeLabel.node.getComponent(UITransform)?.setContentSize(300, 124);
+      this.aptitudeLabel.fontSize = 18;
       this.aptitudeLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
     }
     if (this.fateLabel?.node) {
-      this.fateLabel.node.setPosition(174, 4, 0);
-      this.fateLabel.node.getComponent(UITransform)?.setContentSize(304, 118);
+      this.fateLabel.node.setPosition(175, -294, 0);
+      this.fateLabel.node.getComponent(UITransform)?.setContentSize(300, 124);
       this.fateLabel.fontSize = 18;
       this.fateLabel.color = new Color().fromHEX(THEME_COLORS.GOLD);
     }
 
-    // 5. 红尘识人录：顶部状态摘要 + 三位仙友立绘与精致鎏金按钮
-    if (this.npcLabel?.node) {
-      this.npcLabel.node.setPosition(0, -124, 0);
-      this.npcLabel.node.getComponent(UITransform)?.setContentSize(636, 68);
-      this.npcLabel.fontSize = 18;
-    }
-    const npcPortraits: Array<{ name: string; x: number }> = [
-      { name: 'NpcTaixu', x: -214 },
-      { name: 'NpcStele', x: 0 },
-      { name: 'NpcCuijiu', x: 214 },
-    ];
-    for (const p of npcPortraits) {
-      const n = this.node.getChildByName(p.name);
-      if (n) {
-        n.setPosition(p.x, -252, 0);
-        n.getComponent(UITransform)?.setContentSize(134, 152);
-      }
-    }
-    const npcBtns: Array<{ btn: Button | null; x: number; fill: string; border: string; text: string }> = [
-      { btn: this.taixuButton, x: -214, fill: '#246668', border: '#D4A84E', text: '#FAF6EC' },
-      { btn: this.steleButton, x: 0, fill: '#FCF7EA', border: '#C6A468', text: '#22201D' },
-      { btn: this.cuijiuButton, x: 214, fill: '#FCF7EA', border: '#A62D26', text: '#A62D26' },
-    ];
-    for (const b of npcBtns) {
-      if (!b.btn?.node) continue;
-      b.btn.node.setPosition(b.x, -356, 0);
-      applyIconPillStyle(b.btn.node, ART_MANIFEST.ui.tabRenwu, {
-        fillHex: b.fill,
-        borderHex: b.border,
-        textHex: b.text,
-        width: 172,
-        height: 46,
-        iconSize: 28,
-      });
-    }
-
-    // 6. 右上角重开新档按钮美化为朱砂鎏金印牌
+    // 6. 左上角精致重开新档小印
     if (this.restartBtnNode) {
-      this.restartBtnNode.setPosition(235, 384, 0);
+      this.restartBtnNode.setPosition(-252, 412, 0);
       applyIconPillStyle(this.restartBtnNode, ART_MANIFEST.ui.tabXiantu, {
-        fillHex: '#FCF7EA',
+        fillHex: '#FAF6EC',
         borderHex: '#A62D26',
         textHex: '#A62D26',
-        width: 152,
-        height: 40,
-        iconSize: 26,
+        width: 142,
+        height: 38,
+        iconSize: 24,
       });
     }
   }
@@ -238,15 +263,37 @@ export class CharacterPanel extends RoleView {
     if (!engine) return;
     const view = engine.getRoleView();
     const inDialog = view.dialog.npcId !== null;
-    if (this.cardLayer?.isValid) this.cardLayer.active = !inDialog;
-    if (this.restartBtnNode?.isValid) this.restartBtnNode.active = !inDialog;
+    // 始终隐藏三个 NPC 立绘与按钮
     for (const pName of ['NpcTaixu', 'NpcStele', 'NpcCuijiu']) {
       const n = this.node.getChildByName(pName);
-      if (n) n.active = !inDialog;
+      if (n) n.active = false;
     }
-    if (this.taixuButton?.node) this.taixuButton.node.active = !inDialog;
-    if (this.steleButton?.node) this.steleButton.node.active = !inDialog;
-    if (this.cuijiuButton?.node) this.cuijiuButton.node.active = !inDialog;
+    if (this.npcLabel?.node) this.npcLabel.node.active = false;
+    if (this.equipmentLabel?.node) this.equipmentLabel.node.active = false;
+    if (this.taixuButton?.node) this.taixuButton.node.active = false;
+    if (this.steleButton?.node) this.steleButton.node.active = false;
+    if (this.cuijiuButton?.node) this.cuijiuButton.node.active = false;
+
+    if (this.gearLayer?.isValid) this.gearLayer.active = !inDialog;
+    if (this.restartBtnNode?.isValid) this.restartBtnNode.active = !inDialog;
+
+    // 同步右侧 4 枚可视装备/服饰槽文本
+    const eqLines = view.equipmentText.split('\n').map(l => l.trim()).filter(Boolean);
+    const s = engine.state;
+    const parseSlot = (prefix: string, fallback: string): string => {
+      const hit = eqLines.find(l => l.startsWith(prefix));
+      return hit ? hit.replace(prefix, '').trim() || fallback : fallback;
+    };
+    const slotTexts = [
+      `法宝 +${s.weaponLv}`,
+      parseSlot('兵器：', '未佩剑'),
+      parseSlot('护具：', '未佩护具'),
+      parseSlot('饰物：', s.sex === 'f' ? '青霓仙衣' : '青莲道袍'),
+    ];
+    this.gearLabels.forEach((lbl, i) => {
+      if (lbl?.isValid) lbl.string = slotTexts[i] ?? '空';
+    });
+
     if (this.aptitudeLabel) {
       this.aptitudeLabel.string = `【四维资质】\n${view.aptitudeText}`;
       this.aptitudeLabel.node.active = !inDialog;

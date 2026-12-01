@@ -77,8 +77,9 @@ export class TabBarController extends Component {
       }
       const g = cleanDock.getComponent(Graphics) ?? cleanDock.addComponent(Graphics);
       g.clear();
-      g.fillColor = new Color(250, 246, 237, 245);
-      g.roundRect(-375, -56, 750, 112, 0);
+      // 底部自然延伸向下覆盖异形屏安全区，防止底栏下方漏出背景缝隙
+      g.fillColor = new Color(250, 246, 237, 248);
+      g.roundRect(-375, -160, 750, 216, 0);
       g.fill();
       g.strokeColor = new Color(204, 188, 156, 165);
       g.lineWidth = 1.4;
@@ -174,9 +175,20 @@ export class TabBarController extends Component {
         iconNode.setScale(sc, sc, 1);
       }
       const background = this.tabBackgrounds[index];
-      if (background && item.id === current && this.loaded.get(background) !== item.art) {
-        this.loaded.set(background, item.art);
-        void CocosArtLoader.shared.apply(background, item.art);
+      if (background) {
+        const stretchBg = (): void => {
+          if (!background.isValid) return;
+          const sizeModeEnum = (Sprite as unknown as { SizeMode?: { CUSTOM?: number } }).SizeMode;
+          if (sizeModeEnum?.CUSTOM !== undefined) {
+            (background as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
+          }
+          background.node.getComponent(UITransform)?.setContentSize(750, 1480);
+        };
+        stretchBg();
+        if (item.id === current && this.loaded.get(background) !== item.art) {
+          this.loaded.set(background, item.art);
+          void CocosArtLoader.shared.apply(background, item.art).then(stretchBg);
+        }
       }
       if (item.id === current && this.tabButtons[index]?.node) {
         this.updateActiveIndicator(this.tabButtons[index].node);

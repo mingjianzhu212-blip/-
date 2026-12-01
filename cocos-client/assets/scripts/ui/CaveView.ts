@@ -3,7 +3,9 @@ import { ART_SCENES } from '../core/ArtRegistry';
 import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GUIDE_STEPS } from '../data/GameConfigs';
 import { ART_PATHS } from '../data/AssetPaths';
+import { RANKS } from '../data/GameConfigs';
 import { applySprite } from './AssetLoader';
+import { BreakthroughVFX } from './BreakthroughVFX';
 import { CaveAuraVFX } from './CaveAuraVFX';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
@@ -40,6 +42,7 @@ export class CaveView extends Component {
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
   private pressUnbinds: Array<() => void> = [];
   private auraVfx: CaveAuraVFX | null = null;
+  private breakVfx: BreakthroughVFX | null = null;
   private styled = false;
 
   onEnable(): void {
@@ -91,64 +94,70 @@ export class CaveView extends Component {
         sp.enabled = false;
       }
     }
-    // 顶部极简留白：彻底去掉 3 个厚重胶囊框，只留极淡无框图标数字让洞府天光大面积呼吸
+    // 顶部彻底留空：隐藏杂乱顶部文字，让洞府山水与瀑布天光完全舒展
     const oldChips = this.node.getChildByName('CaveTopMiniChips');
     if (oldChips) oldChips.active = false;
-    if (this.fieldLabel?.node) {
-      this.fieldLabel.node.setPosition(-235, 396, 0);
-      this.fieldLabel.fontSize = 18;
-      this.fieldLabel.color = new Color().fromHEX(THEME_COLORS.INK_SECONDARY);
-    }
-    if (this.bagLabel?.node) {
-      this.bagLabel.node.setPosition(0, 396, 0);
-      this.bagLabel.fontSize = 18;
-      this.bagLabel.color = new Color().fromHEX(THEME_COLORS.INK_SECONDARY);
-    }
-    if (this.workshopLabel?.node) {
-      this.workshopLabel.node.setPosition(225, 396, 0);
-      this.workshopLabel.fontSize = 18;
-      this.workshopLabel.color = new Color().fromHEX(THEME_COLORS.GOLD);
-    }
+    if (this.fieldLabel?.node) this.fieldLabel.node.active = false;
+    if (this.bagLabel?.node) this.bagLabel.node.active = false;
+    if (this.workshopLabel?.node) this.workshopLabel.node.active = false;
 
-    // 2. 主角剑修居中 C 位，放大呈现于八卦聚灵大阵正中，四周留足呼吸空隙
+    // 2. 主角剑修居中 C 位，四周彻底留白，只留淡青太极聚灵大阵
     if (this.heroPortrait?.node) {
-      this.heroPortrait.node.setPosition(0, 128, 0);
-      this.heroPortrait.node.getComponent(UITransform)?.setContentSize(256, 340);
-      attachAliveFloat(this.heroPortrait.node, { baseY: 128, ampY: 5, ampScale: 0.014, speed: 1.9, phase: 0 });
+      this.heroPortrait.node.setPosition(0, 148, 0);
+      this.heroPortrait.node.getComponent(UITransform)?.setContentSize(268, 356);
+      attachAliveFloat(this.heroPortrait.node, { baseY: 148, ampY: 5, ampScale: 0.014, speed: 1.9, phase: 0 });
     }
-    this.auraVfx?.configure(0, 128, this.heroPortrait?.node ?? null);
+    this.auraVfx?.configure(0, 148, this.heroPortrait?.node ?? null);
 
-    // 3. 左右两翼无框浮空水墨图标（彻底去除 6 个重复重金属铜环，极简清雅仙风）
-    const wings: Array<{ node: Node | null | undefined; x: number; y: number; art: string; label?: string }> = [
-      { node: this.refineButton?.node ?? this.node.getChildByName('BtnRefine'), x: -258, y: 215, art: ART_MANIFEST.ui.danfang, label: '丹房' },
-      { node: this.forgeButton?.node ?? this.node.getChildByName('BtnForge'), x: 258, y: 215, art: ART_MANIFEST.ui.qishi, label: '器室' },
-      { node: this.fieldButton?.node ?? this.node.getChildByName('BtnField'), x: -258, y: 26, art: ART_MANIFEST.ui.lingtian, label: '灵田' },
-      { node: this.hatchButton?.node ?? this.node.getChildByName('BtnHatch'), x: 258, y: 26, art: ART_MANIFEST.ui.lingshou },
-      { node: this.upgradeDanButton?.node ?? this.node.getChildByName('BtnUpgradeDan'), x: -258, y: -162, art: ART_MANIFEST.ui.tabDongfu, label: '营造' },
-      { node: this.bagButton?.node ?? this.node.getChildByName('BtnBag'), x: 258, y: -162, art: ART_MANIFEST.ui.bag, label: '储物' },
+    // 3. 隐藏重复储物袋按钮（顶栏已有可点储物图标），五大洞府设施整齐收拢在底部一排小图标，不占左右山水边
+    if (this.bagButton?.node) this.bagButton.node.active = false;
+    const dockItems: Array<{ node: Node | null | undefined; x: number; art: string; label?: string }> = [
+      { node: this.refineButton?.node ?? this.node.getChildByName('BtnRefine'), x: -244, art: ART_MANIFEST.ui.danfang, label: '丹房' },
+      { node: this.forgeButton?.node ?? this.node.getChildByName('BtnForge'), x: -122, art: ART_MANIFEST.ui.qishi, label: '器室' },
+      { node: this.fieldButton?.node ?? this.node.getChildByName('BtnField'), x: 0, art: ART_MANIFEST.ui.lingtian, label: '灵田' },
+      { node: this.hatchButton?.node ?? this.node.getChildByName('BtnHatch'), x: 122, art: ART_MANIFEST.ui.lingshou },
+      { node: this.upgradeDanButton?.node ?? this.node.getChildByName('BtnUpgradeDan'), x: 244, art: ART_MANIFEST.ui.tabDongfu, label: '营造' },
     ];
-    for (const w of wings) {
-      if (!w.node) continue;
-      w.node.setPosition(w.x, w.y, 0);
-      applyAiryInkIconStyle(w.node, w.art, { iconSize: 66, labelText: w.label });
+    for (const d of dockItems) {
+      if (!d.node) continue;
+      d.node.setPosition(d.x, -420, 0);
+      applyAiryInkIconStyle(d.node, d.art, { iconSize: 54, labelText: d.label });
     }
 
-    // 4. 底部中央单手操作核心：全屏仅保留唯一一枚莲花圆印「破境」+ 清雅玉青「吐纳打坐」
+    // 4. 破境按钮彻底移除别扭的「铜镜」贴图，改为清雅矢量朱砂/青玉印章 + 吐纳打坐并排于蒲团之上
     if (this.dantianStatusLabel?.node) {
-      this.dantianStatusLabel.node.setPosition(0, -96, 0);
+      this.dantianStatusLabel.node.setPosition(0, -108, 0);
       this.dantianStatusLabel.fontSize = 18;
     }
     const breakNode = this.breakButton?.node ?? this.node.getChildByName('BtnBreak');
     if (breakNode) {
-      breakNode.setPosition(0, -196, 0);
+      breakNode.setPosition(118, -214, 0);
+      breakNode.getComponent(UITransform)?.setContentSize(188, 60);
       const sp = breakNode.getComponent(Sprite);
       if (sp) {
-        sp.type = Sprite.Type.SIMPLE;
-        if (sizeModeEnum?.CUSTOM !== undefined) (sp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
-        void applySprite(sp, ART_MANIFEST.ui.jadeMedallion);
+        sp.color = new Color(255, 255, 255, 255);
+        sp.spriteFrame = null;
+        sp.enabled = false;
       }
-      breakNode.getComponent(UITransform)?.setContentSize(136, 136);
-      attachAliveFloat(breakNode, { baseY: -196, ampY: 0, ampScale: 0.028, speed: 2.1, phase: 0 });
+      if (typeof Graphics === 'function') {
+        let sealBg = breakNode.getChildByName('BreakSealBg');
+        if (!sealBg) {
+          sealBg = new Node('BreakSealBg');
+          sealBg.layer = breakNode.layer;
+          sealBg.addComponent(UITransform).setContentSize(188, 60);
+          breakNode.addChild(sealBg);
+          (sealBg as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
+        }
+        const sg = sealBg.getComponent(Graphics) ?? sealBg.addComponent(Graphics);
+        sg.clear();
+        sg.fillColor = new Color(166, 45, 38, 232);
+        sg.roundRect(-94, -30, 188, 60, 30);
+        sg.fill();
+        sg.strokeColor = new Color(224, 188, 118, 220);
+        sg.lineWidth = 1.8;
+        sg.roundRect(-93, -29, 186, 58, 29);
+        sg.stroke();
+      }
       const btn = breakNode.getComponent(Button);
       const transEnum = (Button as unknown as { Transition?: { SCALE?: number } }).Transition;
       if (btn && transEnum?.SCALE !== undefined) {
@@ -159,18 +168,18 @@ export class CaveView extends Component {
     }
     const sitNode = this.node.getChildByName('BtnSit');
     if (sitNode) {
-      sitNode.setPosition(0, -326, 0);
+      sitNode.setPosition(-118, -214, 0);
       applyIconPillStyle(sitNode, ART_MANIFEST.ui.sit, {
         fillHex: '#2B6E6E',
         borderHex: '#C6A86C',
         textHex: '#FAF6EC',
-        width: 236,
-        height: 58,
+        width: 196,
+        height: 60,
         iconSize: 38,
       });
     }
     if (this.feedbackLabel?.node) {
-      this.feedbackLabel.node.setPosition(0, -390, 0);
+      this.feedbackLabel.node.setPosition(0, -292, 0);
       this.feedbackLabel.fontSize = 17;
     }
   }
@@ -232,6 +241,8 @@ export class CaveView extends Component {
       if (res.majorTribulation) this.auraVfx?.pulseTribulationLightning();
       else if (res.gold) this.auraVfx?.pulseBreakthroughLotus();
       else this.auraVfx?.pulseSitRipple();
+      // 触发全屏震撼破境/雷劫动画（聚灵涡旋 + 多道天雷 + 白金闪屏 + 震屏 + 金篆大字）
+      this.playFullBreakthroughCinematic(RANKS[engine.state.rank] ?? '新境', !!res.majorTribulation);
     }
     if (res.majorTribulation) {
       this.playTribulationSkyEffect();
@@ -242,6 +253,21 @@ export class CaveView extends Component {
         `${res.modal.delta}\n\n${res.modal.body}`,
       );
     }
+  }
+
+  /** 全屏震撼破境/雷劫演出（聚灵内收 + 多道分叉天雷 + 白金闪屏 + 震屏 + 金篆大字）。 */
+  private playFullBreakthroughCinematic(realmName: string, major: boolean): void {
+    if (typeof UITransform !== 'function') return;
+    if (!this.breakVfx?.isValid) {
+      let vfxNode = this.node.getChildByName('BreakthroughVfxLayer');
+      if (!vfxNode) {
+        vfxNode = new Node('BreakthroughVfxLayer');
+        vfxNode.layer = this.node.layer;
+        this.node.addChild(vfxNode);
+      }
+      this.breakVfx = vfxNode.getComponent(BreakthroughVFX) ?? vfxNode.addComponent(BreakthroughVFX);
+    }
+    this.breakVfx.play(realmName, major, this.node);
   }
 
   /** 大境界渡劫天象：短暂将洞府水墨天幕切换为九霄劫云，3.6 秒后云散复原。 */
@@ -348,17 +374,23 @@ export class CaveView extends Component {
       const canBrk = engine.canBreakthrough();
       const major = engine.isNextMajorTribulation();
       this.breakButton.interactable = canBrk;
-      // 保留青玉鎏金莲花圆印本色，可破境时泛暖金朱霞微光，不压暗变灰
-      const sp = this.breakButton.node.getComponent(Sprite);
-      if (sp) {
-        sp.color = canBrk ? new Color(255, 228, 206, 255) : new Color(255, 255, 255, 235);
+      const sealBg = this.breakButton.node.getChildByName('BreakSealBg')?.getComponent(Graphics);
+      if (sealBg) {
+        sealBg.clear();
+        sealBg.fillColor = canBrk ? new Color(166, 45, 38, 238) : new Color(236, 228, 212, 220);
+        sealBg.roundRect(-94, -30, 188, 60, 30);
+        sealBg.fill();
+        sealBg.strokeColor = canBrk ? new Color(228, 190, 118, 230) : new Color(190, 174, 146, 170);
+        sealBg.lineWidth = 1.8;
+        sealBg.roundRect(-93, -29, 186, 58, 29);
+        sealBg.stroke();
       }
       const btnLbl = this.breakButton.node.getComponent(Label)
         ?? this.breakButton.node.getChildByName(`${this.breakButton.node.name}Text`)?.getComponent(Label);
       if (btnLbl) {
-        btnLbl.string = canBrk && major ? '渡劫' : '破境';
-        btnLbl.fontSize = 34;
-        btnLbl.color = new Color().fromHEX(canBrk ? THEME_COLORS.CINNABAR : THEME_COLORS.INK_PRIMARY);
+        btnLbl.string = canBrk && major ? '渡劫破境' : '破境';
+        btnLbl.fontSize = 24;
+        btnLbl.color = new Color().fromHEX(canBrk ? '#FAF6EC' : THEME_COLORS.INK_MUTE);
       }
       this.auraVfx?.setAuraState(ratio, canBrk, major);
     }
