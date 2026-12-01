@@ -70,12 +70,24 @@ export class MainHudController extends Component {
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     const s = engine.state;
-    if (this.nameLabel) this.nameLabel.string = s.name;
-    if (this.rankLabel) this.rankLabel.string = engine.getRankName();
-    if (this.stoneLabel) this.stoneLabel.string = GameEngine.formatNumber(s.stone);
-    if (this.powerLabel) this.powerLabel.string = GameEngine.formatNumber(engine.getTotalPower());
+    if (this.nameLabel) {
+      this.nameLabel.string = s.name;
+      this.nameLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
+    }
+    if (this.rankLabel) {
+      this.rankLabel.string = `【${engine.getRankName()}】`;
+      this.rankLabel.color = new Color().fromHEX(THEME_COLORS.CINNABAR);
+    }
+    if (this.stoneLabel) {
+      this.stoneLabel.string = `灵石 ${GameEngine.formatNumber(s.stone)}`;
+      this.stoneLabel.color = new Color().fromHEX(THEME_COLORS.GOLD);
+    }
+    if (this.powerLabel) {
+      this.powerLabel.string = `战力 ${GameEngine.formatNumber(engine.getTotalPower())}`;
+      this.powerLabel.color = new Color().fromHEX(THEME_COLORS.JADE);
+    }
     if (this.lifeLabel) {
-      this.lifeLabel.string = Number.isFinite(s.lifeLeft) ? `${Math.floor(s.lifeLeft)}/${s.lifeMax}年` : '仙寿无尽';
+      this.lifeLabel.string = Number.isFinite(s.lifeLeft) ? `寿 ${Math.floor(s.lifeLeft)}/${s.lifeMax}年` : '仙寿无尽';
       this.lifeLabel.color = new Color().fromHEX(
         engine.isLifeWarning() ? THEME_COLORS.CINNABAR : THEME_COLORS.INK_PRIMARY
       );

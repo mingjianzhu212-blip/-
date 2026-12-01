@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Button, Label, Node, UITransform } from 'cc';
+import { _decorator, Color, Component, Button, Graphics, Label, Node, UITransform } from 'cc';
 import { GameEngine } from '../core/GameEngine';
 import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
@@ -65,11 +65,50 @@ export class TownView extends Component {
       { node: this.sectButton?.node ?? this.node.getChildByName('BtnSect'), x: 185, y: 95, art: ART_MANIFEST.ui.bldZong, accent: '#3B6F9C' },
       { node: this.bountyButton?.node ?? this.node.getChildByName('BtnBounty'), x: -185, y: -55, art: ART_MANIFEST.ui.bldArena, accent: '#9A6E28' },
       { node: this.node.getChildByName('BtnTea'), x: 185, y: -55, art: ART_MANIFEST.ui.bldVault, accent: '#4F6B4F' },
-      { node: this.steleButton?.node ?? this.node.getChildByName('BtnStele'), x: 0, y: -218, art: ART_MANIFEST.ui.bldRank, accent: '#7A5B32' },
+      { node: this.steleButton?.node ?? this.node.getChildByName('BtnStele'), x: -110, y: -215, art: ART_MANIFEST.ui.bldRank, accent: '#7A5B32' },
     ];
     if (this.bountyLabel?.node) {
-      this.bountyLabel.node.setPosition(0, -128, 0);
+      this.bountyLabel.node.setPosition(0, -126, 0);
     }
+    // 城镇人物立绘右移，与左下「问道碑」形成左右呼应，彻底消除重叠
+    for (const child of this.node.children) {
+      if (child.name.startsWith('Npc') || child.name.includes('Cuijiu') || child.name.includes('Shenbei')) {
+        child.setPosition(185, -225, 0);
+      }
+    }
+    // 城镇顶部状态卷轴卡 + 底部传音条底框
+    if (typeof Graphics === 'function') {
+      let frame = this.node.getChildByName('TownScrollFrames');
+      if (!frame) {
+        frame = new Node('TownScrollFrames');
+        frame.layer = this.node.layer;
+        frame.addComponent(UITransform).setContentSize(750, 1000);
+        this.node.addChild(frame);
+        const bgIdx = this.node.children.findIndex(c => c.name === 'BG' || c.name === 'TownBg');
+        (frame as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(bgIdx >= 0 ? bgIdx + 1 : 1);
+      }
+      const g = frame.getComponent(Graphics) ?? frame.addComponent(Graphics);
+      g.clear();
+      // 顶部状态卷轴
+      g.fillColor = new Color(252, 248, 238, 224);
+      g.roundRect(-332, 344, 664, 82, 14);
+      g.fill();
+      g.strokeColor = new Color(198, 164, 104, 195);
+      g.lineWidth = 2;
+      g.roundRect(-331, 345, 662, 80, 13);
+      g.stroke();
+      // 底部传音卷轴
+      g.fillColor = new Color(252, 248, 238, 232);
+      g.roundRect(-332, -418, 664, 54, 14);
+      g.fill();
+      g.strokeColor = new Color(198, 164, 104, 195);
+      g.lineWidth = 1.8;
+      g.roundRect(-331, -417, 662, 52, 13);
+      g.stroke();
+    }
+    if (this.towerFloorLabel?.node) this.towerFloorLabel.node.setPosition(0, 402, 0);
+    if (this.gongLevelLabel?.node) this.gongLevelLabel.node.setPosition(0, 366, 0);
+    if (this.tickerLabel?.node) this.tickerLabel.node.setPosition(0, -391, 0);
     for (const item of layout) {
       if (!item.node) continue;
       item.node.setPosition(item.x, item.y, 0);

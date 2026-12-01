@@ -1,4 +1,4 @@
-import { _decorator, Component, Button, Label, Node, Sprite, UIOpacity, UITransform, Color, Vec3, Tween, tween } from 'cc';
+import { _decorator, Component, Button, Graphics, Label, Node, Sprite, UIOpacity, UITransform, Color, Vec3, Tween, tween } from 'cc';
 import { GameApp } from './GameApp';
 import { ITEMS } from '../data/ItemData';
 import { ART_PATHS } from '../data/AssetPaths';
@@ -56,11 +56,116 @@ export class PaperModalLayer extends Component {
 
   onLoad(): void {
     PaperModalLayer.instance = this;
+    this.decorateModalPanel();
     this.ensureEatButton();
     this.ensureMarketButtons();
     this.ensureConfirmButtons();
     this.ensureWorkshopButtons();
     this.ensureMenuButtons();
+  }
+
+  /** 为全游二级弹窗绘制古木画轴 + 双线鎏金宣纸框 + 标题朱砂纹饰，告别素白方框。 */
+  private decorateModalPanel(): void {
+    if (!this.modalRoot || typeof Graphics !== 'function') return;
+    const panel = this.modalRoot.getChildByPath('PaperPanel');
+    if (!panel || panel.getChildByName('ModalScrollDecor')) return;
+    const ui = panel.getComponent(UITransform);
+    const w = ui?.width || 650;
+    const h = ui?.height || 760;
+
+    // 隐藏原始平庸矩形贴图（不设 color.a=0，防子节点级联透明）
+    const oldSp = panel.getComponent(Sprite);
+    if (oldSp) {
+      oldSp.color = new Color(255, 255, 255, 255);
+      oldSp.spriteFrame = null;
+      oldSp.enabled = false;
+    }
+
+    const decor = new Node('ModalScrollDecor');
+    decor.layer = panel.layer;
+    decor.addComponent(UITransform).setContentSize(w + 24, h + 28);
+    panel.addChild(decor);
+    (decor as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
+
+    const g = decor.getComponent(Graphics) ?? decor.addComponent(Graphics);
+    g.clear();
+    // 柔和宣纸浮影
+    g.fillColor = new Color(36, 28, 20, 62);
+    g.roundRect(-w / 2 + 4, -h / 2 - 5, w, h, 18);
+    g.fill();
+    // 宣纸主体
+    g.fillColor = new Color(252, 248, 238, 248);
+    g.roundRect(-w / 2, -h / 2, w, h, 18);
+    g.fill();
+    // 顶/底古木画轴滚筒
+    g.fillColor = new Color(156, 120, 72, 235);
+    g.roundRect(-w / 2 - 10, h / 2 - 10, w + 20, 16, 8);
+    g.fill();
+    g.roundRect(-w / 2 - 10, -h / 2 - 6, w + 20, 16, 8);
+    g.fill();
+    // 鎏金轴头
+    g.fillColor = new Color(214, 174, 96, 255);
+    g.roundRect(-w / 2 - 14, h / 2 - 12, 16, 20, 5);
+    g.fill();
+    g.roundRect(w / 2 - 2, h / 2 - 12, 16, 20, 5);
+    g.fill();
+    g.roundRect(-w / 2 - 14, -h / 2 - 8, 16, 20, 5);
+    g.fill();
+    g.roundRect(w / 2 - 2, -h / 2 - 8, 16, 20, 5);
+    g.fill();
+    // 外鎏金边框与内细线
+    g.strokeColor = new Color(198, 164, 104, 225);
+    g.lineWidth = 2.4;
+    g.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 16);
+    g.stroke();
+    g.strokeColor = new Color(198, 164, 104, 100);
+    g.lineWidth = 1.2;
+    g.roundRect(-w / 2 + 8, -h / 2 + 8, w - 16, h - 16, 12);
+    g.stroke();
+    // 标题卷眉底带与分割线
+    g.fillColor = new Color(242, 234, 214, 220);
+    g.roundRect(-w / 2 + 20, h / 2 - 78, w - 40, 52, 10);
+    g.fill();
+    g.strokeColor = new Color(198, 164, 104, 165);
+    g.lineWidth = 1.4;
+    g.moveTo(-w / 2 + 28, h / 2 - 86);
+    g.lineTo(w / 2 - 28, h / 2 - 86);
+    g.stroke();
+    // 标题两侧朱砂印点
+    g.fillColor = new Color(166, 45, 38, 220);
+    g.circle(-w / 2 + 42, h / 2 - 52, 5);
+    g.fill();
+    g.circle(w / 2 - 42, h / 2 - 52, 5);
+    g.fill();
+
+    // 美化关闭按钮「合上」为精致朱砂鎏金印牌
+    if (this.closeButton?.node) {
+      const cn = this.closeButton.node;
+      const cui = cn.getComponent(UITransform);
+      const cw = cui?.width || 168;
+      const ch = cui?.height || 50;
+      const csp = cn.getComponent(Sprite);
+      if (csp) {
+        csp.color = new Color(255, 255, 255, 255);
+        csp.spriteFrame = null;
+        csp.enabled = false;
+      }
+      if (!cn.getChildByName('ClosePillBg')) {
+        const cbg = new Node('ClosePillBg');
+        cbg.layer = cn.layer;
+        cbg.addComponent(UITransform).setContentSize(cw, ch);
+        cn.addChild(cbg);
+        (cbg as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
+        const cg = cbg.addComponent(Graphics);
+        cg.fillColor = new Color(248, 240, 224, 245);
+        cg.roundRect(-cw / 2, -ch / 2, cw, ch, Math.round(ch * 0.45));
+        cg.fill();
+        cg.strokeColor = new Color(166, 45, 38, 210);
+        cg.lineWidth = 2;
+        cg.roundRect(-cw / 2 + 1, -ch / 2 + 1, cw - 2, ch - 2, Math.round(ch * 0.43));
+        cg.stroke();
+      }
+    }
   }
   onDestroy(): void { if (PaperModalLayer.instance === this) PaperModalLayer.instance = null; }
 
@@ -169,29 +274,43 @@ export class PaperModalLayer extends Component {
     onClick: () => void,
   ): { button: Button; label: Label } {
     const node = new Node(name);
+    node.layer = panel.layer;
     node.addComponent(UITransform).setContentSize(width, height);
     node.setPosition(x, y, 0);
     panel.addChild(node);
-    const sprite = node.addComponent(Sprite);
-    sprite.color = new Color().fromHEX(color);
-    const style = sprite as unknown as Record<string, unknown>;
-    style.type = 1;
-    style.sizeMode = 0;
-    style.insetLeft = 24;
-    style.insetRight = 24;
-    style.insetTop = 18;
-    style.insetBottom = 18;
-    const template = this.closeButton?.node.getComponent(Sprite);
-    if (template?.spriteFrame) sprite.spriteFrame = template.spriteFrame;
-    else void CocosArtLoader.shared.apply(sprite, ART_PATHS.UI_PAPER_BUTTON);
+    if (typeof Graphics === 'function') {
+      const bgNode = new Node(`${name}PillBg`);
+      bgNode.layer = panel.layer;
+      bgNode.addComponent(UITransform).setContentSize(width, height);
+      node.addChild(bgNode);
+      const g = bgNode.addComponent(Graphics);
+      const r = Math.round(height * 0.44);
+      g.fillColor = new Color(36, 28, 20, 42);
+      g.roundRect(-width / 2 + 1, -height / 2 - 2, width, height, r);
+      g.fill();
+      g.fillColor = new Color().fromHEX(color);
+      g.roundRect(-width / 2, -height / 2, width, height, r);
+      g.fill();
+      g.strokeColor = new Color(222, 184, 108, 225);
+      g.lineWidth = 2;
+      g.roundRect(-width / 2 + 1, -height / 2 + 1, width - 2, height - 2, Math.max(4, r - 1));
+      g.stroke();
+    } else {
+      const sprite = node.addComponent(Sprite);
+      sprite.color = new Color().fromHEX(color);
+      const template = this.closeButton?.node.getComponent(Sprite);
+      if (template?.spriteFrame) sprite.spriteFrame = template.spriteFrame;
+      else void CocosArtLoader.shared.apply(sprite, ART_PATHS.UI_PAPER_BUTTON);
+    }
     const labelNode = new Node(`${name}Text`);
-    labelNode.addComponent(UITransform).setContentSize(width, height);
+    labelNode.layer = panel.layer;
+    labelNode.addComponent(UITransform).setContentSize(width - 12, height);
     node.addChild(labelNode);
     const label = labelNode.addComponent(Label);
     label.string = text;
-    label.fontSize = height >= 60 ? 24 : 20;
+    label.fontSize = height >= 60 ? 23 : 19;
     label.fontFamily = 'KaiTi';
-    label.color = new Color(244, 239, 226, 255);
+    label.color = new Color(250, 246, 236, 255);
     const button = node.addComponent(Button);
     node.on('click', onClick, this);
     return { button, label };

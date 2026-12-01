@@ -203,10 +203,17 @@ export class CreationSceneController extends Component {
     if (this.nameInput && !this.nameInput.string) this.nameInput.string = this.logic.name;
 
     const apt = this.logic.getAptitudes();
-    if (this.barWu) this.barWu.progress = apt.comprehension / 100;
-    if (this.barQi) this.barQi.progress = apt.fortune / 100;
-    if (this.barGu) this.barGu.progress = apt.root / 100;
-    if (this.barMind) this.barMind.progress = apt.mind / 100;
+    const aptVals = [apt.comprehension, apt.fortune, apt.root, apt.mind];
+    const bars = [this.barWu, this.barQi, this.barGu, this.barMind];
+    bars.forEach((bar, i) => {
+      if (!bar) return;
+      const val = aptVals[i] ?? 50;
+      bar.progress = val / 100;
+      const fillHex = val >= 92 ? '#B83B2A' : val >= 82 ? '#C68B3A' : val >= 70 ? '#287577' : '#8C7A5B';
+      const barSprite = (bar as unknown as { barSprite?: Sprite | null }).barSprite
+        ?? bar.node.getChildByName('Bar')?.getComponent(Sprite);
+      if (barSprite) barSprite.color = new Color().fromHEX(fillHex);
+    });
 
     const texts = [
       `悟性 ${apt.comprehension}`,
@@ -216,15 +223,22 @@ export class CreationSceneController extends Component {
     ];
     this.aptitudeLabels.forEach((label, idx) => {
       if (texts[idx]) {
+        const val = aptVals[idx] ?? 50;
         label.string = texts[idx];
-        label.color = new Color().fromHEX(STARTER_THEME_COLORS.inkPrimary);
+        label.color = new Color().fromHEX(val >= 92 ? STARTER_THEME_COLORS.cinnabarRed : STARTER_THEME_COLORS.inkPrimary);
       }
     });
 
+    const rarityTag: Record<'q-red' | 'q-gold' | 'q-purple' | 'q-blue', string> = {
+      'q-red': '【红·仙品】',
+      'q-gold': '【金·绝品】',
+      'q-purple': '【紫·灵品】',
+      'q-blue': '【青·上品】',
+    };
     this.logic.fates.forEach((f, idx) => {
       const locked = this.logic.lockedSlots[idx];
       if (this.fateNameLabels[idx]) {
-        this.fateNameLabels[idx].string = f.name + (locked ? ' · 已锁' : '');
+        this.fateNameLabels[idx].string = `${rarityTag[f.q] ?? ''}${f.name}${locked ? ' · 已锁' : ''}`;
         this.fateNameLabels[idx].color = new Color().fromHEX(QUALITY_COLORS[f.q]);
       }
       if (this.fateDescLabels[idx]) {
