@@ -54,29 +54,46 @@ export class TownView extends Component {
     this.refresh();
   }
 
-  /** 将城镇 7 个长方形按钮升级为水墨仙镇建筑地标（塔/阁/坊/宗/台/肆/碑）。 */
+  /**
+   * 借鉴《一念逍遥》全景仙镇地图：
+   * 彻底告别 2×3 表格排布与大文字块，按“主次大/小建筑 + 错落山水动线”散布 7 座水墨地标。
+   */
   private applyTownSkins(): void {
     if (this.styled || typeof UITransform !== 'function') return;
     this.styled = true;
-    const layout: Array<{ node: Node | null | undefined; x: number; y: number; art: string; accent: string }> = [
-      { node: this.node.getChildByName('BtnTower'), x: -185, y: 245, art: ART_MANIFEST.ui.bldPagoda, accent: '#A62D26' },
-      { node: this.node.getChildByName('BtnGong'), x: 185, y: 245, art: ART_MANIFEST.ui.bldXiu, accent: '#287577' },
-      { node: this.marketButton?.node ?? this.node.getChildByName('BtnMarket'), x: -185, y: 95, art: ART_MANIFEST.ui.bldMarket, accent: '#C68B3A' },
-      { node: this.sectButton?.node ?? this.node.getChildByName('BtnSect'), x: 185, y: 95, art: ART_MANIFEST.ui.bldZong, accent: '#3B6F9C' },
-      { node: this.bountyButton?.node ?? this.node.getChildByName('BtnBounty'), x: -185, y: -55, art: ART_MANIFEST.ui.bldArena, accent: '#9A6E28' },
-      { node: this.node.getChildByName('BtnTea'), x: 185, y: -55, art: ART_MANIFEST.ui.bldVault, accent: '#4F6B4F' },
-      { node: this.steleButton?.node ?? this.node.getChildByName('BtnStele'), x: -110, y: -215, art: ART_MANIFEST.ui.bldRank, accent: '#7A5B32' },
+    const layout: Array<{ node: Node | null | undefined; x: number; y: number; art: string; accent: string; size: number }> = [
+      // 上层两大主建筑：镇妖塔（高耸左峰）、藏经阁（云岭右阁）
+      { node: this.node.getChildByName('BtnTower'), x: -195, y: 240, art: ART_MANIFEST.ui.bldPagoda, accent: '#A62D26', size: 126 },
+      { node: this.node.getChildByName('BtnGong'), x: 192, y: 205, art: ART_MANIFEST.ui.bldXiu, accent: '#287577', size: 118 },
+      // 中层错落：清虚宗门（中轴大殿）、坊市（左街牌楼）、松风茶肆（右崖茶亭）
+      { node: this.sectButton?.node ?? this.node.getChildByName('BtnSect'), x: 18, y: 60, art: ART_MANIFEST.ui.bldZong, accent: '#3B6F9C', size: 116 },
+      { node: this.marketButton?.node ?? this.node.getChildByName('BtnMarket'), x: -215, y: -32, art: ART_MANIFEST.ui.bldMarket, accent: '#C68B3A', size: 104 },
+      { node: this.node.getChildByName('BtnTea'), x: 222, y: -88, art: ART_MANIFEST.ui.bldVault, accent: '#4F6B4F', size: 96 },
+      // 下层石阶：除妖悬赏（左下演武台）、问道碑（中下古碑）
+      { node: this.bountyButton?.node ?? this.node.getChildByName('BtnBounty'), x: -158, y: -215, art: ART_MANIFEST.ui.bldArena, accent: '#9A6E28', size: 96 },
+      { node: this.steleButton?.node ?? this.node.getChildByName('BtnStele'), x: 62, y: -228, art: ART_MANIFEST.ui.bldRank, accent: '#7A5B32', size: 94 },
     ];
-    if (this.bountyLabel?.node) {
-      this.bountyLabel.node.setPosition(0, -126, 0);
+    for (const item of layout) {
+      if (!item.node) continue;
+      item.node.setPosition(item.x, item.y, 0);
+      applyTownBuildingStyle(item.node, item.art, {
+        width: item.size + 84,
+        height: item.size + 34,
+        iconSize: item.size,
+        accentHex: item.accent,
+      });
     }
-    // 城镇人物立绘右移，与左下「问道碑」形成左右呼应，彻底消除重叠
+    if (this.bountyLabel?.node) {
+      this.bountyLabel.node.setPosition(-158, -305, 0);
+      this.bountyLabel.fontSize = 18;
+    }
+    // 城镇人物立绘置于右下角竹影处，与问道碑错开
     for (const child of this.node.children) {
       if (child.name.startsWith('Npc') || child.name.includes('Cuijiu') || child.name.includes('Shenbei')) {
-        child.setPosition(185, -225, 0);
+        child.setPosition(235, -245, 0);
       }
     }
-    // 城镇顶部状态卷轴卡 + 底部传音条底框
+    // 顶部仅留两枚轻巧胶囊（镇妖层数 + 功法重数），彻底释放山门天空；底部保留单行传音条
     if (typeof Graphics === 'function') {
       let frame = this.node.getChildByName('TownScrollFrames');
       if (!frame) {
@@ -89,35 +106,42 @@ export class TownView extends Component {
       }
       const g = frame.getComponent(Graphics) ?? frame.addComponent(Graphics);
       g.clear();
-      // 顶部状态卷轴
+      // 左上镇妖轻胶囊
       g.fillColor = new Color(252, 248, 238, 224);
-      g.roundRect(-332, 344, 664, 82, 14);
+      g.roundRect(-340, 368, 326, 38, 19);
       g.fill();
-      g.strokeColor = new Color(198, 164, 104, 195);
-      g.lineWidth = 2;
-      g.roundRect(-331, 345, 662, 80, 13);
+      g.strokeColor = new Color(166, 45, 38, 170);
+      g.lineWidth = 1.6;
+      g.roundRect(-339, 369, 324, 36, 18);
       g.stroke();
-      // 底部传音卷轴
+      // 右上功法轻胶囊
+      g.fillColor = new Color(252, 248, 238, 224);
+      g.roundRect(14, 368, 326, 38, 19);
+      g.fill();
+      g.strokeColor = new Color(40, 117, 119, 175);
+      g.lineWidth = 1.6;
+      g.roundRect(15, 369, 324, 36, 18);
+      g.stroke();
+      // 底部单行传音卷轴
       g.fillColor = new Color(252, 248, 238, 232);
-      g.roundRect(-332, -418, 664, 54, 14);
+      g.roundRect(-332, -414, 664, 48, 14);
       g.fill();
       g.strokeColor = new Color(198, 164, 104, 195);
       g.lineWidth = 1.8;
-      g.roundRect(-331, -417, 662, 52, 13);
+      g.roundRect(-331, -413, 662, 46, 13);
       g.stroke();
     }
-    if (this.towerFloorLabel?.node) this.towerFloorLabel.node.setPosition(0, 402, 0);
-    if (this.gongLevelLabel?.node) this.gongLevelLabel.node.setPosition(0, 366, 0);
-    if (this.tickerLabel?.node) this.tickerLabel.node.setPosition(0, -391, 0);
-    for (const item of layout) {
-      if (!item.node) continue;
-      item.node.setPosition(item.x, item.y, 0);
-      applyTownBuildingStyle(item.node, item.art, {
-        width: 210,
-        height: 126,
-        iconSize: 98,
-        accentHex: item.accent,
-      });
+    if (this.towerFloorLabel?.node) {
+      this.towerFloorLabel.node.setPosition(-177, 387, 0);
+      this.towerFloorLabel.fontSize = 18;
+    }
+    if (this.gongLevelLabel?.node) {
+      this.gongLevelLabel.node.setPosition(177, 387, 0);
+      this.gongLevelLabel.fontSize = 18;
+    }
+    if (this.tickerLabel?.node) {
+      this.tickerLabel.node.setPosition(0, -390, 0);
+      this.tickerLabel.fontSize = 18;
     }
   }
 

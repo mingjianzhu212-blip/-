@@ -1,4 +1,4 @@
-import { _decorator, Component, Button, Label, Node, Sprite, UITransform, Color } from 'cc';
+import { _decorator, Component, Button, Graphics, Label, Node, Sprite, UITransform, Color } from 'cc';
 import { ART_SCENES } from '../core/ArtRegistry';
 import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GUIDE_STEPS } from '../data/GameConfigs';
@@ -7,7 +7,7 @@ import { applySprite } from './AssetLoader';
 import { CaveAuraVFX } from './CaveAuraVFX';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
-import { applyIconPillStyle, applyJadeMedallionStyle, applyScrollBannerStyle, attachAliveFloat } from './InkButtonSkin';
+import { applyIconPillStyle, applyJadeMedallionStyle, attachAliveFloat } from './InkButtonSkin';
 import { PaperModalLayer } from './PaperModalLayer';
 import { CocosArtLoader } from './CocosArtLoader';
 import { InkMotion } from './InkMotion';
@@ -70,32 +70,137 @@ export class CaveView extends Component {
     this.refresh();
   }
 
-  /** 将洞府全部扁平长方形按钮升级为青玉鎏金圆形法印与彩墨卷轴印牌。 */
+  /**
+   * 借鉴《一念逍遥》空间洞府布局：
+   * 去除顶部大文字墙，主角剑修居中悬浮于天地八卦大阵内，六枚青玉法印分列左右两翼，破境大印与吐纳打坐居底中黄金单手区。
+   */
   private applyXianxiaSkins(): void {
     if (this.styled || typeof UITransform !== 'function') return;
     this.styled = true;
 
-    // 顶部信息卡片换鎏金山水卷轴
-    const infoCard = this.fieldLabel?.node?.parent;
-    if (infoCard && infoCard !== this.node) {
-      applyScrollBannerStyle(infoCard);
+    const sizeModeEnum = (Sprite as unknown as { SizeMode?: { CUSTOM?: number } }).SizeMode;
+
+    // 1. 隐藏顶部厚重纯文字信息大卡片（遍历顶部 y>300 的旧静态底框节点），彻底释放洞府全景山水留白
+    for (const child of this.node.children) {
+      if (child.name === 'BG' || child.name === 'CaveBg' || child.name === 'CaveAuraVfxLayer' || child.name === 'CaveTopMiniChips') continue;
+      const pos = child.getPosition();
+      const sp = child.getComponent(Sprite);
+      if (sp && pos.y > 280 && !child.getComponent(Button)) {
+        sp.color = new Color(255, 255, 255, 255);
+        sp.spriteFrame = null;
+        sp.enabled = false;
+      }
+    }
+    // 顶部精简为三枚轻透【图标+数字】胶囊
+    if (typeof Graphics === 'function') {
+      let chipLayer = this.node.getChildByName('CaveTopMiniChips');
+      if (!chipLayer) {
+        chipLayer = new Node('CaveTopMiniChips');
+        chipLayer.layer = this.node.layer;
+        chipLayer.addComponent(UITransform).setContentSize(750, 900);
+        this.node.addChild(chipLayer);
+        const bgIdx = this.node.children.findIndex(c => c.name === 'CaveBg' || c.name === 'BG');
+        (chipLayer as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(bgIdx >= 0 ? bgIdx + 2 : 2);
+      }
+      const g = chipLayer.getComponent(Graphics) ?? chipLayer.addComponent(Graphics);
+      g.clear();
+      const drawMini = (cx: number, cy: number, w: number, borderHex: string): void => {
+        g.fillColor = new Color(252, 248, 238, 224);
+        g.roundRect(cx - w / 2, cy - 18, w, 36, 18);
+        g.fill();
+        g.strokeColor = new Color().fromHEX(borderHex);
+        g.lineWidth = 1.6;
+        g.roundRect(cx - w / 2 + 1, cy - 17, w - 2, 34, 17);
+        g.stroke();
+      };
+      drawMini(-240, 388, 178, '#287577'); // 灵草胶囊
+      drawMini(-42, 388, 168, '#8A7045');  // 矿石胶囊
+      drawMini(208, 388, 224, '#C68B3A');  // 洞府/法宝精简胶囊
+
+      const makeMiniIcon = (name: string, art: string, x: number, y: number): void => {
+        let n = chipLayer!.getChildByName(name);
+        if (!n) {
+          n = new Node(name);
+          n.layer = chipLayer!.layer;
+          chipLayer!.addChild(n);
+        }
+        (n.getComponent(UITransform) ?? n.addComponent(UITransform)).setContentSize(28, 28);
+        n.setPosition(x, y, 0);
+        const sp = n.getComponent(Sprite) ?? n.addComponent(Sprite);
+        sp.type = Sprite.Type.SIMPLE;
+        if (sizeModeEnum?.CUSTOM !== undefined) (sp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
+        void applySprite(sp, art);
+      };
+      makeMiniIcon('MiniHerbIc', ART_MANIFEST.ui.icHerb, -308, 388);
+      makeMiniIcon('MiniOreIc', ART_MANIFEST.ui.icOre, -106, 388);
+      makeMiniIcon('MiniCaveIc', ART_MANIFEST.ui.tabDongfu, 118, 388);
     }
 
-    // 中央「破境」大印：方形底替换为青玉鎏金莲花圆形法印
+    // 精排顶部三个短数字/徽标（告别三行长文字墙）
+    if (this.fieldLabel?.node) {
+      this.fieldLabel.node.setPosition(-222, 388, 0);
+      this.fieldLabel.node.getComponent(UITransform)?.setContentSize(130, 30);
+      this.fieldLabel.fontSize = 19;
+      this.fieldLabel.color = new Color().fromHEX(THEME_COLORS.JADE);
+    }
+    if (this.bagLabel?.node) {
+      this.bagLabel.node.setPosition(-26, 388, 0);
+      this.bagLabel.node.getComponent(UITransform)?.setContentSize(124, 30);
+      this.bagLabel.fontSize = 19;
+      this.bagLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
+    }
+    if (this.workshopLabel?.node) {
+      this.workshopLabel.node.setPosition(224, 388, 0);
+      this.workshopLabel.node.getComponent(UITransform)?.setContentSize(180, 30);
+      this.workshopLabel.fontSize = 18;
+      this.workshopLabel.color = new Color().fromHEX(THEME_COLORS.GOLD);
+    }
+
+    // 2. 主角剑修居中 C 位，放大呈现于八卦聚灵大阵正中
+    if (this.heroPortrait?.node) {
+      this.heroPortrait.node.setPosition(0, 128, 0);
+      this.heroPortrait.node.getComponent(UITransform)?.setContentSize(256, 340);
+      attachAliveFloat(this.heroPortrait.node, { baseY: 128, ampY: 5, ampScale: 0.014, speed: 1.9, phase: 0 });
+    }
+    // 聚灵八卦大阵同步居中包覆主角
+    this.auraVfx?.configure(0, 128, this.heroPortrait?.node ?? null);
+
+    // 3. 左右两翼六星环绕青玉法印（对标《一念逍遥》洞府星象节点）
+    const wings: Array<{ node: Node | null | undefined; x: number; y: number; art: string; accent: string }> = [
+      { node: this.refineButton?.node ?? this.node.getChildByName('BtnRefine'), x: -248, y: 235, art: ART_MANIFEST.ui.danfang, accent: '#C68B3A' },
+      { node: this.forgeButton?.node ?? this.node.getChildByName('BtnForge'), x: 248, y: 235, art: ART_MANIFEST.ui.qishi, accent: '#3B6F9C' },
+      { node: this.fieldButton?.node ?? this.node.getChildByName('BtnField'), x: -248, y: 42, art: ART_MANIFEST.ui.lingtian, accent: '#287577' },
+      { node: this.hatchButton?.node ?? this.node.getChildByName('BtnHatch'), x: 248, y: 42, art: ART_MANIFEST.ui.lingshou, accent: '#A64D3C' },
+      { node: this.upgradeDanButton?.node ?? this.node.getChildByName('BtnUpgradeDan'), x: -248, y: -152, art: ART_MANIFEST.ui.tabDongfu, accent: '#287577' },
+      { node: this.bagButton?.node ?? this.node.getChildByName('BtnBag'), x: 248, y: -152, art: ART_MANIFEST.ui.bag, accent: '#C6A468' },
+    ];
+    for (const w of wings) {
+      if (!w.node) continue;
+      w.node.setPosition(w.x, w.y, 0);
+      applyJadeMedallionStyle(w.node, w.art, {
+        size: 82,
+        iconSize: 58,
+        plaqueWidth: 112,
+        accentHex: w.accent,
+      });
+    }
+
+    // 4. 底部中央单手操作核心：灵气短态 + 圆形青玉莲花「破境」大印 + 玉青鎏金「吐纳打坐」
+    if (this.dantianStatusLabel?.node) {
+      this.dantianStatusLabel.node.setPosition(0, -82, 0);
+      this.dantianStatusLabel.fontSize = 19;
+    }
     const breakNode = this.breakButton?.node ?? this.node.getChildByName('BtnBreak');
     if (breakNode) {
+      breakNode.setPosition(0, -182, 0);
       const sp = breakNode.getComponent(Sprite);
       if (sp) {
         sp.type = Sprite.Type.SIMPLE;
-        const sizeModeEnum = (Sprite as unknown as { SizeMode?: { CUSTOM?: number } }).SizeMode;
-        if (sizeModeEnum?.CUSTOM !== undefined) {
-          (sp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
-        }
+        if (sizeModeEnum?.CUSTOM !== undefined) (sp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
         void applySprite(sp, ART_MANIFEST.ui.jadeMedallion);
       }
-      const ui = breakNode.getComponent(UITransform);
-      ui?.setContentSize(164, 164);
-      attachAliveFloat(breakNode, { baseY: breakNode.getPosition().y, ampY: 0, ampScale: 0.032, speed: 2.2, phase: 0 });
+      breakNode.getComponent(UITransform)?.setContentSize(148, 148);
+      attachAliveFloat(breakNode, { baseY: -182, ampY: 0, ampScale: 0.032, speed: 2.2, phase: 0 });
       const btn = breakNode.getComponent(Button);
       const transEnum = (Button as unknown as { Transition?: { SCALE?: number } }).Transition;
       if (btn && transEnum?.SCALE !== undefined) {
@@ -104,83 +209,21 @@ export class CaveView extends Component {
         btnAny.zoomScale = 0.95;
       }
     }
-
-    // 中排三主力：吐纳打坐（玉青金边卷轴）、灵田（青玉法印）、储物袋（宣纸金边卷轴）
     const sitNode = this.node.getChildByName('BtnSit');
     if (sitNode) {
-      sitNode.setPosition(-195, -255, 0);
+      sitNode.setPosition(0, -318, 0);
       applyIconPillStyle(sitNode, ART_MANIFEST.ui.sit, {
         fillHex: '#246668',
         borderHex: '#D4A84E',
         textHex: '#FAF6EC',
-        width: 178,
+        width: 248,
         height: 62,
         iconSize: 42,
       });
     }
-    const fieldNode = this.fieldButton?.node ?? this.node.getChildByName('BtnField');
-    if (fieldNode) {
-      fieldNode.setPosition(0, -255, 0);
-      applyJadeMedallionStyle(fieldNode, ART_MANIFEST.ui.lingtian, {
-        size: 76,
-        iconSize: 54,
-        plaqueWidth: 108,
-        accentHex: '#287577',
-      });
-    }
-    const bagNode = this.bagButton?.node ?? this.node.getChildByName('BtnBag');
-    if (bagNode) {
-      bagNode.setPosition(195, -255, 0);
-      applyIconPillStyle(bagNode, ART_MANIFEST.ui.bag, {
-        fillHex: '#FCF7EA',
-        borderHex: '#C6A468',
-        textHex: '#22201D',
-        width: 174,
-        height: 62,
-        iconSize: 40,
-      });
-    }
-
-    // 底排四大设施：全改青玉鎏金圆形法印 + 彩墨立体图标
-    const refineNode = this.refineButton?.node ?? this.node.getChildByName('BtnRefine');
-    if (refineNode) {
-      refineNode.setPosition(-258, -402, 0);
-      applyJadeMedallionStyle(refineNode, ART_MANIFEST.ui.danfang, {
-        size: 78,
-        iconSize: 58,
-        plaqueWidth: 118,
-        accentHex: '#C68B3A',
-      });
-    }
-    const upNode = this.upgradeDanButton?.node ?? this.node.getChildByName('BtnUpgradeDan');
-    if (upNode) {
-      upNode.setPosition(-86, -402, 0);
-      applyJadeMedallionStyle(upNode, ART_MANIFEST.ui.tabDongfu, {
-        size: 78,
-        iconSize: 58,
-        plaqueWidth: 118,
-        accentHex: '#287577',
-      });
-    }
-    const forgeNode = this.forgeButton?.node ?? this.node.getChildByName('BtnForge');
-    if (forgeNode) {
-      forgeNode.setPosition(86, -402, 0);
-      applyJadeMedallionStyle(forgeNode, ART_MANIFEST.ui.qishi, {
-        size: 78,
-        iconSize: 58,
-        plaqueWidth: 118,
-        accentHex: '#3B6F9C',
-      });
-    }
-    const hatchNode = this.hatchButton?.node ?? this.node.getChildByName('BtnHatch');
-    if (hatchNode) {
-      hatchNode.setPosition(258, -402, 0);
-      applyJadeMedallionStyle(hatchNode, ART_MANIFEST.ui.lingshou, {
-        size: 78,
-        iconSize: 58,
-        plaqueWidth: 118,
-        accentHex: '#A64D3C',
-      });
+    if (this.feedbackLabel?.node) {
+      this.feedbackLabel.node.setPosition(0, -384, 0);
+      this.feedbackLabel.fontSize = 18;
     }
   }
 
@@ -375,14 +418,14 @@ export class CaveView extends Component {
       this.failBonusBadge.node.active = s.failBonus > 0;
       this.failBonusBadge.string = `+${Math.round(s.failBonus * 100)}%`;
     }
-    if (this.fieldLabel) this.fieldLabel.string = `灵田 ${s.plots.filter(x => x === 1).length} 生长 / ${s.plots.filter(x => x === 2).length} 成熟 · 灵草 ${s.herb}`;
-    if (this.workshopLabel) {
-      const guards = s.guardMirror + s.guardArray + s.tianji > 0
-        ? ` · 护道[镜${s.guardMirror}/阵${s.guardArray}/令${s.tianji}]`
-        : '';
-      this.workshopLabel.string = `洞府${s.cave} · 矿脉${s.mine} · 丹房${s.dan} · 器坊${s.forge} · 法宝+${s.weaponLv}${guards}`;
+    if (this.fieldLabel) {
+      const ready = s.plots.filter(x => x === 2).length;
+      this.fieldLabel.string = ready > 0 ? `${s.herb} (+${ready}熟)` : `${s.herb}`;
     }
-    if (this.bagLabel) this.bagLabel.string = `储物袋 ${s.bag.length}/${engine.getBagCapacity()} · 矿石 ${Math.floor(s.ore)}`;
+    if (this.workshopLabel) {
+      this.workshopLabel.string = `洞府${s.cave} · 法宝+${s.weaponLv}`;
+    }
+    if (this.bagLabel) this.bagLabel.string = `${Math.floor(s.ore)}`;
     const alive = !s.zuo;
     if (this.fieldButton) this.fieldButton.interactable = alive;
     if (this.refineButton) this.refineButton.interactable = alive;
