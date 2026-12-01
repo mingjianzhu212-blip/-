@@ -65,6 +65,20 @@ declare module 'cc' {
     opacity: number;
   }
 
+  export class Graphics extends Component {
+    lineWidth: number;
+    strokeColor: Color;
+    fillColor: Color;
+    clear(): void;
+    moveTo(x: number, y: number): void;
+    lineTo(x: number, y: number): void;
+    arc(cx: number, cy: number, r: number, startAngle: number, endAngle: number, counterclockwise?: boolean): void;
+    circle(cx: number, cy: number, r: number): void;
+    roundRect(x: number, y: number, w: number, h: number, r: number): void;
+    stroke(): void;
+    fill(): void;
+  }
+
   export class Tween<T = unknown> {
     to(duration: number, props: Record<string, unknown>, opts?: { easing?: string }): this;
     call(callback: () => void): this;

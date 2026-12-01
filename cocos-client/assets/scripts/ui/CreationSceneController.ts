@@ -4,6 +4,7 @@ import { createInitialState } from '../core/GameState';
 import { PathId, SexId } from '../data/GameConfig';
 import { ART_MANIFEST, QUALITY_COLORS, STARTER_THEME_COLORS } from '../data/ThemeTokens';
 import { applySprite } from './AssetLoader';
+import { CreationStageVFX } from './CreationStageVFX';
 import { GameApp } from './GameApp';
 import { GameRoot } from './GameRoot';
 import { InkMotion } from './InkMotion';
@@ -42,6 +43,7 @@ export class CreationSceneController extends Component {
   private transitioning = false;
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
   private pressUnbinds: Array<() => void> = [];
+  private stageVfx: CreationStageVFX | null = null;
 
   onEnable(): void {
     // 读档续玩闭环：若本地已有有效角色存档，自动直达主场景
@@ -51,6 +53,7 @@ export class CreationSceneController extends Component {
     }
     this.transitioning = false;
     this.bindEvents();
+    this.ensureStageVfx();
     if (!this.initialized) {
       this.logic.rollRandomName();
       this.initialized = true;
@@ -169,11 +172,29 @@ export class CreationSceneController extends Component {
     return null;
   }
 
+  private ensureStageVfx(): void {
+    if (this.stageVfx?.isValid) return;
+    let vfxNode = this.node.getChildByName('CreationStageVfxLayer');
+    if (!vfxNode) {
+      vfxNode = new Node('CreationStageVfxLayer');
+      vfxNode.layer = this.node.layer;
+      this.node.addChild(vfxNode);
+      const bgIdx = this.node.children.findIndex(c => c.name === 'BG');
+      const nodeAny = vfxNode as unknown as { setSiblingIndex?: (idx: number) => void };
+      nodeAny.setSiblingIndex?.(bgIdx >= 0 ? bgIdx + 1 : 1);
+    }
+    this.stageVfx = vfxNode.getComponent(CreationStageVFX) ?? vfxNode.addComponent(CreationStageVFX);
+    this.stageVfx.configure(this.portraitSprite?.node ?? null, this.enterButton?.node ?? null);
+  }
+
   private refreshUI(): void {
     const p = this.logic.getPathConfig();
+    this.stageVfx?.setAccentHex(p.color);
     if (this.mottoLabel) {
       this.mottoLabel.string = Array.from(p.motto).join('\n');
-      this.mottoLabel.color = new Color().fromHEX(STARTER_THEME_COLORS.paperCard);
+      this.mottoLabel.color = new Color().fromHEX('#FAF6EC');
+      const stampBg = this.mottoLabel.node.parent?.getComponent(Sprite);
+      if (stampBg) stampBg.color = new Color().fromHEX('#8E2320');
     }
     if (this.pathBriefLabel) {
       this.pathBriefLabel.string = p.brief;

@@ -54,6 +54,10 @@ export class FloatTipLayer extends Component {
 
   update(dt: number): void {
     if (!this.tipRoot?.active) return;
+    if (PaperModalLayer.instance?.isOpen) {
+      this.tipRoot.active = false;
+      return;
+    }
     this.elapsed += dt;
     this.particleNodes.forEach((node, i) => {
       node.active = this.elapsed < 0.9;

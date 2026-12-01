@@ -4,6 +4,7 @@ import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GUIDE_STEPS } from '../data/GameConfigs';
 import { ART_PATHS } from '../data/AssetPaths';
 import { applySprite } from './AssetLoader';
+import { CaveAuraVFX } from './CaveAuraVFX';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { PaperModalLayer } from './PaperModalLayer';
@@ -37,9 +38,11 @@ export class CaveView extends Component {
   private portraitSex = '';
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
   private pressUnbinds: Array<() => void> = [];
+  private auraVfx: CaveAuraVFX | null = null;
 
   onEnable(): void {
     this.unbindEvents();
+    this.ensureAuraVfx();
     const bind = (node: Node | null | undefined, handler: () => void): void => {
       if (!node) return;
       node.on(Button.EventType.CLICK, handler, this);
@@ -75,8 +78,27 @@ export class CaveView extends Component {
     this.pressUnbinds = [];
   }
 
+  private ensureAuraVfx(): void {
+    if (this.auraVfx?.isValid) return;
+    let vfxNode = this.node.getChildByName('CaveAuraVfxLayer');
+    if (!vfxNode) {
+      vfxNode = new Node('CaveAuraVfxLayer');
+      vfxNode.layer = this.node.layer;
+      this.node.addChild(vfxNode);
+      // 置于背景之上、按钮之下（紧跟 BG 之后）
+      const bgIdx = this.node.children.findIndex(c => c.name === 'CaveBg' || c.name === 'BG');
+      const targetIdx = bgIdx >= 0 ? bgIdx + 1 : 1;
+      const nodeAny = vfxNode as unknown as { setSiblingIndex?: (idx: number) => void };
+      nodeAny.setSiblingIndex?.(Math.min(targetIdx, this.node.children.length - 1));
+    }
+    this.auraVfx = vfxNode.getComponent(CaveAuraVFX) ?? vfxNode.addComponent(CaveAuraVFX);
+    const bp = this.breakButton?.node?.getPosition();
+    this.auraVfx.configure(bp?.x ?? 95, bp?.y ?? 105, this.heroPortrait?.node ?? null);
+  }
+
   onClickSit(): void {
     GuqinAudio.playWoodblock();
+    this.auraVfx?.pulseSitRipple();
     const res = GameApp.instance?.engine.sitAndMeditate();
     if (res && this.feedbackLabel) this.feedbackLabel.string = res.message;
   }
@@ -95,6 +117,9 @@ export class CaveView extends Component {
     if (this.feedbackLabel) this.feedbackLabel.string = res.message;
     if (res.ok) {
       GuqinAudio.playBell(!!res.majorTribulation);
+      if (res.majorTribulation) this.auraVfx?.pulseTribulationLightning();
+      else if (res.gold) this.auraVfx?.pulseBreakthroughLotus();
+      else this.auraVfx?.pulseSitRipple();
     }
     if (res.majorTribulation) {
       this.playTribulationSkyEffect();
@@ -185,22 +210,57 @@ export class CaveView extends Component {
     const full = s.exp >= s.need;
 
     if (this.dantianRingFill) {
+      // 保留数据同步兼容单测，同时隐藏旧版裁边粗环贴图，由 CaveAuraVFX 精致矢量圆弧呈现
       this.dantianRingFill.type = Sprite.Type.FILLED;
       this.dantianRingFill.fillType = Sprite.FillType.RADIAL;
       this.dantianRingFill.fillRange = ratio;
-      this.dantianRingFill.color = new Color().fromHEX(
-        full ? THEME_COLORS.GOLD_BRIGHT : THEME_COLORS.JADE
-      );
+      this.dantianRingFill.color = new Color(255, 255, 255, 0);
+      const ringBg = this.node.getChildByName('DantianRingBg')?.getComponent(Sprite);
+      if (ringBg) ringBg.color = new Color(255, 255, 255, 0);
     }
     if (this.dantianStatusLabel) {
       const pct = Math.floor(ratio * 100);
       const idleRate = engine.getIdleRate();
       const rateSuffix = idleRate > 0 ? ` · 周天 +${idleRate}/秒` : '';
-      this.dantianStatusLabel.string = full
-        ? `灵气已满溢（${pct}%）· 速点破境`
-        : `丹田灵气 ${Math.floor(s.exp)} / ${s.need}（${pct}%）${rateSuffix}`;
+      const secludeLeftMs = Math.max(0, (s.secludeUntil || 0) - Date.now());
+      if (full && secludeLeftMs > 0) {
+        const hrs = Math.max(1, Math.ceil(secludeLeftMs / 3600000));
+        this.dantianStatusLabel.string = `新境初成 · 气机稳固中（约 ${hrs} 时后可再破）`;
+      } else {
+        this.dantianStatusLabel.string = full
+          ? `灵气已满溢（${pct}%）· 速点破境`
+          : `丹田灵气 ${Math.floor(s.exp)} / ${s.need}（${pct}%）${rateSuffix}`;
+      }
     }
-    if (this.breakButton) this.breakButton.interactable = engine.canBreakthrough();
+    if (this.breakButton) {
+      const canBrk = engine.canBreakthrough();
+      const major = engine.isNextMajorTribulation();
+      this.breakButton.interactable = canBrk;
+      const sealBgHex = canBrk ? THEME_COLORS.CINNABAR : '#EAE1CE';
+      const sealBg = new Color().fromHEX(sealBgHex);
+      const sp = this.breakButton.node.getComponent(Sprite);
+      if (sp) sp.color = sealBg.clone();
+      this.breakButton.normalColor = sealBg.clone();
+      this.breakButton.hoverColor = new Color(
+        Math.min(255, Math.round(sealBg.r * 1.08)),
+        Math.min(255, Math.round(sealBg.g * 1.08)),
+        Math.min(255, Math.round(sealBg.b * 1.08)),
+        255,
+      );
+      this.breakButton.pressedColor = new Color(
+        Math.max(0, Math.round(sealBg.r * 0.88)),
+        Math.max(0, Math.round(sealBg.g * 0.88)),
+        Math.max(0, Math.round(sealBg.b * 0.88)),
+        255,
+      );
+      this.breakButton.disabledColor = new Color(224, 215, 198, 220);
+      const btnLbl = this.breakButton.node.getComponent(Label)
+        ?? this.breakButton.node.getChildByName(`${this.breakButton.node.name}Text`)?.getComponent(Label);
+      if (btnLbl) {
+        btnLbl.color = new Color().fromHEX(canBrk ? '#FAF6EC' : THEME_COLORS.INK_SECONDARY);
+      }
+      this.auraVfx?.setAuraState(ratio, canBrk, major);
+    }
     if (this.failBonusBadge) {
       this.failBonusBadge.node.active = s.failBonus > 0;
       this.failBonusBadge.string = `+${Math.round(s.failBonus * 100)}%`;

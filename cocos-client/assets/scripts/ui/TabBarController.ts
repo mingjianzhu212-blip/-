@@ -1,4 +1,4 @@
-import { _decorator, Component, Button, Label, Node, Sprite, Color } from 'cc';
+import { _decorator, Component, Button, Graphics, Label, Node, Sprite, UITransform, Color } from 'cc';
 import { ART_SCENES } from '../core/ArtRegistry';
 import type { ArtResourceKey } from '../data/AssetPaths';
 import { TabId } from '../data/GameConfigs';
@@ -31,6 +31,7 @@ export class TabBarController extends Component {
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
   private pressUnbinds: Array<() => void> = [];
   private lastTab: TabId | null = null;
+  private activeIndicator: Node | null = null;
 
   onEnable(): void {
     this.unbindEvents();
@@ -88,6 +89,31 @@ export class TabBarController extends Component {
         this.loaded.set(background, item.art);
         void CocosArtLoader.shared.apply(background, item.art);
       }
+      if (item.id === current && this.tabButtons[index]?.node) {
+        this.updateActiveIndicator(this.tabButtons[index].node);
+      }
     });
+  }
+
+  /** 在当前选中页签下方绘制一枚精致朱砂鎏金底标指示条。 */
+  private updateActiveIndicator(activeBtnNode: Node): void {
+    if (typeof Graphics !== 'function') return;
+    if (!this.activeIndicator || !this.activeIndicator.isValid) {
+      const bar = new Node('ActiveTabIndicator');
+      bar.layer = this.node.layer;
+      bar.addComponent(UITransform).setContentSize(76, 8);
+      const g = bar.addComponent(Graphics);
+      g.fillColor = new Color().fromHEX(THEME_COLORS.CINNABAR);
+      g.roundRect(-34, -3, 68, 6, 3);
+      g.fill();
+      g.fillColor = new Color().fromHEX(THEME_COLORS.GOLD_BRIGHT);
+      g.circle(0, 0, 2.5);
+      g.fill();
+      this.node.addChild(bar);
+      this.activeIndicator = bar;
+    }
+    const p = activeBtnNode.getPosition();
+    this.activeIndicator.setPosition(p.x, p.y - 31, 0);
+    InkMotion.fadeIn(this.activeIndicator, 0.16);
   }
 }

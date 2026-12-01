@@ -1,4 +1,4 @@
-import { _decorator, Component, Button, Label, Node, Sprite, UITransform, Color } from 'cc';
+import { _decorator, Component, Button, Label, Node, Sprite, UIOpacity, UITransform, Color, Vec3, Tween, tween } from 'cc';
 import { GameApp } from './GameApp';
 import { ITEMS } from '../data/ItemData';
 import { ART_PATHS } from '../data/AssetPaths';
@@ -441,7 +441,22 @@ export class PaperModalLayer extends Component {
         if (act) slot.label.string = act.label;
       });
     }
+    const wasOpen = !!this.modalRoot?.active;
     if (this.modalRoot) this.modalRoot.active = this.mode !== 'none';
+    if (!wasOpen && this.mode !== 'none' && this.modalRoot) {
+      const panel = this.modalRoot.getChildByPath('PaperPanel');
+      if (panel && typeof tween === 'function') {
+        Tween?.stopAllByTarget?.(panel);
+        panel.setScale(0.94, 0.94, 1);
+        tween(panel).to(0.18, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' }).start();
+        const op = panel.getComponent(UIOpacity) ?? panel.addComponent(UIOpacity);
+        if (op) {
+          Tween?.stopAllByTarget?.(op);
+          op.opacity = 120;
+          tween(op).to(0.18, { opacity: 255 }, { easing: 'sineOut' }).start();
+        }
+      }
+    }
     if (this.titleLabel) this.titleLabel.string = this.title;
     if (this.bodyLabel) this.bodyLabel.string = this.body;
     if (this.closeButton) {
