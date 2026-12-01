@@ -10,10 +10,17 @@ import {
   TabId,
 } from '../data/GameConfigs';
 import {
+  AFFIX,
   BAL,
+  BREAK_GUARDS,
+  DONGTIAN,
   GONGS,
+  MIRROR,
   POW_K,
+  SHOP_CFG,
   WISDOM,
+  WU_MAX,
+  WU_TREE,
   gateCdMs,
   needOf,
 } from '../data/ProgressionData';
@@ -42,9 +49,13 @@ import { NpcSystem } from './NpcSystem';
 import { PetSystem } from './PetSystem';
 import {
   addActiveExp,
+  affixSum,
   bagCapacity,
   dtCraftPct,
+  dtEff,
   dtEnhPct,
+  dtLv,
+  dtMainId,
   dtOffSec,
   dtOreDisc,
   dtRefundPct,
@@ -55,11 +66,14 @@ import {
   fateSitMult,
   gongCost,
   minePerSec,
+  mirrorPower,
   passiveRate,
   artSeg,
   rootOf,
   stoneRate,
   wisdomGainAt,
+  wuCostOf,
+  wuPct,
 } from './ProgressionMath';
 import { EQUIP_SLOTS, SLOT_NAME } from '../data/EquipmentData';
 import { StorySystem } from './StorySystem';
@@ -924,15 +938,305 @@ export class GameEngine {
   }
 
   upgradeGong(): ActionResult {
+    return this.upgradeGongById('gong1');
+  }
+
+  /** 修习指定功法（引气诀 / 筑基凝神诀 / 金丹大道）。 */
+  upgradeGongById(id: 'gong1' | 'gong2' | 'gong3'): ActionResult {
     const s = this.state;
-    const gong = GONGS.find(g => g.id === 'gong1')!;
-    if (s.gong1 >= gong.max) return { ok: false, message: '引气诀已满级。' };
-    const cost = gongCost(s, 'gong1');
-    if (s.stone < cost) return { ok: false, message: `灵石不足，参悟引气诀需 ${cost}。` };
+    const gong = GONGS.find(g => g.id === id);
+    if (!gong) return { ok: false, message: '功法秘籍有误。' };
+    if (s.rank < gong.unlock) {
+      return { ok: false, message: `【${gong.name}】需踏入【${RANKS[gong.unlock]}】方可参悟。` };
+    }
+    if (s[id] >= gong.max) return { ok: false, message: `${gong.name}已臻圆满（Lv.${gong.max}）。` };
+    const cost = gongCost(s, id);
+    if (s.stone < cost) return { ok: false, message: `灵石不足，参悟【${gong.name}】需 ${cost} 灵石。` };
     s.stone -= cost;
-    s.gong1++;
+    s[id]++;
     this.commit();
-    return { ok: true, gold: true, message: `引气诀升至 Lv.${s.gong1}。` };
+    return { ok: true, gold: true, message: `【${gong.name}】精进至 Lv.${s[id]}（修速与战力乘算提升）！` };
+  }
+
+  /** 消耗悟道值参悟悟道三树（锋芒·战力 / 归一·修速 / 地脉·灵石）。 */
+  upgradeWuTree(key: 'sword' | 'dan' | 'array'): ActionResult {
+    const s = this.state;
+    const tree = WU_TREE[key];
+    const lv = s.wu[key];
+    if (lv >= WU_MAX) return { ok: false, message: `悟道【${tree.name}】已达五重化境！` };
+    const cost = wuCostOf(s, key);
+    if (s.wisdom < cost) return { ok: false, message: `悟道值不足，参悟【${tree.name}·${tree.name3[lv]}】需 ${cost} 点悟道（当前 ${Math.floor(s.wisdom)}）。` };
+    s.wisdom -= cost;
+    s.wuPaid[key] = (s.wuPaid[key] || 0) + cost;
+    s.wu[key] = lv + 1;
+    this.commit();
+    return {
+      ok: true,
+      gold: true,
+      message: `大道顿悟！【${tree.name}】踏入第 ${s.wu[key]} 重「${tree.name3[lv]}」，${tree.desc}累计 +${wuPct(s, key)}%！`,
+    };
+  }
+
+  /** 获取藏经悟道阁完整展示摘要。 */
+  getScriptureHallSummary(notice = ''): string {
+    const s = this.state;
+    const gongLines = GONGS.map(g => {
+      const lv = s[g.id];
+      const unlocked = s.rank >= g.unlock;
+      const tail = !unlocked
+        ? `（需${RANKS[g.unlock]}）`
+        : lv >= g.max
+          ? '（已圆满）'
+          : `（升阶需 ${gongCost(s, g.id)} 灵石）`;
+      return `·《${g.name}》Lv.${lv}/${g.max} ${tail}`;
+    }).join('\n');
+    const wuLines = (['sword', 'dan', 'array'] as const).map(k => {
+      const t = WU_TREE[k];
+      const lv = s.wu[k];
+      const stage = lv > 0 ? t.name3[lv - 1] : '未入门';
+      const nextCost = lv >= WU_MAX ? '已化境' : `下重需 ${wuCostOf(s, k)} 悟道`;
+      return `·【${t.name}·${stage}】(${lv}/${WU_MAX}) ${t.desc}+${wuPct(s, k)}% · ${nextCost}`;
+    }).join('\n');
+    return `灵石 ${GameEngine.formatNumber(s.stone)} · 悟道 ${Math.floor(s.wisdom)}\n【镇派功法】\n${gongLines}\n【大道三树】\n${wuLines}${notice ? `\n${notice}` : ''}`;
+  }
+
+  /** 天机阁兑换三大护道至宝（护心镜 / 护道阵法 / 天机令）。 */
+  buyBreakGuard(kind: 'heart_mirror' | 'guard_array' | 'tianji'): ActionResult {
+    const s = this.state;
+    if (s.zuo) return { ok: false, message: '此身已坐化。' };
+    const base = needOf(s.rank);
+    const stoneCost = Math.max(
+      40,
+      Math.floor(base * (kind === 'heart_mirror' ? 0.65 : kind === 'guard_array' ? 1.15 : 2.2)),
+    );
+    const wisdomCost = kind === 'tianji' ? 80 : 0;
+    const meta = BREAK_GUARDS[kind];
+    if (s.stone < stoneCost || s.wisdom < wisdomCost) {
+      return {
+        ok: false,
+        message: `兑换【${meta.name}】需灵石 ${stoneCost}${wisdomCost ? `、悟道 ${wisdomCost}` : ''}。`,
+      };
+    }
+    s.stone -= stoneCost;
+    s.wisdom -= wisdomCost;
+    if (kind === 'heart_mirror') s.guardMirror++;
+    else if (kind === 'guard_array') s.guardArray++;
+    else s.tianji++;
+    this.commit();
+    return { ok: true, gold: true, message: `已从天机阁请得【${meta.name}】×1（${meta.desc}）！` };
+  }
+
+  /** 宗门演武场同门论剑（每日 5 次，赢取灵石、声望与宗门位阶晋升）。 */
+  sparSectArena(): ActionResult {
+    const s = this.state;
+    if (s.zuo) return { ok: false, message: '此身已坐化。' };
+    ensureDay(s, this.now());
+    const used = s.acts.train || 0;
+    if (used >= BAL.arenaDaily) {
+      return { ok: false, message: `今日演武论剑已满 ${BAL.arenaDaily} 场，明日再战。` };
+    }
+    s.acts.train = used + 1;
+    const myPow = this.getTotalPower();
+    const rivalPow = Math.floor(10 * POW_K * Math.pow(1.46, s.rank) * (0.85 + s.arena.tier * 0.12));
+    const winChance = Math.max(0.2, Math.min(0.92, 0.55 * (myPow / Math.max(1, rivalPow))));
+    const win = this.random() < winChance;
+    const stone = Math.max(25, Math.floor(needOf(s.rank) * (win ? BAL.arenaWinStoneK : BAL.arenaLoseStoneK)));
+    const repGain = win ? BAL.arenaWinRep : BAL.arenaLoseRep;
+    s.stone += stone;
+    s.stats.stoneEarned = (s.stats.stoneEarned || 0) + stone;
+    s.arena.rep += repGain;
+    if (win) s.arena.win++;
+    else {
+      s.arena.lose++;
+      s.wisdom += 5;
+    }
+    s.arena.tier = s.arena.rep >= 250 ? 3 : s.arena.rep >= 100 ? 2 : s.arena.rep >= 30 ? 1 : 0;
+    const titles = ['外门弟子', '内门精英', '真传首席', '护法长老'] as const;
+    this.commit();
+    return {
+      ok: true,
+      gold: win,
+      message: win
+        ? `论剑告捷！以「${this.getPathConfig().skill}」胜同门，灵石 +${stone}、声望 +${repGain}（位阶：${titles[s.arena.tier]}）。`
+        : `惜败半招，亦有所悟：灵石 +${stone}、声望 +${repGain}、悟道 +5（今日 ${s.acts.train}/${BAL.arenaDaily}）。`,
+    };
+  }
+
+  /** 镇妖塔每日俸禄扫荡（按已通最高层一键领取灵石、修为与妖兽材料）。 */
+  sweepTowerDaily(): ActionResult {
+    const s = this.state;
+    if (s.zuo) return { ok: false, message: '此身已坐化。' };
+    if (s.towerMax <= 0) return { ok: false, message: '尚未通关镇妖塔第 1 层，先去闯塔立威吧。' };
+    ensureDay(s, this.now());
+    if (s.day.sweepExp > 0) return { ok: false, message: '今日镇塔供奉已领取，明日卯时重置。' };
+    const stone = Math.max(30, Math.floor(needOf(s.rank) * (0.45 + s.towerMax * 0.12) * BAL.towerSweepRatio));
+    const expGain = Math.max(12, Math.floor(addActiveExp(s, needOf(s.rank) * 0.18, this.now())));
+    s.day.sweepExp = expGain;
+    s.stone += stone;
+    s.stats.stoneEarned = (s.stats.stoneEarned || 0) + stone;
+    const matId = s.towerMax >= 5 ? 'mat_core' : 'mat_bone';
+    InventorySystem.add(s, matId, ITEMS[matId]?.n, Math.max(1, Math.min(4, Math.ceil(s.towerMax / 3))));
+    this.commit();
+    return {
+      ok: true,
+      gold: true,
+      message: `镇塔扫荡（第 ${s.towerMax} 层）毕：灵石 +${stone}、修为 +${expGain}、${ITEMS[matId]?.n}入袋！`,
+    };
+  }
+
+  /** 获取清虚宗门 · 天机演武殿摘要。 */
+  getSectHallSummary(notice = ''): string {
+    const s = this.state;
+    ensureDay(s, this.now());
+    const titles = ['外门弟子', '内门精英', '真传首席', '护法长老'] as const;
+    const base = needOf(s.rank);
+    const cMirror = Math.max(40, Math.floor(base * 0.65));
+    const cArray = Math.max(40, Math.floor(base * 1.15));
+    const cTianji = Math.max(40, Math.floor(base * 2.2));
+    return [
+      `位阶：【${titles[s.arena.tier] ?? '外门弟子'}】 · 声望 ${s.arena.rep}（胜${s.arena.win}/败${s.arena.lose}）`,
+      `灵石 ${GameEngine.formatNumber(s.stone)} · 悟道 ${Math.floor(s.wisdom)} · 今日演武 ${s.acts.train || 0}/${BAL.arenaDaily}`,
+      `镇妖塔最高 ${s.towerMax} 层 · 今日扫荡：${s.day.sweepExp > 0 ? '已领' : '可领'}`,
+      '',
+      '【天机护道宝库】（破境/渡劫时自动护持）',
+      `· 护心镜 ×${s.guardMirror}（败退返半数修为 · 兑需 ${cMirror} 石）`,
+      `· 护道阵 ×${s.guardArray}（破境率 +15% · 兑需 ${cArray} 石）`,
+      `· 天机令 ×${s.tianji}（下次破境 100% 必成 · 兑需 ${cTianji} 石 + 80 悟道）`,
+      notice ? `\n${notice}` : '',
+    ].filter(Boolean).join('\n');
+  }
+
+  /** 本命法宝神品词条淬灵洗练（随机生成 3 条增益词条）。 */
+  reforgeWeaponAffix(): ActionResult {
+    const s = this.state;
+    if (s.zuo) return { ok: false, message: '此身已坐化。' };
+    if (s.weapon <= 0) return { ok: false, message: '尚未铸造本命法宝，请先在器室铸器。' };
+    const stoneCost = Math.max(30, Math.floor(needOf(s.rank) * 0.25));
+    const oreCost = 4;
+    if (s.stone < stoneCost || s.ore < oreCost) {
+      return { ok: false, message: `淬灵洗练需灵石 ${stoneCost}、玄铁矿 ${oreCost}（可先在洞府营造开辟矿脉）。` };
+    }
+    s.stone -= stoneCost;
+    s.ore -= oreCost;
+    const nextAffix: Array<{ id: string; val: number }> = [];
+    for (let i = 0; i < 3; i++) {
+      const def = AFFIX[Math.min(AFFIX.length - 1, Math.floor(this.random() * AFFIX.length))];
+      const roll = this.random();
+      const val = roll > 0.92 ? 4 : roll > 0.75 ? 3 : roll > 0.5 ? 2 : roll > 0.25 ? 1 : 0;
+      nextAffix.push({ id: def.id, val });
+    }
+    s.affix = nextAffix;
+    this.commit();
+    const desc = nextAffix.map(x => {
+      const d = AFFIX.find(a => a.id === x.id)!;
+      return `${d.name}+${d.vals[x.val]}%`;
+    }).join('、');
+    return { ok: true, gold: true, message: `器灵重铸！洗出词条：${desc}！` };
+  }
+
+  /** 获取洞府灵脉营造与法宝词条摘要。 */
+  getCaveBuildSummary(notice = ''): string {
+    const s = this.state;
+    const costOf = (k: number, r: number, lv: number) => Math.floor(needOf(s.rank) * k * Math.pow(r, lv));
+    const affixText = s.affix.length
+      ? s.affix.map(x => {
+          const d = AFFIX.find(a => a.id === x.id);
+          return d ? `${d.name}+${d.vals[x.val]}%` : '';
+        }).filter(Boolean).join(' · ')
+      : '尚未洗练词条';
+    return [
+      `灵石 ${GameEngine.formatNumber(s.stone)} · 灵草 ${Math.floor(s.herb)} · 矿石 ${Math.floor(s.ore)}`,
+      `· 聚灵洞府 Lv.${s.cave}/${BAL.caveMax} 灵石×${Math.pow(BAL.caveR, s.cave).toFixed(2)}（需${costOf(BAL.caveK, BAL.caveCostR, s.cave)}石）`,
+      `· 百草灵园 Lv.${s.field}/${BAL.fieldMax} 产草+${(fieldPerSec(s) * 60).toFixed(0)}/分（需${costOf(BAL.fieldK, BAL.fieldCostR, s.field)}石）`,
+      `· 玄铁矿脉 Lv.${s.mine}/${BAL.fieldMax} 产矿+${(minePerSec(s, this.now()) * 60).toFixed(0)}/分（需${costOf(BAL.mineK, BAL.fieldCostR, s.mine)}石）`,
+      `· 炼丹房 Lv.${s.dan}/10 · 炼器坊 Lv.${s.forge}/10`,
+      `· 词条：${affixText}`,
+      notice ? `\n${notice}` : '',
+    ].filter(Boolean).join('\n');
+  }
+
+  /** 切换云渊秘境狩猎目标（在已解锁普通妖兽与 Boss 间轮换）。 */
+  cycleHuntTarget(): ActionResult {
+    const r = HuntSystem.cycleTarget(this.state, this.getTotalPower());
+    if (r.ok) AdventureSystem.append(this.state, r.message);
+    return this.result(r.ok, r.message, r.ok);
+  }
+
+  /** 挑战照胆心魔镜（轮回后斩灭前世残影，获永久修炼速度加成）。 */
+  challengeInnerDemon(): ActionResult {
+    const s = this.state;
+    if (s.zuo) return { ok: false, message: '此身已坐化。' };
+    if (s.legacy.gens <= 0) {
+      return { ok: false, message: '尚在第一世，心魔未生；待转世轮回后可照见前世道影。' };
+    }
+    if (s.mirror.done) {
+      return { ok: false, message: `本世前尘心魔已斩灭（累计斩魔 ${s.mirror.wins}/${MIRROR.winCap} 重）。` };
+    }
+    const needPow = mirrorPower(s);
+    const myPow = this.getTotalPower();
+    if (myPow < needPow) {
+      return {
+        ok: false,
+        message: `前世道影战力高达 ${GameEngine.formatNumber(needPow)}（你当前 ${GameEngine.formatNumber(myPow)}），贸然问心恐遭反噬。`,
+      };
+    }
+    s.mirror.done = 1;
+    s.mirror.wins = Math.min(MIRROR.winCap, (s.mirror.wins || 0) + 1);
+    const wisdom = wisdomGainAt(s, 60);
+    s.wisdom += wisdom;
+    this.commit();
+    return {
+      ok: true,
+      gold: true,
+      message: `一剑斩碎前世心魔！永久修炼提速升至 +${Math.round(s.mirror.wins * MIRROR.winK * 100)}%，悟道 +${wisdom}！`,
+    };
+  }
+
+  /** 开辟或升阶五大洞天福地，并自动设为主洞天（享 1.5 倍灵效）。 */
+  upgradeDongtian(id: 'qing' | 'zhu' | 'su' | 'xuan' | 'huang'): ActionResult {
+    const s = this.state;
+    if (s.zuo) return { ok: false, message: '此身已坐化。' };
+    const cfg = DONGTIAN.find(c => c.id === id);
+    if (!cfg) return { ok: false, message: '洞天方位有误。' };
+    const lv = dtLv(s, id);
+    if (lv >= 3) {
+      s.dtMain = id;
+      this.commit();
+      return { ok: true, gold: true, message: `【${cfg.name}】已至三阶圆满，已奉为主洞天（灵效 ×1.5）！` };
+    }
+    const reqRank = cfg.unlock[lv];
+    if (s.rank < reqRank) {
+      return { ok: false, message: `开辟【${cfg.name}】第 ${lv + 1} 阶需踏入【${RANKS[reqRank]}】。` };
+    }
+    const cost = Math.max(200, Math.floor(needOf(s.rank) * (0.8 + lv * 0.6)));
+    if (s.stone < cost) {
+      return { ok: false, message: `开辟【${cfg.name}】第 ${lv + 1} 阶需灵石 ${GameEngine.formatNumber(cost)}。` };
+    }
+    s.stone -= cost;
+    s.dt[id] = lv + 1;
+    s.dtMain = id;
+    this.commit();
+    return { ok: true, gold: true, message: `洞天初开！【${cfg.name}】升至 ${s.dt[id]} 阶并奉为主洞天（灵效 ×1.5）！` };
+  }
+
+  /** 获取问心洞天谱摘要（心魔镜 + 五大洞天福地）。 */
+  getDaoSanctumSummary(notice = ''): string {
+    const s = this.state;
+    const mirrorLine = s.legacy.gens <= 0
+      ? '【照胆心魔镜】转世后开启，斩前世巅峰道影可获最高 +10% 永久修速'
+      : `【照胆心魔镜】已斩 ${s.mirror.wins}/${MIRROR.winCap} 重（修速 +${Math.round(s.mirror.wins * MIRROR.winK * 100)}%）· 本世${s.mirror.done ? '已斩' : `待战(${GameEngine.formatNumber(mirrorPower(s))}战力)`}`;
+    const mainId = dtMainId(s);
+    const dtLines = DONGTIAN.map(c => {
+      const lv = dtLv(s, c.id as keyof GameStateData['dt']);
+      const tag = mainId === c.id && lv > 0 ? '★主' : '';
+      const nextHint = lv >= 3 ? '圆满' : `需${RANKS[c.unlock[lv]]}`;
+      const eff = Object.entries(dtEff(s, c.id as keyof GameStateData['dt']))
+        .filter(([, v]) => v > 0)
+        .map(([k, v]) => `${k}+${v}`)
+        .join('/');
+      return `· ${c.name}${tag} Lv.${lv}/3（${eff || nextHint}）`;
+    }).join('\n');
+    return `${mirrorLine}\n\n【五大洞天福地】（主洞天享 1.5 倍灵效）\n${dtLines}${notice ? `\n\n${notice}` : ''}`;
   }
 
   claimBounty(idx: number): ActionResult {

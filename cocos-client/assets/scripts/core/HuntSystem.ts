@@ -40,6 +40,31 @@ export class HuntSystem {
     return best;
   }
 
+  /** 获取当前境界与战力可狩猎的全部妖兽列表（按所需战力升序）。 */
+  static availableBeasts(state: GameStateData, power: number): BeastDefinition[] {
+    return BEASTS
+      .filter(b => state.rank >= b.rank && power >= b.power)
+      .sort((a, b) => a.power - b.power);
+  }
+
+  /** 在可狩猎妖兽（含普通妖兽与秘境 Boss）之间轮换锁定目标。 */
+  static cycleTarget(state: GameStateData, power: number): HuntStartResult {
+    const list = this.availableBeasts(state, power);
+    if (list.length === 0) {
+      return { ok: false, message: '暂无战力可敌的妖兽，先回洞府提升修为与法宝吧。' };
+    }
+    const curIdx = state.huntBeast ? list.findIndex(b => b.id === state.huntBeast) : -1;
+    const next = list[(curIdx + 1) % list.length];
+    state.huntBeast = next.id;
+    state.huntProg = 0;
+    const dropName = ITEMS[next.boss && next.bossDrop ? next.bossDrop : next.drop]?.n || next.drop;
+    const tag = next.boss ? '【首领】' : '';
+    return {
+      ok: true,
+      message: `已锁定猎场：${tag}【${next.name}】（主产：${dropName}）。`,
+    };
+  }
+
   static start(state: GameStateData, beastId: string, power: number): HuntStartResult {
     const beast = BEAST_BY_ID[beastId];
     if (!beast) return { ok: false, message: '妖兽有误，未开始猎杀。' };

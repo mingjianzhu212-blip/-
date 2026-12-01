@@ -20,6 +20,7 @@ export class ExploreView extends Component {
   private unsub: (() => void) | null = null;
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
   private encounterButton: Button | null = null;
+  private cycleTargetButton: Button | null = null;
 
   onEnable(): void {
     this.unbindEvents();
@@ -33,6 +34,7 @@ export class ExploreView extends Component {
     bind(this.stopHuntButton?.node, () => this.onClickStopHunt());
     bind(this.padButton?.node, () => this.onClickPad());
     bind(this.encounterButton?.node, () => this.onClickEncounter());
+    bind(this.cycleTargetButton?.node, () => this.onClickCycleTarget());
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
@@ -58,30 +60,40 @@ export class ExploreView extends Component {
   onClickEncounter(): void {
     GameApp.instance?.engine.exploreEncounter();
   }
+  onClickCycleTarget(): void {
+    GameApp.instance?.engine.cycleHuntTarget();
+  }
 
   private ensureEncounterButton(): void {
-    if (this.encounterButton) return;
-    let node = this.node.getChildByName('BtnSeekEncounter');
-    if (!node) {
-      node = new Node('BtnSeekEncounter');
-      node.layer = this.node.layer;
-      node.addComponent(UITransform).setContentSize(220, 52);
-      node.setPosition(0, -78, 0);
-      const btn = node.addComponent(Button);
-      const lblNode = new Node('BtnSeekEncounterText');
-      lblNode.layer = this.node.layer;
-      lblNode.addComponent(UITransform).setContentSize(220, 52);
-      const lbl = lblNode.addComponent(Label);
-      lbl.string = '寻访山水机缘';
-      lbl.fontSize = 22;
-      lbl.color = new Color().fromHEX(THEME_COLORS.JADE);
-      node.addChild(lblNode);
-      this.node.addChild(node);
-      InkMotion.bindPressScale(node);
-      this.encounterButton = btn;
-      return;
+    const makeSubBtn = (name: string, text: string, x: number, color: string): Button => {
+      let node = this.node.getChildByName(name);
+      if (!node) {
+        node = new Node(name);
+        node.layer = this.node.layer;
+        node.addComponent(UITransform).setContentSize(210, 50);
+        node.setPosition(x, -78, 0);
+        const btn = node.addComponent(Button);
+        const lblNode = new Node(`${name}Text`);
+        lblNode.layer = this.node.layer;
+        lblNode.addComponent(UITransform).setContentSize(210, 50);
+        const lbl = lblNode.addComponent(Label);
+        lbl.string = text;
+        lbl.fontSize = 21;
+        lbl.color = new Color().fromHEX(color);
+        node.addChild(lblNode);
+        this.node.addChild(node);
+        InkMotion.bindPressScale(node);
+        return btn;
+      }
+      node.setPosition(x, -78, 0);
+      return node.getComponent(Button) ?? node.addComponent(Button);
+    };
+    if (!this.encounterButton) {
+      this.encounterButton = makeSubBtn('BtnSeekEncounter', '寻访山水机缘', -130, THEME_COLORS.JADE);
     }
-    this.encounterButton = node.getComponent(Button);
+    if (!this.cycleTargetButton) {
+      this.cycleTargetButton = makeSubBtn('BtnCycleHuntTarget', '切换狩猎妖兽', 130, THEME_COLORS.GOLD);
+    }
   }
 
   protected refresh(): void {

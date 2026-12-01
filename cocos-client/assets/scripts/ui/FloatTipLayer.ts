@@ -4,6 +4,7 @@ import { GameEngine } from '../core/GameEngine';
 import { RANKS } from '../data/GameConfigs';
 import { THEME_COLORS } from '../data/ThemeTokens';
 import { InkMotion } from './InkMotion';
+import { PaperModalLayer } from './PaperModalLayer';
 
 const { ccclass, property } = _decorator;
 
@@ -64,7 +65,7 @@ export class FloatTipLayer extends Component {
   }
 
   private show(text: string, colorHex: string): void {
-    if (!this.tipRoot) return;
+    if (!this.tipRoot || PaperModalLayer.instance?.isOpen) return;
     this.elapsed = 0;
     this.tipRoot.active = true;
     if (this.tipLabel) {

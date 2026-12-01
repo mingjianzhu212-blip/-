@@ -85,7 +85,13 @@ export class CaveView extends Component {
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     const isFree = engine.state.guide.done || engine.state.guide.skipped;
-    const res = engine.breakthrough();
+    const s = engine.state;
+    const chance = engine.getBreakthroughChance();
+    const major = engine.isNextMajorTribulation();
+    const res = engine.breakthrough({
+      useArray: s.guardArray > 0 && chance < 0.95,
+      useTianji: s.tianji > 0 && (major || chance < 0.65),
+    });
     if (this.feedbackLabel) this.feedbackLabel.string = res.message;
     if (res.ok) {
       GuqinAudio.playBell(!!res.majorTribulation);
@@ -131,7 +137,26 @@ export class CaveView extends Component {
     GuqinAudio.playScroll();
     PaperModalLayer.showWorkshop('alchemy');
   }
-  onClickUpgradeDan(): void { this.action('upgradeBuilding'); }
+  onClickUpgradeDan(): void {
+    GuqinAudio.playScroll();
+    PaperModalLayer.showMenu(notice => {
+      const engine = GameApp.instance?.engine;
+      if (!engine) return { title: '洞府营造谱', body: '', actions: [] };
+      const s = engine.state;
+      return {
+        title: '洞府灵脉营造谱',
+        body: engine.getCaveBuildSummary(notice),
+        actions: [
+          { label: `升聚灵洞府 Lv.${s.cave + 1}`, enabled: s.cave < 20, run: () => engine.upgradeBuilding('cave').message },
+          { label: `升百草灵园 Lv.${s.field + 1}`, enabled: s.field < 30, run: () => engine.upgradeBuilding('field').message },
+          { label: `辟玄铁矿脉 Lv.${s.mine + 1}`, enabled: s.mine < 30, run: () => engine.upgradeBuilding('mine').message },
+          { label: `升炼丹房 Lv.${s.dan + 1}`, enabled: s.dan < 10, run: () => engine.upgradeBuilding('dan').message },
+          { label: `升炼器坊 Lv.${s.forge + 1}`, enabled: s.forge < 10, run: () => engine.upgradeBuilding('forge').message },
+          { label: '淬灵洗练词条', enabled: s.weapon > 0, run: () => engine.reforgeWeaponAffix().message },
+        ],
+      };
+    });
+  }
   onClickForge(): void {
     GuqinAudio.playScroll();
     PaperModalLayer.showWorkshop('forge');
@@ -181,12 +206,22 @@ export class CaveView extends Component {
       this.failBonusBadge.string = `+${Math.round(s.failBonus * 100)}%`;
     }
     if (this.fieldLabel) this.fieldLabel.string = `灵田 ${s.plots.filter(x => x === 1).length} 生长 / ${s.plots.filter(x => x === 2).length} 成熟 · 灵草 ${s.herb}`;
-    if (this.workshopLabel) this.workshopLabel.string = `炼丹房 ${s.dan} 级 · 炼器坊 ${s.forge} 级 · 法宝 +${s.weaponLv}`;
-    if (this.bagLabel) this.bagLabel.string = `储物袋 ${s.bag.length}/${engine.getBagCapacity()} · 矿石 ${s.ore}`;
+    if (this.workshopLabel) {
+      const guards = s.guardMirror + s.guardArray + s.tianji > 0
+        ? ` · 护道[镜${s.guardMirror}/阵${s.guardArray}/令${s.tianji}]`
+        : '';
+      this.workshopLabel.string = `洞府${s.cave} · 矿脉${s.mine} · 丹房${s.dan} · 器坊${s.forge} · 法宝+${s.weaponLv}${guards}`;
+    }
+    if (this.bagLabel) this.bagLabel.string = `储物袋 ${s.bag.length}/${engine.getBagCapacity()} · 矿石 ${Math.floor(s.ore)}`;
     const alive = !s.zuo;
     if (this.fieldButton) this.fieldButton.interactable = alive;
     if (this.refineButton) this.refineButton.interactable = alive;
-    if (this.upgradeDanButton) this.upgradeDanButton.interactable = alive && s.dan < 10;
+    if (this.upgradeDanButton) {
+      this.upgradeDanButton.interactable = alive;
+      const upLbl = this.upgradeDanButton.node.getComponent(Label)
+        ?? this.upgradeDanButton.node.getChildByName(`${this.upgradeDanButton.node.name}Text`)?.getComponent(Label);
+      if (upLbl) upLbl.string = '洞府营造';
+    }
     if (this.forgeButton) this.forgeButton.interactable = alive;
     if (this.hatchButton) {
       this.hatchButton.interactable = alive && (s.pets.length > 0 || s.eggs.length > 0);

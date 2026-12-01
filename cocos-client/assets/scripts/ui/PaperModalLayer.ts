@@ -7,6 +7,18 @@ import { CocosArtLoader } from './CocosArtLoader';
 
 const { ccclass, property } = _decorator;
 
+export interface PaperMenuAction {
+  label: string;
+  enabled?: boolean;
+  run: () => string;
+}
+
+export interface PaperMenuSpec {
+  title: string;
+  body: string;
+  actions: PaperMenuAction[];
+}
+
 /** 宣纸业务弹窗：只展示 GameEngine 已生成的状态与结果，不自行修改数值。 */
 @ccclass('PaperModalLayer')
 export class PaperModalLayer extends Component {
@@ -17,7 +29,11 @@ export class PaperModalLayer extends Component {
 
   static instance: PaperModalLayer | null = null;
 
-  private mode: 'none' | 'bag' | 'text' | 'market' | 'confirm' | 'workshop' = 'none';
+  get isOpen(): boolean {
+    return this.mode !== 'none';
+  }
+
+  private mode: 'none' | 'bag' | 'text' | 'market' | 'confirm' | 'workshop' | 'menu' = 'none';
   private title = '';
   private body = '';
   private unsub: (() => void) | null = null;
@@ -31,6 +47,9 @@ export class PaperModalLayer extends Component {
   private workshopRecipeButtons: Array<{ button: Button; label: Label; recipeId: string }> = [];
   private workshopUpgradeButton: { button: Button; label: Label } | null = null;
   private workshopEnhanceButton: { button: Button; label: Label } | null = null;
+  private menuBuilder: ((notice: string) => PaperMenuSpec) | null = null;
+  private menuNotice = '';
+  private menuButtons: Array<{ button: Button; label: Label; run: (() => string) | null }> = [];
   private marketActions: Array<{ button: Button; label: Label; id: string; action: 'buy' | 'sell' }> = [];
   private confirmAction: (() => void) | null = null;
   private confirmButtons: Array<{ button: Button; action: 'cancel' | 'confirm' }> = [];
@@ -41,6 +60,7 @@ export class PaperModalLayer extends Component {
     this.ensureMarketButtons();
     this.ensureConfirmButtons();
     this.ensureWorkshopButtons();
+    this.ensureMenuButtons();
   }
   onDestroy(): void { if (PaperModalLayer.instance === this) PaperModalLayer.instance = null; }
 
@@ -112,9 +132,19 @@ export class PaperModalLayer extends Component {
     modal.refresh();
   }
 
+  static showMenu(builder: (notice: string) => PaperMenuSpec): void {
+    const modal = PaperModalLayer.instance;
+    if (!modal) return;
+    modal.mode = 'menu';
+    modal.menuBuilder = builder;
+    modal.menuNotice = '';
+    modal.refresh();
+  }
+
   onClose(): void {
     this.mode = 'none';
     this.confirmAction = null;
+    this.menuBuilder = null;
     this.refresh();
   }
 
@@ -299,6 +329,34 @@ export class PaperModalLayer extends Component {
     this.refresh();
   }
 
+  private ensureMenuButtons(): void {
+    if (this.menuButtons.length || !this.modalRoot) return;
+    const panel = this.modalRoot.getChildByPath('PaperPanel');
+    if (!panel) return;
+    for (let i = 0; i < 6; i++) {
+      const idx = i;
+      const made = this.makeButton(
+        panel,
+        `BtnPaperMenu${i}`,
+        `选项${i + 1}`,
+        i % 2 === 0 ? -150 : 150,
+        -118 - Math.floor(i / 2) * 58,
+        280,
+        48,
+        i >= 4 ? THEME_COLORS.CINNABAR : i >= 2 ? THEME_COLORS.GOLD : THEME_COLORS.JADE,
+        () => this.onMenuButtonClick(idx),
+      );
+      this.menuButtons.push({ button: made.button, label: made.label, run: null });
+    }
+  }
+
+  private onMenuButtonClick(idx: number): void {
+    const slot = this.menuButtons[idx];
+    if (!slot?.run) return;
+    this.menuNotice = slot.run();
+    this.refresh();
+  }
+
   private onMarketAction(id: string, action: 'buy' | 'sell'): void {
     const engine = GameApp.instance?.engine;
     if (!engine) return;
@@ -335,7 +393,7 @@ export class PaperModalLayer extends Component {
       if (engine) {
         const rows = engine.getMarketView();
         const lines = rows.slice(0, 6).map(row => `${row.name} ×${row.amount} · 买 ${row.buyPrice} / 卖 ${row.sellPrice}${row.unlocked ? '' : '（未解锁）'}`);
-        this.body = `灵石 ${Math.floor(engine.state.stone)} · 草种 ${engine.state.herb} · 矿石 ${engine.state.ore}\n\n${lines.join('\n')}${this.marketNotice ? `\n\n${this.marketNotice}` : ''}`;
+        this.body = `灵石 ${Math.floor(engine.state.stone)} · 草种 ${Math.floor(engine.state.herb)} · 矿石 ${Math.floor(engine.state.ore)}\n\n${lines.join('\n')}${this.marketNotice ? `\n\n${this.marketNotice}` : ''}`;
         this.marketActions.forEach(action => {
           const row = rows.find(item => item.id === action.id);
           action.button.node.active = true;
@@ -371,6 +429,18 @@ export class PaperModalLayer extends Component {
         }
       }
     }
+    if (this.mode === 'menu' && this.menuBuilder) {
+      const spec = this.menuBuilder(this.menuNotice);
+      this.title = spec.title;
+      this.body = spec.body;
+      this.menuButtons.forEach((slot, idx) => {
+        const act = spec.actions[idx];
+        slot.run = act?.run ?? null;
+        slot.button.node.active = !!act;
+        slot.button.interactable = !!act && (act.enabled ?? true);
+        if (act) slot.label.string = act.label;
+      });
+    }
     if (this.modalRoot) this.modalRoot.active = this.mode !== 'none';
     if (this.titleLabel) this.titleLabel.string = this.title;
     if (this.bodyLabel) this.bodyLabel.string = this.body;
@@ -405,6 +475,9 @@ export class PaperModalLayer extends Component {
     }
     if (this.workshopEnhanceButton) {
       this.workshopEnhanceButton.button.node.active = this.mode === 'workshop' && this.workshopBld === 'forge';
+    }
+    if (this.mode !== 'menu') {
+      this.menuButtons.forEach(slot => { slot.button.node.active = false; });
     }
     this.confirmButtons.forEach(action => {
       action.button.node.active = this.mode === 'confirm';

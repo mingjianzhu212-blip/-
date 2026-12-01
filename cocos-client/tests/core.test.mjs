@@ -398,3 +398,84 @@ test('丹房与器室多配方卷轴：列出 4 阶丹方/器谱，材料与等�
   assert.equal(forge.title, '百炼器道谱');
   assert.ok(forge.recipes.length >= 1);
 });
+
+test('藏经悟道与天机宗门：三阶功法境界解锁、悟道三树参悟、护道至宝兑换、宗门演武与镇塔扫荡', () => {
+  const { createInitialState, recomputeDerived } = loadTsModule('core/GameState.ts');
+  const { GameEngine } = loadTsModule('core/GameEngine.ts');
+  const s = createInitialState();
+  s.guide.done = true;
+  s.stone = 200_000;
+  s.wisdom = 5_000;
+  const engine = new GameEngine(s, { now: () => 1_700_000_000_000, random: () => 0.1 });
+
+  // 炼气一层不能学凝神诀，踏入筑基（rank=9）后可学
+  assert.equal(engine.upgradeGongById('gong2').ok, false);
+  s.rank = 9;
+  recomputeDerived(s);
+  assert.equal(engine.upgradeGongById('gong2').ok, true);
+  assert.equal(s.gong2, 1);
+
+  // 参悟悟道三树：剑道·锋芒第 1 重（战力 +8%）
+  const powBefore = engine.getTotalPower();
+  const wuRes = engine.upgradeWuTree('sword');
+  assert.equal(wuRes.ok, true);
+  assert.equal(s.wu.sword, 1);
+  assert.ok(engine.getTotalPower() > powBefore);
+
+  // 天机阁兑换三大护道至宝
+  assert.equal(engine.buyBreakGuard('heart_mirror').ok, true);
+  assert.equal(engine.buyBreakGuard('guard_array').ok, true);
+  assert.equal(engine.buyBreakGuard('tianji').ok, true);
+  assert.equal(s.guardMirror, 1);
+  assert.equal(s.guardArray, 1);
+  assert.equal(s.tianji, 1);
+
+  // 宗门演武论剑（每日 5 场上限）与镇妖塔每日扫荡（每日 1 次）
+  for (let i = 0; i < 5; i++) assert.equal(engine.sparSectArena().ok, true);
+  assert.equal(engine.sparSectArena().ok, false);
+  assert.ok(s.arena.rep >= 50);
+
+  s.towerMax = 3;
+  assert.equal(engine.sweepTowerDaily().ok, true);
+  assert.equal(engine.sweepTowerDaily().ok, false, '同日不可重复扫荡');
+});
+
+test('法宝洗练、自选猎场、照胆心魔镜与五大洞天福地闭环', () => {
+  const { createInitialState, recomputeDerived } = loadTsModule('core/GameState.ts');
+  const { GameEngine } = loadTsModule('core/GameEngine.ts');
+  const s = createInitialState();
+  s.guide.done = true;
+  s.stone = 5_000_000;
+  s.ore = 50;
+  s.weapon = 1;
+  s.rank = 15; // 元婴初期：解锁青华洞天第 1 阶
+  s.legacy.gens = 1;
+  s.mirror.pow = 2_000;
+  s.mirror.done = 0;
+  recomputeDerived(s);
+  const engine = new GameEngine(s, { now: () => 1_700_000_000_000, random: () => 0.85 });
+
+  // 法宝词条淬灵洗练（生成 3 条增益词条）
+  const aff = engine.reforgeWeaponAffix();
+  assert.equal(aff.ok, true);
+  assert.equal(s.affix.length, 3);
+
+  // 自选猎场轮换锁定不同妖兽
+  const c1 = engine.cycleHuntTarget();
+  const firstBeast = s.huntBeast;
+  const c2 = engine.cycleHuntTarget();
+  assert.equal(c1.ok, true);
+  assert.equal(c2.ok, true);
+  assert.notEqual(s.huntBeast, firstBeast);
+
+  // 挑战照胆心魔镜斩灭前世道影（本世限 1 次）
+  assert.equal(engine.challengeInnerDemon().ok, true);
+  assert.equal(s.mirror.wins, 1);
+  assert.equal(engine.challengeInnerDemon().ok, false);
+
+  // 元婴期开辟青华洞天第 1 阶并奉为主洞天
+  const dtRes = engine.upgradeDongtian('qing');
+  assert.equal(dtRes.ok, true);
+  assert.equal(s.dt.qing, 1);
+  assert.equal(s.dtMain, 'qing');
+});

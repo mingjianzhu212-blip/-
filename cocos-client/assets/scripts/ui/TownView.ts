@@ -63,8 +63,24 @@ export class TownView extends Component {
   }
 
   onClickUpgradeGong(): void {
-    const res = GameApp.instance?.engine.upgradeGong();
-    if (res && this.tickerLabel) this.tickerLabel.string = `[藏经] ${res.message}`;
+    GuqinAudio.playScroll();
+    PaperModalLayer.showMenu(notice => {
+      const engine = GameApp.instance?.engine;
+      if (!engine) return { title: '藏经悟道阁', body: '', actions: [] };
+      const s = engine.state;
+      return {
+        title: '藏经悟道阁',
+        body: engine.getScriptureHallSummary(notice),
+        actions: [
+          { label: `引气诀 Lv.${s.gong1 + 1}`, enabled: s.gong1 < 10, run: () => engine.upgradeGongById('gong1').message },
+          { label: `凝神诀 Lv.${s.gong2 + 1}`, enabled: s.rank >= 9 && s.gong2 < 10, run: () => engine.upgradeGongById('gong2').message },
+          { label: `金丹道 Lv.${s.gong3 + 1}`, enabled: s.rank >= 12 && s.gong3 < 10, run: () => engine.upgradeGongById('gong3').message },
+          { label: `悟道·锋芒(${s.wu.sword}/5)`, enabled: s.wu.sword < 5, run: () => engine.upgradeWuTree('sword').message },
+          { label: `悟道·归一(${s.wu.dan}/5)`, enabled: s.wu.dan < 5, run: () => engine.upgradeWuTree('dan').message },
+          { label: `悟道·地脉(${s.wu.array}/5)`, enabled: s.wu.array < 5, run: () => engine.upgradeWuTree('array').message },
+        ],
+      };
+    });
   }
 
   onClickDrinkTea(): void {
@@ -86,9 +102,24 @@ export class TownView extends Component {
   }
 
   onClickSect(): void {
-    const engine = GameApp.instance?.engine;
-    if (!engine) return;
-    PaperModalLayer.show('清虚宗门', `${engine.getRankName()} · ${engine.getPathConfig().name}\n引气诀 Lv.${engine.state.gongLv}\n\n藏经阁可参悟功法；宗门委托与经营暂未开放。`);
+    GuqinAudio.playScroll();
+    PaperModalLayer.showMenu(notice => {
+      const engine = GameApp.instance?.engine;
+      if (!engine) return { title: '清虚宗门', body: '', actions: [] };
+      const s = engine.state;
+      return {
+        title: '清虚宗门 · 天机演武殿',
+        body: engine.getSectHallSummary(notice),
+        actions: [
+          { label: `演武论剑(${s.acts.train || 0}/5)`, enabled: (s.acts.train || 0) < 5, run: () => engine.sparSectArena().message },
+          { label: '镇妖塔扫荡', enabled: s.towerMax > 0 && s.day.sweepExp <= 0, run: () => engine.sweepTowerDaily().message },
+          { label: `请·护心镜(有${s.guardMirror})`, enabled: true, run: () => engine.buyBreakGuard('heart_mirror').message },
+          { label: `请·护道阵(有${s.guardArray})`, enabled: true, run: () => engine.buyBreakGuard('guard_array').message },
+          { label: `请·天机令(有${s.tianji})`, enabled: true, run: () => engine.buyBreakGuard('tianji').message },
+          { label: s.townTeaDrank ? '今日已品茗' : '松风品茗', enabled: !s.townTeaDrank, run: () => engine.drinkTea().message },
+        ],
+      };
+    });
   }
 
   onClickStele(): void {
@@ -108,7 +139,9 @@ export class TownView extends Component {
       this.towerFloorLabel.color = new Color().fromHEX(canBeat ? THEME_COLORS.JADE : THEME_COLORS.INK_MUTE);
     }
     if (this.gongLevelLabel) {
-      this.gongLevelLabel.string = `引气诀 Lv.${engine.state.gongLv}`;
+      const s = engine.state;
+      const wuTotal = s.wu.sword + s.wu.dan + s.wu.array;
+      this.gongLevelLabel.string = `功法 ${s.gong1}/${s.gong2}/${s.gong3} · 悟道 ${wuTotal}重`;
     }
     const pending = engine.state.townBountyDone.filter(x => !x).length;
     if (this.bountyButton) this.bountyButton.interactable = pending > 0 && !engine.state.zuo;
