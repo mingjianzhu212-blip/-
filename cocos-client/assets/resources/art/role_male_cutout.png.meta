@@ -8,6 +8,30 @@
     ".png"
   ],
   "subMetas": {
+    "6c48a": {
+      "importer": "texture",
+      "uuid": "ec6b20a2-ad57-4e07-92c1-4683e1afd172@6c48a",
+      "displayName": "role_male_cutout",
+      "id": "6c48a",
+      "name": "texture",
+      "userData": {
+        "wrapModeS": "repeat",
+        "wrapModeT": "repeat",
+        "minfilter": "linear",
+        "magfilter": "linear",
+        "mipfilter": "none",
+        "anisotropy": 0,
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "ec6b20a2-ad57-4e07-92c1-4683e1afd172",
+        "visible": false
+      },
+      "ver": "1.0.22",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
     "f9941": {
       "importer": "sprite-frame",
       "uuid": "ec6b20a2-ad57-4e07-92c1-4683e1afd172@f9941",
@@ -29,10 +53,10 @@
         "offsetY": 0,
         "trimX": 0,
         "trimY": 0,
-        "width": 696,
-        "height": 1025,
-        "rawWidth": 696,
-        "rawHeight": 1025,
+        "width": 768,
+        "height": 1024,
+        "rawWidth": 768,
+        "rawHeight": 1024,
         "borderTop": 0,
         "borderBottom": 0,
         "borderLeft": 0,
@@ -48,17 +72,17 @@
         "meshType": 0,
         "vertices": {
           "rawPosition": [
-            -348,
-            -512.5,
+            -384,
+            -512,
             0,
-            348,
-            -512.5,
+            384,
+            -512,
             0,
-            -348,
-            512.5,
+            -384,
+            512,
             0,
-            348,
-            512.5,
+            384,
+            512,
             0
           ],
           "indexes": [
@@ -71,12 +95,12 @@
           ],
           "uv": [
             0,
-            1025,
-            696,
-            1025,
+            1024,
+            768,
+            1024,
             0,
             0,
-            696,
+            768,
             0
           ],
           "nuv": [
@@ -90,42 +114,18 @@
             1
           ],
           "minPos": [
-            -348,
-            -512.5,
+            -384,
+            -512,
             0
           ],
           "maxPos": [
-            348,
-            512.5,
+            384,
+            512,
             0
           ]
         }
       },
       "ver": "1.0.12",
-      "imported": true,
-      "files": [
-        ".json"
-      ],
-      "subMetas": {}
-    },
-    "6c48a": {
-      "importer": "texture",
-      "uuid": "ec6b20a2-ad57-4e07-92c1-4683e1afd172@6c48a",
-      "displayName": "role_male_cutout",
-      "id": "6c48a",
-      "name": "texture",
-      "userData": {
-        "wrapModeS": "repeat",
-        "wrapModeT": "repeat",
-        "minfilter": "linear",
-        "magfilter": "linear",
-        "mipfilter": "none",
-        "anisotropy": 0,
-        "isUuid": true,
-        "imageUuidOrDatabaseUri": "ec6b20a2-ad57-4e07-92c1-4683e1afd172",
-        "visible": false
-      },
-      "ver": "1.0.22",
       "imported": true,
       "files": [
         ".json"
