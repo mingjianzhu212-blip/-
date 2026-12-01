@@ -62,6 +62,15 @@ export class ForgeSubView extends Component {
   private flameTime = 0;
   private strikeTimer = 0;
 
+  // 打铁淬火 3 锤节奏小游戏
+  private hammerActive = false;
+  private hammerCursor = 0.1;
+  private hammerDir = 1;
+  private hammerCount = 0;
+  private hammerPerfect = 0;
+  private hammerBarGfx: Graphics | null = null;
+  private hammerStatusLabel: Label | null = null;
+
   private titleLabel: Label | null = null;
   private subLabel: Label | null = null;
   private noticeLabel: Label | null = null;
@@ -121,7 +130,70 @@ export class ForgeSubView extends Component {
     g.stroke();
     if (this.anvilNode?.isValid) {
       const shake = this.strikeTimer > 0 ? Math.sin(this.flameTime * 48) * 4 * this.strikeTimer : 0;
-      this.anvilNode.setPosition(-212 + shake, 272 + Math.sin(this.flameTime * 2.1) * 2, 0);
+      this.anvilNode.setPosition(-212 + shake, 276 + Math.sin(this.flameTime * 2.1) * 2, 0);
+    }
+
+    if (this.hammerActive) {
+      const step = Math.min(dt, 0.05);
+      this.hammerCursor += this.hammerDir * 1.45 * step;
+      if (this.hammerCursor >= 0.96) { this.hammerCursor = 0.96; this.hammerDir = -1; }
+      if (this.hammerCursor <= 0.04) { this.hammerCursor = 0.04; this.hammerDir = 1; }
+      this.drawHammerBar();
+    }
+  }
+
+  private drawHammerBar(): void {
+    const g = this.hammerBarGfx;
+    if (!g?.isValid) return;
+    const w = 390;
+    const h = 24;
+    g.clear();
+    g.fillColor = new Color(56, 46, 38, 230);
+    g.roundRect(-w / 2, -h / 2, w, h, 12);
+    g.fill();
+    // 炽金铁砧精准区 (0.36..0.64)
+    const inZone = this.hammerCursor >= 0.36 && this.hammerCursor <= 0.64;
+    g.fillColor = inZone ? new Color(242, 188, 72, 240) : new Color(196, 146, 62, 180);
+    g.roundRect(-w / 2 + w * 0.36, -h / 2 + 2, w * 0.28, h - 4, 8);
+    g.fill();
+    const px = -w / 2 + w * this.hammerCursor;
+    g.fillColor = inZone ? new Color(255, 250, 232, 255) : new Color(224, 72, 58, 255);
+    g.roundRect(px - 6, -h / 2 - 4, 12, h + 8, 5);
+    g.fill();
+    if (this.hammerStatusLabel?.isValid) {
+      this.hammerStatusLabel.string = `第 ${this.hammerCount + 1}/3 锤 · 精准落锤 ${this.hammerPerfect} 次（≥2次返还30%矿石！）`;
+    }
+  }
+
+  private onStrikeHammer(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine || !this.hammerActive) return;
+    this.strikeTimer = 0.55;
+    const hit = this.hammerCursor >= 0.36 && this.hammerCursor <= 0.64;
+    if (hit) {
+      this.hammerPerfect++;
+      GuqinAudio.playBell(false);
+    } else {
+      GuqinAudio.playWoodblock();
+    }
+    this.hammerCount++;
+    if (this.hammerCount >= 3) {
+      this.hammerActive = false;
+      const r = engine.craftItem('forge', this.selectedRecipeId);
+      const rec = FORGE_RECIPES[this.selectedRecipeId];
+      if (r.ok && this.hammerPerfect >= 2 && rec) {
+        const oreReq = rec.mats.find(m => m.t === 'ore')?.n ?? 0;
+        const refund = Math.max(3, Math.floor(oreReq * 0.3));
+        engine.state.ore += refund;
+        engine.bus.emit('state:changed', engine.state);
+        GuqinAudio.playBell(true);
+        this.notice = `【神兵天成！】3 锤精准命中 ${this.hammerPerfect} 次，返还玄铁矿 +${refund}！${r.message}`;
+      } else {
+        this.notice = `打铁收锤（精准 ${this.hammerPerfect}/3）· ${r.message}`;
+      }
+      this.render();
+    } else {
+      this.drawHammerBar();
     }
   }
 
@@ -309,82 +381,114 @@ export class ForgeSubView extends Component {
         colorHex: THEME_COLORS.INK_SECONDARY,
       });
 
-      // 材料图形化槽位
-      const shownMats = sel.mats.slice(0, 4);
-      const slotW = 96;
-      const slotGap = 8;
-      const startX = 108 - ((shownMats.length - 1) * (slotW + slotGap)) / 2;
-      shownMats.forEach((m, idx) => {
-        const sx = startX + idx * (slotW + slotGap);
-        const have = this.matCount(m.t);
-        const enough = have >= m.n;
-        const slot = new Node(`ForgeMat_${idx}`);
-        slot.layer = stage.layer;
-        slot.addComponent(UITransform).setContentSize(slotW, 92);
-        slot.setPosition(sx, -8, 0);
-        drawCardBox(slot.addComponent(Graphics), slotW, 92, {
-          radius: 10,
-          fillHex: enough ? '#FFFDF7' : '#FDF3EF',
-          borderHex: enough ? '#B9D0C8' : '#D99E96',
+      this.hammerBarGfx = null;
+      this.hammerStatusLabel = null;
+      if (this.hammerActive) {
+        this.hammerStatusLabel = createLabelNode(stage, 'HammerStatus', '第 1/3 锤 · 游标落入炽金区时点击「落锤锻打」！', {
+          x: 108,
+          y: 8,
+          w: 410,
+          h: 26,
+          fontSize: 15,
+          colorHex: THEME_COLORS.CINNABAR,
         });
-        stage.addChild(slot);
+        const barNode = new Node('HammerBar');
+        barNode.layer = stage.layer;
+        barNode.addComponent(UITransform).setContentSize(390, 28);
+        barNode.setPosition(108, -28, 0);
+        this.hammerBarGfx = barNode.addComponent(Graphics);
+        stage.addChild(barNode);
+        this.drawHammerBar();
 
-        const icon = new Node('Icon');
-        icon.layer = slot.layer;
-        icon.setPosition(0, 18, 0);
-        setCustomSprite(icon, resolveItemSpritePath(m.t), 40, 40);
-        slot.addChild(icon);
-
-        createLabelNode(slot, 'Name', this.matName(m.t).slice(0, 5), {
-          y: -14,
-          w: slotW - 6,
-          h: 20,
-          fontSize: 13,
-          colorHex: THEME_COLORS.INK_PRIMARY,
+        createPillButton(stage, 'BtnStrikeHammer', '落锤锻打！', {
+          x: 108,
+          y: -96,
+          w: 280,
+          h: 52,
+          fontSize: 20,
+          fillHex: '#C43B2E',
+          borderHex: '#F2C872',
+          onClick: () => this.onStrikeHammer(),
         });
-        createLabelNode(slot, 'Num', `${have}/${m.n}`, {
-          y: -33,
-          w: slotW - 6,
-          h: 20,
-          fontSize: 13,
-          colorHex: enough ? THEME_COLORS.JADE : THEME_COLORS.CINNABAR,
-        });
-      });
+      } else {
+        // 材料图形化槽位
+        const shownMats = sel.mats.slice(0, 4);
+        const slotW = 96;
+        const slotGap = 8;
+        const startX = 108 - ((shownMats.length - 1) * (slotW + slotGap)) / 2;
+        shownMats.forEach((m, idx) => {
+          const sx = startX + idx * (slotW + slotGap);
+          const have = this.matCount(m.t);
+          const enough = have >= m.n;
+          const slot = new Node(`ForgeMat_${idx}`);
+          slot.layer = stage.layer;
+          slot.addComponent(UITransform).setContentSize(slotW, 92);
+          slot.setPosition(sx, -8, 0);
+          drawCardBox(slot.addComponent(Graphics), slotW, 92, {
+            radius: 10,
+            fillHex: enough ? '#FFFDF7' : '#FDF3EF',
+            borderHex: enough ? '#B9D0C8' : '#D99E96',
+          });
+          stage.addChild(slot);
 
-      // 开炉锻造 + 淬炼强化 双主按钮
-      const canForge = !s.zuo && unlocked && matsOk && !(owned && !sel.rv4Equip);
-      createPillButton(stage, 'BtnCraftForge', owned && !sel.rv4Equip ? '已持有此器' : (unlocked ? '开炉锻造' : `需器室Lv.${sel.reqLv}`), {
-        x: 34,
-        y: -96,
-        w: 196,
-        h: 48,
-        fontSize: 19,
-        fillHex: '#A62D26',
-        borderHex: '#DFB66E',
-        enabled: canForge,
-        onClick: () => {
-          this.strikeTimer = 0.85;
-          const r = engine.craftItem('forge', sel.recipeId);
-          if (r.gold) GuqinAudio.playBell(false);
-          this.notice = r.message;
-          this.render();
-        },
-      });
-      createPillButton(stage, 'BtnEnhance', ws.canEnhance ? `淬炼 +${s.weaponLv + 1}` : '本命淬炼', {
-        x: 222,
-        y: -96,
-        w: 152,
-        h: 48,
-        fontSize: 17,
-        fillHex: '#2B6E6E',
-        borderHex: '#C6A468',
-        enabled: ws.canEnhance,
-        onClick: () => {
-          this.strikeTimer = 0.65;
-          this.notice = engine.forgeWeapon().message;
-          this.render();
-        },
-      });
+          const icon = new Node('Icon');
+          icon.layer = slot.layer;
+          icon.setPosition(0, 18, 0);
+          setCustomSprite(icon, resolveItemSpritePath(m.t), 40, 40);
+          slot.addChild(icon);
+
+          createLabelNode(slot, 'Name', this.matName(m.t).slice(0, 5), {
+            y: -14,
+            w: slotW - 6,
+            h: 20,
+            fontSize: 13,
+            colorHex: THEME_COLORS.INK_PRIMARY,
+          });
+          createLabelNode(slot, 'Num', `${have}/${m.n}`, {
+            y: -33,
+            w: slotW - 6,
+            h: 20,
+            fontSize: 13,
+            colorHex: enough ? THEME_COLORS.JADE : THEME_COLORS.CINNABAR,
+          });
+        });
+
+        // 手操打铁锻造 + 淬炼强化 双主按钮
+        const canForge = !s.zuo && unlocked && matsOk && !(owned && !sel.rv4Equip);
+        createPillButton(stage, 'BtnCraftForge', owned && !sel.rv4Equip ? '已持有此器' : (unlocked ? '打铁锻造(省矿)' : `需器室Lv.${sel.reqLv}`), {
+          x: 34,
+          y: -96,
+          w: 202,
+          h: 48,
+          fontSize: 18,
+          fillHex: '#A62D26',
+          borderHex: '#DFB66E',
+          enabled: canForge,
+          onClick: () => {
+            this.hammerActive = true;
+            this.hammerCount = 0;
+            this.hammerPerfect = 0;
+            this.hammerCursor = 0.1;
+            this.hammerDir = 1;
+            this.render();
+          },
+        });
+        createPillButton(stage, 'BtnEnhance', ws.canEnhance ? `淬炼 +${s.weaponLv + 1}` : '本命淬炼', {
+          x: 224,
+          y: -96,
+          w: 148,
+          h: 48,
+          fontSize: 17,
+          fillHex: '#2B6E6E',
+          borderHex: '#C6A468',
+          enabled: ws.canEnhance,
+          onClick: () => {
+            this.strikeTimer = 0.65;
+            this.notice = engine.forgeWeapon().message;
+            this.render();
+          },
+        });
+      }
     }
 
     // 3. 下半区：3×3 器谱图纸图鉴网格

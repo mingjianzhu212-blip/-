@@ -62,6 +62,15 @@ export class AlchemySubView extends Component {
   private fireTime = 0;
   private pulseTimer = 0;
 
+  // 控火炼丹小游戏实时状态
+  private miniActive = false;
+  private miniTimer = 0;
+  private miniHeat = 0.5;      // 0..1 炉温
+  private miniVel = 0;
+  private miniGoodTime = 0;    // 处于黄金丹纹区(0.40..0.72)的累计时长
+  private miniBarGfx: Graphics | null = null;
+  private miniStatusLabel: Label | null = null;
+
   private titleLabel: Label | null = null;
   private subLabel: Label | null = null;
   private noticeLabel: Label | null = null;
@@ -127,8 +136,75 @@ export class AlchemySubView extends Component {
     g.fill();
     if (this.furnaceNode?.isValid) {
       const shake = this.pulseTimer > 0 ? Math.sin(this.fireTime * 42) * 3.5 * this.pulseTimer : 0;
-      this.furnaceNode.setPosition(-212 + shake, 272 + Math.sin(this.fireTime * 2.2) * 2.5, 0);
+      this.furnaceNode.setPosition(-212 + shake, 260 + Math.sin(this.fireTime * 2.2) * 2.5, 0);
     }
+
+    // 控火炼丹小游戏 60fps 物理循环
+    if (this.miniActive) {
+      const step = Math.min(dt, 0.05);
+      this.miniTimer += step;
+      // 炉温自然下降 + 药性微幅扰动
+      this.miniVel -= 0.72 * step;
+      this.miniHeat = Math.max(0.02, Math.min(0.98, this.miniHeat + this.miniVel * step + Math.sin(this.fireTime * 5.2) * 0.04 * step));
+      if (this.miniHeat <= 0.02 || this.miniHeat >= 0.98) this.miniVel *= -0.25;
+      const inSweet = this.miniHeat >= 0.38 && this.miniHeat <= 0.72;
+      if (inSweet) this.miniGoodTime += step;
+      this.drawMiniHeatBar(inSweet);
+      if (this.miniTimer >= 3.8) {
+        this.finishFireMiniGame();
+      }
+    }
+  }
+
+  private drawMiniHeatBar(inSweet: boolean): void {
+    const g = this.miniBarGfx;
+    if (!g?.isValid) return;
+    const w = 390;
+    const h = 24;
+    g.clear();
+    // 底槽
+    g.fillColor = new Color(56, 46, 38, 230);
+    g.roundRect(-w / 2, -h / 2, w, h, 12);
+    g.fill();
+    // 黄金丹纹区 (0.38..0.72)
+    const sx = -w / 2 + w * 0.38;
+    const sw = w * (0.72 - 0.38);
+    g.fillColor = inSweet ? new Color(235, 186, 72, 235) : new Color(196, 152, 68, 175);
+    g.roundRect(sx, -h / 2 + 2, sw, h - 4, 8);
+    g.fill();
+    // 当前炉温游标
+    const px = -w / 2 + w * this.miniHeat;
+    g.fillColor = inSweet ? new Color(255, 250, 230, 255) : new Color(224, 72, 58, 255);
+    g.roundRect(px - 6, -h / 2 - 4, 12, h + 8, 5);
+    g.fill();
+    if (this.miniStatusLabel?.isValid) {
+      const pct = Math.min(100, Math.round((this.miniGoodTime / 3.8) * 100));
+      const left = Math.max(0, 3.8 - this.miniTimer).toFixed(1);
+      this.miniStatusLabel.string = `控火中 ${left}s · 丹纹凝成 ${pct}%（≥65% 必出极品双丹！）`;
+    }
+  }
+
+  private finishFireMiniGame(): void {
+    this.miniActive = false;
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    const score = this.miniGoodTime / 3.8;
+    this.pulseTimer = 0.9;
+    const r = engine.craftItem('alchemy', this.selectedRecipeId);
+    if (r.ok && score >= 0.65) {
+      // 手操控火大成：额外赠送 1 枚极品同款丹药！
+      const rec = RECIPES[this.selectedRecipeId];
+      if (rec) {
+        InventorySystem.add(engine.state, rec.out, ITEMS[rec.out]?.n || rec.name, 1);
+        engine.bus.emit('state:changed', engine.state);
+      }
+      GuqinAudio.playBell(true);
+      this.notice = `【极品控火 · 双丹出炉！】丹纹凝成 ${Math.round(score * 100)}%，额外多成 1 枚【${ITEMS[RECIPES[this.selectedRecipeId]?.out]?.n ?? '灵丹'}】！`;
+    } else {
+      if (r.gold) GuqinAudio.playBell(false);
+      this.notice = `控火完成（丹纹 ${Math.round(score * 100)}%）· ${r.message}`;
+    }
+    this.render();
   }
 
   private recipesForCat(cat: AlchemyCat): RecipeDefinition[] {
@@ -302,81 +378,117 @@ export class AlchemySubView extends Component {
         colorHex: THEME_COLORS.INK_SECONDARY,
       });
 
-      // 图形化材料槽位（每个材料一块独立小卡片：图标 + 名称 + 拥有/需求）
-      const shownMats = sel.mats.slice(0, 4);
-      const slotW = 96;
-      const slotGap = 8;
-      const startX = 108 - ((shownMats.length - 1) * (slotW + slotGap)) / 2;
-      shownMats.forEach((m, idx) => {
-        const sx = startX + idx * (slotW + slotGap);
-        const have = this.matCount(m.t);
-        const enough = have >= m.n;
-        const slot = new Node(`MatSlot_${idx}`);
-        slot.layer = stage.layer;
-        slot.addComponent(UITransform).setContentSize(slotW, 92);
-        slot.setPosition(sx, -8, 0);
-        drawCardBox(slot.addComponent(Graphics), slotW, 92, {
-          radius: 10,
-          fillHex: enough ? '#FFFDF7' : '#FDF3EF',
-          borderHex: enough ? '#B9D0C8' : '#D99E96',
+      // 控火炼丹小游戏态 vs 常规选方态
+      this.miniBarGfx = null;
+      this.miniStatusLabel = null;
+      if (this.miniActive) {
+        this.miniStatusLabel = createLabelNode(stage, 'MiniFireStatus', '连续点击「鼓风催火」把游标稳在黄金丹纹区！', {
+          x: 108,
+          y: 8,
+          w: 410,
+          h: 26,
+          fontSize: 15,
+          colorHex: THEME_COLORS.CINNABAR,
         });
-        stage.addChild(slot);
+        const barNode = new Node('MiniHeatBar');
+        barNode.layer = stage.layer;
+        barNode.addComponent(UITransform).setContentSize(390, 28);
+        barNode.setPosition(108, -28, 0);
+        this.miniBarGfx = barNode.addComponent(Graphics);
+        stage.addChild(barNode);
+        this.drawMiniHeatBar(true);
 
-        const icon = new Node('MatIcon');
-        icon.layer = slot.layer;
-        icon.setPosition(0, 18, 0);
-        setCustomSprite(icon, resolveItemSpritePath(m.t), 40, 40);
-        slot.addChild(icon);
-
-        createLabelNode(slot, 'MatName', this.matName(m.t).slice(0, 5), {
-          y: -14,
-          w: slotW - 6,
-          h: 20,
-          fontSize: 13,
-          colorHex: THEME_COLORS.INK_PRIMARY,
+        createPillButton(stage, 'BtnFanFire', '鼓风催火（连点稳温！）', {
+          x: 108,
+          y: -96,
+          w: 320,
+          h: 52,
+          fontSize: 20,
+          fillHex: '#C43B2E',
+          borderHex: '#F2C872',
+          onClick: () => {
+            this.miniVel = Math.min(0.62, this.miniVel + 0.42);
+            this.pulseTimer = 0.25;
+          },
         });
-        createLabelNode(slot, 'MatNum', `${have}/${m.n}`, {
-          y: -33,
-          w: slotW - 6,
-          h: 20,
-          fontSize: 13,
-          colorHex: enough ? THEME_COLORS.JADE : THEME_COLORS.CINNABAR,
-        });
-      });
+      } else {
+        // 图形化材料槽位（每个材料一块独立小卡片：图标 + 名称 + 拥有/需求）
+        const shownMats = sel.mats.slice(0, 4);
+        const slotW = 96;
+        const slotGap = 8;
+        const startX = 108 - ((shownMats.length - 1) * (slotW + slotGap)) / 2;
+        shownMats.forEach((m, idx) => {
+          const sx = startX + idx * (slotW + slotGap);
+          const have = this.matCount(m.t);
+          const enough = have >= m.n;
+          const slot = new Node(`MatSlot_${idx}`);
+          slot.layer = stage.layer;
+          slot.addComponent(UITransform).setContentSize(slotW, 92);
+          slot.setPosition(sx, -8, 0);
+          drawCardBox(slot.addComponent(Graphics), slotW, 92, {
+            radius: 10,
+            fillHex: enough ? '#FFFDF7' : '#FDF3EF',
+            borderHex: enough ? '#B9D0C8' : '#D99E96',
+          });
+          stage.addChild(slot);
 
-      // 开炉炼丹 + 服食灵丹 双主按钮
-      createPillButton(stage, 'BtnCraftDan', unlocked ? '开炉炼丹' : `需丹房Lv.${sel.reqLv}`, {
-        x: 34,
-        y: -96,
-        w: 196,
-        h: 48,
-        fontSize: 19,
-        fillHex: '#A62D26',
-        borderHex: '#DFB66E',
-        enabled: !s.zuo && unlocked && matsOk,
-        onClick: () => {
-          this.pulseTimer = 0.85;
-          const r = engine.craftItem('alchemy', sel.recipeId);
-          if (r.gold) GuqinAudio.playBell(false);
-          this.notice = r.message;
-          this.render();
-        },
-      });
-      createPillButton(stage, 'BtnEatDan', ownedPill > 0 ? `服食 (${ownedPill})` : '暂无成品', {
-        x: 222,
-        y: -96,
-        w: 152,
-        h: 48,
-        fontSize: 18,
-        fillHex: '#2B6E6E',
-        borderHex: '#C6A468',
-        enabled: !s.zuo && ownedPill > 0,
-        onClick: () => {
-          const r = engine.eatDan(sel.out);
-          this.notice = r.message;
-          this.render();
-        },
-      });
+          const icon = new Node('MatIcon');
+          icon.layer = slot.layer;
+          icon.setPosition(0, 18, 0);
+          setCustomSprite(icon, resolveItemSpritePath(m.t), 40, 40);
+          slot.addChild(icon);
+
+          createLabelNode(slot, 'MatName', this.matName(m.t).slice(0, 5), {
+            y: -14,
+            w: slotW - 6,
+            h: 20,
+            fontSize: 13,
+            colorHex: THEME_COLORS.INK_PRIMARY,
+          });
+          createLabelNode(slot, 'MatNum', `${have}/${m.n}`, {
+            y: -33,
+            w: slotW - 6,
+            h: 20,
+            fontSize: 13,
+            colorHex: enough ? THEME_COLORS.JADE : THEME_COLORS.CINNABAR,
+          });
+        });
+
+        // 手操控火炼丹（可出双丹）+ 服食灵丹 双主按钮
+        createPillButton(stage, 'BtnCraftDan', unlocked ? '控火炼丹(双倍)' : `需丹房Lv.${sel.reqLv}`, {
+          x: 34,
+          y: -96,
+          w: 202,
+          h: 48,
+          fontSize: 18,
+          fillHex: '#A62D26',
+          borderHex: '#DFB66E',
+          enabled: !s.zuo && unlocked && matsOk,
+          onClick: () => {
+            this.miniActive = true;
+            this.miniTimer = 0;
+            this.miniHeat = 0.54;
+            this.miniVel = 0.1;
+            this.miniGoodTime = 0;
+            this.render();
+          },
+        });
+        createPillButton(stage, 'BtnEatDan', ownedPill > 0 ? `服食 (${ownedPill})` : '暂无成品', {
+          x: 224,
+          y: -96,
+          w: 148,
+          h: 48,
+          fontSize: 18,
+          fillHex: '#2B6E6E',
+          borderHex: '#C6A468',
+          enabled: !s.zuo && ownedPill > 0,
+          onClick: () => {
+            const r = engine.eatDan(sel.out);
+            this.notice = r.message;
+            this.render();
+          },
+        });
+      }
     }
 
     // 3. 下半区：一阶～九阶丹方图鉴网格（3×3 共 9 格，支持翻页浏览异兽秘丹）

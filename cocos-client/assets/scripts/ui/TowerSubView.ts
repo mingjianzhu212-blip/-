@@ -3,6 +3,7 @@ import { BEASTS } from '../data/PetData';
 import { ITEMS } from '../data/ItemData';
 import { THEME_COLORS } from '../data/ThemeTokens';
 import { GameEngine } from '../core/GameEngine';
+import { ActionBattleModal } from './ActionBattleModal';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { HuntBattleStage } from './HuntBattleStage';
@@ -209,20 +210,42 @@ export class TowerSubView extends Component {
         colorHex: THEME_COLORS.GOLD,
       });
 
-      createPillButton(card, 'BtnChallengeTower', canBeat ? `挑战第 ${nextFloor} 层` : '战力不足', {
+      const canUnderdog = myPow >= Math.floor(needPow * 0.55);
+      createPillButton(card, 'BtnChallengeTower', canBeat ? `御剑挑战第${nextFloor}层` : (canUnderdog ? `越级挑战第${nextFloor}层` : '战力不足'), {
         x: 18,
         y: -78,
-        w: 204,
+        w: 214,
         h: 50,
-        fontSize: 19,
+        fontSize: 18,
         fillHex: '#A62D26',
         borderHex: '#DFB66E',
-        enabled: !s.zuo && canBeat,
+        enabled: !s.zuo && canUnderdog,
         onClick: () => {
-          this.fighting = true;
-          this.fightTimer = 0;
-          this.notice = `御剑登塔，迎战第 ${nextFloor} 层【${guardian.name}】！`;
-          this.render();
+          const host = this.node.parent ?? this.node;
+          ActionBattleModal.open(host, {
+            title: `镇妖塔第 ${nextFloor} 层`,
+            beastId: guardian.id,
+            enemyPower: needPow,
+            allowUnderdog: true,
+            onVictory: () => {
+              const res = engine.attackTowerFoe(true);
+              if (res.ok) {
+                this.notice = res.message;
+                this.render();
+                return res.message;
+              }
+              // 凭风骚操作越级通关：手动破层发放奖励！
+              s.towerMax = Math.max(s.towerMax, nextFloor);
+              const bonusStone = Math.max(200, Math.floor(nextFloor * 180));
+              s.stone += bonusStone;
+              s.stats.stoneEarned = (s.stats.stoneEarned || 0) + bonusStone;
+              engine.bus.emit('state:changed', s);
+              const msg = `以弱胜强！你凭御剑身法越级攻破镇妖塔第 ${nextFloor} 层，获灵石 +${bonusStone}！`;
+              this.notice = msg;
+              this.render();
+              return msg;
+            },
+          });
         },
       });
       createPillButton(card, 'BtnSweepTower', s.day.sweepExp > 0 ? '今日已扫荡' : '每日扫荡', {

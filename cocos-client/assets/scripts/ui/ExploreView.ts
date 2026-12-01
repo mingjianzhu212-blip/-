@@ -2,12 +2,15 @@ import { _decorator, Component, Button, Graphics, Label, Node, ProgressBar, UITr
 import { BEASTS, BEAST_TIER_NAME, BeastDefinition } from '../data/PetData';
 import { ITEMS } from '../data/ItemData';
 import { GameEngine } from '../core/GameEngine';
+import { InventorySystem } from '../core/InventorySystem';
 import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
+import { ActionBattleModal } from './ActionBattleModal';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { HuntBattleStage } from './HuntBattleStage';
 import { applyAiryInkIconStyle, applyIconPillStyle } from './InkButtonSkin';
 import { InkMotion } from './InkMotion';
+import { SecretRealmModal } from './SecretRealmModal';
 import {
   clearChildren,
   createLabelNode,
@@ -210,10 +213,10 @@ export class ExploreView extends Component {
       if (lbl) lbl.string = '收剑返回';
     }
 
-    // 底部两枚清爽小圆辅助图标（机缘 / 垫刀）
+    // 底部两枚清爽小圆辅助图标（秘境探索 / 垫刀）
     if (this.encounterButton?.node) {
       this.encounterButton.node.setPosition(-120, -412, 0);
-      applyAiryInkIconStyle(this.encounterButton.node, ART_MANIFEST.ui.bldSecret, { iconSize: 56, labelText: '机缘' });
+      applyAiryInkIconStyle(this.encounterButton.node, ART_MANIFEST.ui.bldSecret, { iconSize: 56, labelText: '秘境探索' });
     }
     if (this.padButton?.node) {
       this.padButton.node.setPosition(120, -412, 0);
@@ -232,9 +235,9 @@ export class ExploreView extends Component {
     this.refresh();
   }
   onClickEncounter(): void {
-    const r = GameApp.instance?.engine.exploreEncounter();
-    if (r) this.notice = r.message;
-    this.refresh();
+    GuqinAudio.playScroll();
+    const host = this.node.parent?.parent ?? this.node.parent ?? this.node;
+    SecretRealmModal.open(host);
   }
 
   private startFightBeast(beast: BeastDefinition): void {
@@ -246,16 +249,43 @@ export class ExploreView extends Component {
       return;
     }
     const myPow = engine.getTotalPower();
-    if (myPow < beast.power) {
-      this.notice = `【${beast.name}】需战力 ${GameEngine.formatNumber(beast.power)}，当前仅 ${GameEngine.formatNumber(myPow)}，暂不可敌！`;
+    const minPow = Math.floor(beast.power * 0.55);
+    if (myPow < minPow) {
+      this.notice = `【${beast.name}】过于凶险（至少需战力 ${GameEngine.formatNumber(minPow)} 才可越级挑战）！`;
       this.refresh();
       return;
     }
     GuqinAudio.playBell(false);
-    engine.state.huntBeast = beast.id;
-    engine.state.huntProg = 0;
-    this.notice = `拔剑迎战【${beast.name}】！`;
-    engine.bus.emit('state:changed', engine.state);
+    const host = this.node.parent?.parent ?? this.node.parent ?? this.node;
+    ActionBattleModal.open(host, {
+      title: '云渊御剑斩妖',
+      beastId: beast.id,
+      enemyPower: beast.power,
+      allowUnderdog: true,
+      onVictory: () => {
+        const s = engine.state;
+        const dropName = ITEMS[beast.drop]?.n ?? beast.drop;
+        InventorySystem.add(s, beast.drop, dropName, 2);
+        const stone = Math.max(80, Math.floor(beast.tier * 140 + s.rank * 35));
+        s.stone += stone;
+        s.stats.stoneEarned = (s.stats.stoneEarned || 0) + stone;
+        const extras: string[] = [];
+        if (beast.bossDrop && Math.random() < 0.65) {
+          const bName = ITEMS[beast.bossDrop]?.n ?? beast.bossDrop;
+          InventorySystem.add(s, beast.bossDrop, bName, 1);
+          extras.push(`首领稀宝【${bName}】×1`);
+        }
+        if (Math.random() < 0.28) {
+          s.eggs.push(beast.id);
+          extras.push(`灵兽卵【${beast.name}】×1`);
+        }
+        engine.bus.emit('state:changed', s);
+        const msg = `亲手御剑斩杀【${beast.name}】！\n获得：灵石 +${stone}、${dropName} ×2${extras.length ? `\n额外掉落：${extras.join('、')}` : ''}`;
+        this.notice = `斩杀【${beast.name}】，灵石 +${stone}、${dropName} ×2！`;
+        this.renderBeastList();
+        return msg;
+      },
+    });
   }
 
   private renderBeastList(): void {
@@ -331,6 +361,7 @@ export class ExploreView extends Component {
     slice.forEach((beast, idx) => {
       const cy = 224 - idx * 144;
       const canBeat = myPow >= beast.power;
+      const canUnderdog = myPow >= Math.floor(beast.power * 0.55);
       const dropName = ITEMS[beast.drop]?.n ?? beast.drop;
       const bossExtra = beast.bossDrop ? ` · 稀掉【${ITEMS[beast.bossDrop]?.n ?? beast.bossDrop}】` : '';
 
@@ -393,15 +424,15 @@ export class ExploreView extends Component {
         colorHex: THEME_COLORS.INK_SECONDARY,
       });
 
-      createPillButton(card, 'BtnFight', canBeat ? '击杀妖兽' : '战力不足', {
+      createPillButton(card, 'BtnFight', canBeat ? '御剑斩妖' : (canUnderdog ? '越级挑战' : '战力不足'), {
         x: 248,
         y: 0,
         w: 146,
         h: 48,
         fontSize: 18,
-        fillHex: beast.boss ? '#A62D26' : '#2B6E6E',
+        fillHex: beast.boss ? '#A62D26' : (canBeat ? '#2B6E6E' : '#8C5E1F'),
         borderHex: '#DFB66E',
-        enabled: canBeat && !engine.state.zuo,
+        enabled: canUnderdog && !engine.state.zuo,
         onClick: () => this.startFightBeast(beast),
       });
     });
