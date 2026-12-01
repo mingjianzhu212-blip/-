@@ -39,6 +39,10 @@ export class ArtLoader<T> {
       BG_CREATE: '测灵台', BG_CAVE: '洞府', BG_TOWN: '清虚观',
       ROLE_MALE: '乾', ROLE_FEMALE: '坤', NPC_TAIXU: '太虚',
       NPC_SHENBEI: '沈碑', NPC_CUIJIU: '崔九',
+      'art/role_male_cutout': '乾', 'art/role_female_cutout': '坤',
+      'art/npc_taixu_cutout': '太虚', 'art/npc_shenbei_cutout': '沈碑',
+      'art/npc_cuijiu_cutout': '崔九',
+  'ui/create_role_motto_seal': '印',
     };
     return labels[key] ?? '九霄';
   }

@@ -24,8 +24,13 @@ export class MainHudController extends Component {
   @property(Node) roleRedDot: Node | null = null;
 
   private unsub: (() => void) | null = null;
+  private bagClickHandler: (() => void) | null = null;
 
   onEnable(): void {
+    if (this.bagButton?.node) {
+      this.bagClickHandler = () => this.onClickBag();
+      this.bagButton.node.on(Button.EventType.CLICK, this.bagClickHandler, this);
+    }
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refreshHud());
@@ -33,6 +38,10 @@ export class MainHudController extends Component {
   }
 
   onDisable(): void {
+    if (this.bagButton?.node?.isValid && this.bagClickHandler) {
+      this.bagButton.node.off(Button.EventType.CLICK, this.bagClickHandler, this);
+    }
+    this.bagClickHandler = null;
     this.unsub?.();
     this.unsub = null;
   }

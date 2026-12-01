@@ -15,6 +15,24 @@ export class DaoPathPanel extends StoryView {
   @property(Label) relicLabel: Label | null = null;
   @property(Button) backToCreationButton: Button | null = null;
 
+  private backClickHandler: (() => void) | null = null;
+
+  override onEnable(): void {
+    super.onEnable();
+    if (this.backToCreationButton?.node) {
+      this.backClickHandler = () => this.onClickBackToCreation();
+      this.backToCreationButton.node.on(Button.EventType.CLICK, this.backClickHandler, this);
+    }
+  }
+
+  override onDisable(): void {
+    if (this.backToCreationButton?.node?.isValid && this.backClickHandler) {
+      this.backToCreationButton.node.off(Button.EventType.CLICK, this.backClickHandler, this);
+    }
+    this.backClickHandler = null;
+    super.onDisable();
+  }
+
   onClickBackToCreation(): void {
     PaperModalLayer.showConfirm('重开仙途将清空当前存档，是否确认？', () => {
       GameApp.instance?.returnToCreation();

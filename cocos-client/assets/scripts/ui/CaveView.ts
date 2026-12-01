@@ -1,7 +1,7 @@
-import { _decorator, Component, Button, Label, Sprite, Color } from 'cc';
+import { _decorator, Component, Button, Label, Node, Sprite, Color } from 'cc';
 import { THEME_COLORS } from '../data/ThemeTokens';
 import { GUIDE_STEPS } from '../data/GameConfigs';
-import { ART_PORTRAITS } from '../core/ArtRegistry';
+import { ART_PATHS } from '../data/AssetPaths';
 import { GameApp } from './GameApp';
 import { PaperModalLayer } from './PaperModalLayer';
 import { CocosArtLoader } from './CocosArtLoader';
@@ -31,8 +31,23 @@ export class CaveView extends Component {
 
   private unsub: (() => void) | null = null;
   private portraitSex = '';
+  private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
 
   onEnable(): void {
+    this.unbindEvents();
+    const bind = (node: Node | null | undefined, handler: () => void): void => {
+      if (!node) return;
+      node.on(Button.EventType.CLICK, handler, this);
+      this.boundHandlers.push({ node, handler });
+    };
+    bind(this.node.getChildByName('BtnSit'), () => this.onClickSit());
+    bind(this.breakButton?.node ?? this.node.getChildByName('BtnBreak'), () => this.onClickBreakthrough());
+    bind(this.fieldButton?.node ?? this.node.getChildByName('BtnField'), () => this.onClickField());
+    bind(this.refineButton?.node ?? this.node.getChildByName('BtnRefine'), () => this.onClickRefine());
+    bind(this.upgradeDanButton?.node ?? this.node.getChildByName('BtnUpgradeDan'), () => this.onClickUpgradeDan());
+    bind(this.forgeButton?.node ?? this.node.getChildByName('BtnForge'), () => this.onClickForge());
+    bind(this.hatchButton?.node ?? this.node.getChildByName('BtnHatch'), () => this.onClickHatch());
+    bind(this.bagButton?.node ?? this.node.getChildByName('BtnBag'), () => this.onClickBag());
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
@@ -40,8 +55,16 @@ export class CaveView extends Component {
   }
 
   onDisable(): void {
+    this.unbindEvents();
     this.unsub?.();
     this.unsub = null;
+  }
+
+  private unbindEvents(): void {
+    for (const { node, handler } of this.boundHandlers) {
+      if (node?.isValid) node.off(Button.EventType.CLICK, handler, this);
+    }
+    this.boundHandlers = [];
   }
 
   onClickSit(): void {
@@ -76,7 +99,7 @@ export class CaveView extends Component {
     const s = engine.state;
     if (this.heroPortrait && this.portraitSex !== s.sex) {
       this.portraitSex = s.sex;
-      const key = s.sex === 'f' ? ART_PORTRAITS.female : ART_PORTRAITS.male;
+      const key = s.sex === 'f' ? ART_PATHS.ROLE_FEMALE : ART_PATHS.ROLE_MALE;
       void CocosArtLoader.shared.apply(this.heroPortrait, key);
     }
     const ratio = Math.min(1, s.exp / s.need);

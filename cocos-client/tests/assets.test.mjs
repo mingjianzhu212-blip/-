@@ -31,18 +31,34 @@ test('八张标准素材、meta 与唯一别名完整', () => {
   const { ART_PATHS, STANDARD_ART_KEYS } = loadTsModule('data/AssetPaths.ts');
   const expected = new Map([
     ['bg_create','测灵台'],['bg_cave','洞府'],['bg_town','清虚观'],
-    ['role_male','乾'],['role_female','坤'],['npc_taixu','太虚'],['npc_shenbei','沈碑'],['npc_cuijiu','崔九'],
+    ['role_male_cutout','乾'],['role_female_cutout','坤'],['npc_taixu_cutout','太虚'],
+    ['npc_shenbei_cutout','沈碑'],['npc_cuijiu_cutout','崔九'],
   ]);
   assert.equal(STANDARD_ART_KEYS.length, 8);
-  assert.equal(new Set(Object.values(ART_PATHS)).size, 8);
+  assert.equal(new Set(STANDARD_ART_KEYS.map(key => ART_PATHS[key])).size, 8);
   for (const key of STANDARD_ART_KEYS) {
     const rel = ART_PATHS[key];
     const name = rel.split('/').pop();
     assert.ok(expected.has(name), rel);
-    const file = path.join(ROOT, 'assets/resources/art', `${name}.jpg`);
+    const extension = name.startsWith('role_') || name.startsWith('npc_') ? '.png' : '.jpg';
+    const file = path.join(ROOT, 'assets/resources/art', `${name}${extension}`);
     assert.ok(fs.existsSync(file), file);
     assert.ok(fs.statSync(file).size > 1000);
     assert.ok(fs.existsSync(`${file}.meta`), `${file}.meta`);
+  }
+});
+
+test('透明立绘与创角面板：PNG 均导入为 SpriteFrame 且禁止动态合图', () => {
+  for (const name of ['role_male_cutout', 'role_female_cutout', 'npc_taixu_cutout', 'npc_shenbei_cutout', 'npc_cuijiu_cutout']) {
+    const meta = JSON.parse(fs.readFileSync(path.join(ROOT, `assets/resources/art/${name}.png.meta`), 'utf8'));
+    assert.equal(meta.subMetas.f9941.importer, 'sprite-frame', name);
+    assert.equal(meta.subMetas.f9941.userData.packable, false, name);
+    assert.equal(meta.userData.type, 'sprite-frame', name);
+  }
+  for (const name of ['create_role_panel', 'create_role_foot_mask', 'create_role_motto_seal']) {
+    const meta = JSON.parse(fs.readFileSync(path.join(ROOT, `assets/resources/ui/${name}.png.meta`), 'utf8'));
+    assert.equal(meta.subMetas.f9941.importer, 'sprite-frame', name);
+    assert.equal(meta.subMetas.f9941.userData.packable, false, name);
   }
 });
 

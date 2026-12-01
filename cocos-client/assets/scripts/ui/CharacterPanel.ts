@@ -1,5 +1,5 @@
 import { _decorator, Component, Label, Sprite } from 'cc';
-import { ART_PORTRAITS } from '../core/ArtRegistry';
+import { ART_PATHS } from '../data/AssetPaths';
 import { GameApp } from './GameApp';
 import { CocosArtLoader } from './CocosArtLoader';
 import { RoleView } from './RoleView';
@@ -22,7 +22,7 @@ export class CharacterPanel extends RoleView {
     if (this.aptitudeLabel) this.aptitudeLabel.string = view.aptitudeText;
     if (this.fateLabel) this.fateLabel.string = `当前命格\n${view.fateText}`;
     if (this.heroPortrait) {
-      const key = engine.state.sex === 'f' ? ART_PORTRAITS.female : ART_PORTRAITS.male;
+      const key = engine.state.sex === 'f' ? ART_PATHS.ROLE_FEMALE : ART_PATHS.ROLE_MALE;
       if (this.portraitKey !== key) {
         this.portraitKey = key;
         void CocosArtLoader.shared.apply(this.heroPortrait, key);

@@ -7,6 +7,16 @@ const ts = require('typescript');
 
 const readScript = rel => fs.readFileSync(path.join(SCRIPTS_ROOT, rel), 'utf8');
 const readScene = name => JSON.parse(fs.readFileSync(path.join(ROOT, `assets/scenes/${name}.scene`), 'utf8'));
+const BASE64_KEYS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const compressUuid = uuid => {
+  const hex = uuid.replaceAll('-', '');
+  let out = hex.slice(0, 5);
+  for (let i = 5; i < 32; i += 3) {
+    const value = parseInt(hex.slice(i, i + 3), 16);
+    out += BASE64_KEYS[(value >> 6) & 63] + BASE64_KEYS[value & 63];
+  }
+  return out;
+};
 const findComponent = (scene, key) => {
   const hits = scene.filter(item => item && typeof item === 'object' && Object.prototype.hasOwnProperty.call(item, key));
   assert.equal(hits.length, 1, `${key} 在场景中必须唯一`);
@@ -84,6 +94,8 @@ function makeConfirmationHarness() {
       if (spec === './GameApp') return { GameApp };
       if (spec === './PaperModalLayer') return loadUi('ui/PaperModalLayer.ts');
       if (spec === './StoryView') return { StoryView: class {} };
+      if (spec === './CocosArtLoader') return { CocosArtLoader: { shared: { apply: async () => false } } };
+      if (spec === '../data/AssetPaths') return { ART_PATHS: { UI_PAPER_BUTTON: 'ui/paper_button' } };
       if (spec === '../data/ItemData') return loadTsModule('data/ItemData.ts');
       if (spec === '../data/ThemeTokens') return loadTsModule('data/ThemeTokens.ts');
       throw new Error(`未模拟的 UI 依赖：${spec}`);
@@ -112,7 +124,8 @@ test('五页签：洞府/城镇/历练/仙途/人物映射完整，点击统一�
   assert.match(source, /CocosArtLoader\.shared\.apply\(background, item\.art\)/);
   const scene = readScene('MainGameScene');
   const controller = findComponent(scene, 'tabButtons');
-  assert.equal(controller.__type__, 'd93b6e482f514a739c705b8a1f2d6e94');
+  const tabMeta = JSON.parse(fs.readFileSync(path.join(SCRIPTS_ROOT, 'ui/TabBarController.ts.meta'), 'utf8'));
+  assert.equal(controller.__type__, compressUuid(tabMeta.uuid));
   assert.deepEqual(controller.tabPanels.map(ref => scene[ref.__id__]._name), ['CavePane', 'TownPane', 'ExplorePane', 'StoryPane', 'RolePane']);
   assert.deepEqual(controller.tabBackgrounds.map(ref => scene[ref.__id__].node.__id__), [197, 271, 327, 367, 410]);
   const tabNode = scene.find(item => item?._name === 'BottomTabBar');
@@ -237,8 +250,11 @@ test('回创角：先弹宣纸风二次确认，取消不删档，确认才清�
   const cancel = panel.getChildByName('BtnConfirmcancel');
   const confirm = panel.getChildByName('BtnConfirmconfirm');
   assert.ok(cancel && confirm, '确认弹窗必须提供取消与确认两个按钮');
-  assert.equal(cancel.getComponent(Label).string, '取消');
-  assert.equal(confirm.getComponent(Label).string, '确认重开');
+  const buttonText = node => node.getChildByName(`${node._name}Text`)?.getComponent(Label)?.string;
+  assert.equal(buttonText(cancel), '取消');
+  assert.equal(buttonText(confirm), '确认重开');
+  assert.match(readScript('ui/PaperModalLayer.ts'), /addChild\(labelNode\)/);
+  assert.match(readScript('ui/PaperModalLayer.ts'), /sprite\.spriteFrame = template\.spriteFrame/);
   assert.equal(modal.closeButton.node.active, false, '确认模式只保留两个选择按钮');
   cancel.click();
   assert.equal(modal.modalRoot.active, false);
@@ -271,7 +287,7 @@ test('人物：四维资质复用 AptitudeSystem，命格与三位识人录状�
   assert.match(view.npcText, /沈碑/);
   assert.match(view.npcText, /崔九/);
   const panel = readScript('ui/CharacterPanel.ts');
-  assert.match(panel, /ART_PORTRAITS\.female : ART_PORTRAITS\.male/);
+  assert.match(panel, /ART_PATHS\.ROLE_FEMALE : ART_PATHS\.ROLE_MALE/);
   assert.match(panel, /view\.aptitudeText/);
   assert.match(panel, /view\.fateText/);
 });
@@ -288,13 +304,13 @@ test('场景与美术：五个阶段三面板、新增节点、资源路径与 m
   for (const [uuid, name] of expected) {
     const meta = JSON.parse(fs.readFileSync(path.join(SCRIPTS_ROOT, `ui/${name}.ts.meta`), 'utf8'));
     assert.equal(meta.uuid.replaceAll('-', ''), uuid);
-    assert.ok(scene.some(item => item?.__type__ === uuid), `${name} 必须挂入主场景`);
+    assert.ok(scene.some(item => item?.__type__ === compressUuid(meta.uuid)), `${name} 必须挂入主场景`);
   }
   const requiredNodes = ['BreakChanceLabel', 'CuiJiuPortrait', 'FortuneLabel', 'AdventureLogLabel', 'RankProgress', 'HistoryLabel', 'BtnBackToCreation', 'AptitudeLabel', 'FateLabel'];
   for (const name of requiredNodes) assert.ok(scene.some(item => item?._name === name), `${name} 必须存在`);
   const loader = readScript('ui/ArtLoaderController.ts');
-  assert.match(loader, /TownPane\/CuiJiuPortrait', ART_PORTRAITS\.cuiJiu/);
-  assert.match(loader, /RolePane\/HeroPortrait', ART_PORTRAITS\.male/);
+  assert.match(loader, /TownPane\/CuiJiuPortrait', ART_PATHS\.NPC_CUIJIU/);
+  assert.match(loader, /RolePane\/HeroPortrait', ART_PATHS\.ROLE_MALE/);
   assert.match(readScript('ui/TabBarController.ts'), /ART_SCENES\.qingxuTown/);
   assert.match(readScript('ui/DaoPathPanel.ts'), /returnToCreation\(\)/);
 });

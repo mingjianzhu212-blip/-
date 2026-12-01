@@ -17,15 +17,36 @@ export class ExploreView extends Component {
   @property(Node) padRedDot: Node | null = null;
 
   private unsub: (() => void) | null = null;
+  private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
 
   onEnable(): void {
+    this.unbindEvents();
+    const bind = (node: Node | null | undefined, handler: () => void): void => {
+      if (!node) return;
+      node.on(Button.EventType.CLICK, handler, this);
+      this.boundHandlers.push({ node, handler });
+    };
+    bind(this.huntButton?.node, () => this.onClickHunt());
+    bind(this.stopHuntButton?.node, () => this.onClickStopHunt());
+    bind(this.padButton?.node, () => this.onClickPad());
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
     this.refresh();
   }
 
-  onDisable(): void { this.unsub?.(); this.unsub = null; }
+  onDisable(): void {
+    this.unbindEvents();
+    this.unsub?.();
+    this.unsub = null;
+  }
+
+  private unbindEvents(): void {
+    for (const { node, handler } of this.boundHandlers) {
+      if (node?.isValid) node.off(Button.EventType.CLICK, handler, this);
+    }
+    this.boundHandlers = [];
+  }
 
   onClickHunt(): void { GameApp.instance?.engine.huntBeast(); }
   onClickStopHunt(): void { GameApp.instance?.engine.stopHunt(); }

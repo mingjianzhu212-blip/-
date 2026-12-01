@@ -41,11 +41,12 @@ function grantDan(state: GameStateData): boolean {
 
 function advance(state: GameStateData): boolean {
   if (state.guide.done || state.guide.skipped) return false;
-  state.guide.step = Math.min(GUIDE_STEPS.length, state.guide.step + 1);
+  const previous = state.guide.step;
+  state.guide.step = Math.min(GUIDE_STEPS.length, previous + 1);
   const g = GUIDE_STEPS[state.guide.step - 1];
   if (g?.tab === 'town') state.curTab = 'town';
   if (g?.tab === 'role') state.curTab = 'role';
-  if (state.guide.step >= GUIDE_STEPS.length) finish(state);
+  if (previous >= GUIDE_STEPS.length) finish(state);
   else if (g?.id === 'bag') grantDan(state);
   sync(state);
   return true;
@@ -53,7 +54,7 @@ function advance(state: GameStateData): boolean {
 
 export class GuideSystem {
   static getViewState(state: GameStateData): GuideViewState {
-    if (state.guide.done || state.guide.skipped || state.guide.step >= GUIDE_STEPS.length) {
+    if (state.guide.done || state.guide.skipped || state.guide.step > GUIDE_STEPS.length) {
       return { visible: false, pillText: '自由修行', step: null, highlightNode: null, afterText: null, canSkip: false, completed: true };
     }
     const g = GUIDE_STEPS[state.guide.step - 1];

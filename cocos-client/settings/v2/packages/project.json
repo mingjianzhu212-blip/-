@@ -1,5 +1,5 @@
 {
-  "__version__": "1.0.0",
+  "__version__": "1.0.6",
   "general": {
     "designResolution": {
       "width": 750,
@@ -8,5 +8,13 @@
       "fitHeight": false
     },
     "useWebGL2": true
+  },
+  "fbx": {
+    "legacyFbxImporter": {
+      "visible": true
+    }
+  },
+  "script": {
+    "preserveSymlinks": true
   }
 }

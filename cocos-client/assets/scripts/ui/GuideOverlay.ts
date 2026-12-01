@@ -1,6 +1,6 @@
-import { _decorator, Component, Label, Node, Sprite, UITransform, Vec3, director } from 'cc';
+import { _decorator, Button, Component, Label, Node, Sprite, UITransform, Vec3, director } from 'cc';
 import { GuideSystem } from '../core/GuideSystem';
-import { ART_PORTRAITS } from '../core/ArtRegistry';
+import { ART_PATHS } from '../data/AssetPaths';
 import { GameApp } from './GameApp';
 import { CocosArtLoader } from './CocosArtLoader';
 
@@ -24,8 +24,21 @@ export class GuideOverlay extends Component {
   private unsub: (() => void) | null = null;
   private pulseTime = 0;
   private portraitLoaded = false;
+  private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
 
   onEnable(): void {
+    this.unbindEvents();
+    if (this.barRoot) {
+      const barHandler = () => this.onClickBar();
+      this.barRoot.on(Button.EventType.CLICK, barHandler, this);
+      this.boundHandlers.push({ node: this.barRoot, handler: barHandler });
+    }
+    const skip = this.sceneRoot?.getChildByPath('GuideOverlayLayer/GuideBarRoot/SkipButton');
+    if (skip) {
+      const skipHandler = () => this.onClickSkip();
+      skip.on(Button.EventType.CLICK, skipHandler, this);
+      this.boundHandlers.push({ node: skip, handler: skipHandler });
+    }
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
@@ -33,8 +46,16 @@ export class GuideOverlay extends Component {
   }
 
   onDisable(): void {
+    this.unbindEvents();
     this.unsub?.();
     this.unsub = null;
+  }
+
+  private unbindEvents(): void {
+    for (const { node, handler } of this.boundHandlers) {
+      if (node?.isValid) node.off(Button.EventType.CLICK, handler, this);
+    }
+    this.boundHandlers = [];
   }
 
   onClickBar(): void {
@@ -55,7 +76,7 @@ export class GuideOverlay extends Component {
   private loadTaixu(): void {
     if (this.portraitLoaded || !this.taixuPortrait) return;
     this.portraitLoaded = true;
-    void CocosArtLoader.shared.apply(this.taixuPortrait, ART_PORTRAITS.taixu);
+    void CocosArtLoader.shared.apply(this.taixuPortrait, ART_PATHS.NPC_TAIXU);
   }
 
   private refresh(): void {

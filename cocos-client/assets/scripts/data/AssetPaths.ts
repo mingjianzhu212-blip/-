@@ -8,11 +8,13 @@ export const ART_PATHS = {
   BG_CREATE: 'art/bg_create',
   BG_CAVE: 'art/bg_cave',
   BG_TOWN: 'art/bg_town',
-  ROLE_MALE: 'art/role_male',
-  ROLE_FEMALE: 'art/role_female',
-  NPC_TAIXU: 'art/npc_taixu',
-  NPC_SHENBEI: 'art/npc_shenbei',
-  NPC_CUIJIU: 'art/npc_cuijiu',
+  ROLE_MALE: 'art/role_male_cutout',
+  ROLE_FEMALE: 'art/role_female_cutout',
+  NPC_TAIXU: 'art/npc_taixu_cutout',
+  NPC_SHENBEI: 'art/npc_shenbei_cutout',
+  NPC_CUIJIU: 'art/npc_cuijiu_cutout',
+  UI_MOTTO_SEAL: 'ui/create_role_motto_seal',
+  UI_PAPER_BUTTON: 'ui/paper_button',
 
   // 兼容既有场景脚本命名，实际仍指向上述 8 个标准资源。
   BG_CREATE_CELINGTAI: 'art/bg_create',
@@ -24,21 +26,24 @@ export const ART_PATHS = {
   BG_TRIBULATION: 'art/bg_cave',
   BG_TOWER_BATTLE: 'art/bg_town',
   BG_SECT_HALL: 'art/bg_town',
-  CHAR_MALE: 'art/role_male',
-  CHAR_FEMALE: 'art/role_female',
+  CHAR_MALE: 'art/role_male_cutout',
+  CHAR_FEMALE: 'art/role_female_cutout',
 } as const;
 
 export type ArtKey = keyof typeof ART_PATHS;
+export type ArtPath = typeof ART_PATHS[ArtKey];
 export type StarterArtKey =
   | typeof ART_SCENES[keyof typeof ART_SCENES]
   | typeof ART_PORTRAITS[keyof typeof ART_PORTRAITS]
   | typeof ART_ICONS[keyof typeof ART_ICONS];
-export type ArtResourceKey = ArtKey | StarterArtKey;
+export type ArtResourceKey = ArtKey | ArtPath | StarterArtKey;
 
 export function resolveArtPath(key: ArtResourceKey): string {
-  return Object.prototype.hasOwnProperty.call(ART_PATHS, key)
-    ? ART_PATHS[key as ArtKey]
-    : key as StarterArtKey;
+  if (Object.prototype.hasOwnProperty.call(ART_PATHS, key)) {
+    return ART_PATHS[key as ArtKey];
+  }
+  const entry = Object.entries(ART_PATHS).find(([, value]) => value === key);
+  return entry?.[1] ?? key as StarterArtKey;
 }
 
 export const STANDARD_ART_KEYS = [

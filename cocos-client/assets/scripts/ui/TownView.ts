@@ -1,4 +1,4 @@
-import { _decorator, Component, Button, Label } from 'cc';
+import { _decorator, Component, Button, Label, Node } from 'cc';
 import { GameApp } from './GameApp';
 import { PaperModalLayer } from './PaperModalLayer';
 
@@ -19,8 +19,22 @@ export class TownView extends Component {
   @property(Button) steleButton: Button | null = null;
 
   private unsub: (() => void) | null = null;
+  private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
 
   onEnable(): void {
+    this.unbindEvents();
+    const bind = (node: Node | null | undefined, handler: () => void): void => {
+      if (!node) return;
+      node.on(Button.EventType.CLICK, handler, this);
+      this.boundHandlers.push({ node, handler });
+    };
+    bind(this.node.getChildByName('BtnTower'), () => this.onClickTowerSkill());
+    bind(this.node.getChildByName('BtnGong'), () => this.onClickUpgradeGong());
+    bind(this.node.getChildByName('BtnTea'), () => this.onClickDrinkTea());
+    bind(this.bountyButton?.node ?? this.node.getChildByName('BtnBounty'), () => this.onClickBounty());
+    bind(this.marketButton?.node ?? this.node.getChildByName('BtnMarket'), () => this.onClickMarket());
+    bind(this.sectButton?.node ?? this.node.getChildByName('BtnSect'), () => this.onClickSect());
+    bind(this.steleButton?.node ?? this.node.getChildByName('BtnStele'), () => this.onClickStele());
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
@@ -28,8 +42,16 @@ export class TownView extends Component {
   }
 
   onDisable(): void {
+    this.unbindEvents();
     this.unsub?.();
     this.unsub = null;
+  }
+
+  private unbindEvents(): void {
+    for (const { node, handler } of this.boundHandlers) {
+      if (node?.isValid) node.off(Button.EventType.CLICK, handler, this);
+    }
+    this.boundHandlers = [];
   }
 
   onClickTowerSkill(): void {

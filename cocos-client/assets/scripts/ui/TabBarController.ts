@@ -26,8 +26,17 @@ export class TabBarController extends Component {
 
   private unsub: (() => void) | null = null;
   private readonly loaded = new Map<Sprite, ArtResourceKey>();
+  private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
 
   onEnable(): void {
+    this.unbindEvents();
+    TAB_BAR_ITEMS.forEach((item, index) => {
+      const node = this.tabButtons[index]?.node;
+      if (!node) return;
+      const handler = () => this.onSwitchTab(null, item.id);
+      node.on(Button.EventType.CLICK, handler, this);
+      this.boundHandlers.push({ node, handler });
+    });
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
@@ -35,8 +44,16 @@ export class TabBarController extends Component {
   }
 
   onDisable(): void {
+    this.unbindEvents();
     this.unsub?.();
     this.unsub = null;
+  }
+
+  private unbindEvents(): void {
+    for (const { node, handler } of this.boundHandlers) {
+      if (node?.isValid) node.off(Button.EventType.CLICK, handler, this);
+    }
+    this.boundHandlers = [];
   }
 
   onSwitchTab(_ev: unknown, tab: string): void {

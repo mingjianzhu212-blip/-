@@ -25,15 +25,45 @@ export class RoleView extends Component {
   @property(Button) closeDialogButton: Button | null = null;
 
   private unsub: (() => void) | null = null;
+  private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
 
   onEnable(): void {
+    this.unbindEvents();
+    const bind = (node: Node | null | undefined, handler: () => void): void => {
+      if (!node) return;
+      node.on(Button.EventType.CLICK, handler, this);
+      this.boundHandlers.push({ node, handler });
+    };
+    bind(this.taixuButton?.node, () => this.onClickNpc(null, 'taixu'));
+    bind(this.steleButton?.node, () => this.onClickNpc(null, 'stele'));
+    bind(this.cuijiuButton?.node, () => this.onClickNpc(null, 'cuijiu'));
+    bind(this.closeDialogButton?.node, () => this.onCloseDialog());
+    this.topicButtons.forEach((btn, idx) => bind(btn?.node, () => {
+      const topic = GameApp.instance?.engine.getRoleView().dialog.topics[idx];
+      if (topic) this.onClickTopic(null, topic.id);
+    }));
+    this.optionButtons.forEach((btn, idx) => bind(btn?.node, () => {
+      const option = GameApp.instance?.engine.getRoleView().dialog.options[idx];
+      if (option) this.onClickOption(null, option.key);
+    }));
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
     this.refresh();
   }
 
-  onDisable(): void { this.unsub?.(); this.unsub = null; }
+  onDisable(): void {
+    this.unbindEvents();
+    this.unsub?.();
+    this.unsub = null;
+  }
+
+  private unbindEvents(): void {
+    for (const { node, handler } of this.boundHandlers) {
+      if (node?.isValid) node.off(Button.EventType.CLICK, handler, this);
+    }
+    this.boundHandlers = [];
+  }
 
   onClickNpc(_ev: unknown, id: string): void { GameApp.instance?.engine.talkToNpc(id as NpcId); }
 

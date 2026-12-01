@@ -1,7 +1,9 @@
 import { _decorator, Component, Button, Label, Node, Sprite, UITransform, Color } from 'cc';
 import { GameApp } from './GameApp';
 import { ITEMS } from '../data/ItemData';
+import { ART_PATHS } from '../data/AssetPaths';
 import { THEME_COLORS } from '../data/ThemeTokens';
+import { CocosArtLoader } from './CocosArtLoader';
 
 const { ccclass, property } = _decorator;
 
@@ -34,13 +36,26 @@ export class PaperModalLayer extends Component {
   }
   onDestroy(): void { if (PaperModalLayer.instance === this) PaperModalLayer.instance = null; }
 
+  private closeClickHandler: (() => void) | null = null;
+
   onEnable(): void {
+    if (this.closeButton?.node) {
+      this.closeClickHandler = () => this.onClose();
+      this.closeButton.node.on(Button.EventType.CLICK, this.closeClickHandler, this);
+    }
     const engine = GameApp.instance?.engine;
     if (engine) this.unsub = engine.bus.on('state:changed', () => this.refresh());
     this.refresh();
   }
 
-  onDisable(): void { this.unsub?.(); this.unsub = null; }
+  onDisable(): void {
+    if (this.closeButton?.node?.isValid && this.closeClickHandler) {
+      this.closeButton.node.off(Button.EventType.CLICK, this.closeClickHandler, this);
+    }
+    this.closeClickHandler = null;
+    this.unsub?.();
+    this.unsub = null;
+  }
 
   static show(title: string, body: string): void {
     const modal = PaperModalLayer.instance;
@@ -94,26 +109,51 @@ export class PaperModalLayer extends Component {
     callback?.();
   }
 
+  private makeButton(
+    panel: Node,
+    name: string,
+    text: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    color: string,
+    onClick: () => void,
+  ): { button: Button; label: Label } {
+    const node = new Node(name);
+    node.addComponent(UITransform).setContentSize(width, height);
+    node.setPosition(x, y, 0);
+    panel.addChild(node);
+    const sprite = node.addComponent(Sprite);
+    sprite.color = new Color().fromHEX(color);
+    const style = sprite as unknown as Record<string, unknown>;
+    style.type = 1;
+    style.sizeMode = 0;
+    style.insetLeft = 24;
+    style.insetRight = 24;
+    style.insetTop = 18;
+    style.insetBottom = 18;
+    const template = this.closeButton?.node.getComponent(Sprite);
+    if (template?.spriteFrame) sprite.spriteFrame = template.spriteFrame;
+    else void CocosArtLoader.shared.apply(sprite, ART_PATHS.UI_PAPER_BUTTON);
+    const labelNode = new Node(`${name}Text`);
+    labelNode.addComponent(UITransform).setContentSize(width, height);
+    node.addChild(labelNode);
+    const label = labelNode.addComponent(Label);
+    label.string = text;
+    label.fontSize = height >= 60 ? 24 : 20;
+    label.fontFamily = 'KaiTi';
+    label.color = new Color(244, 239, 226, 255);
+    const button = node.addComponent(Button);
+    node.on('click', onClick, this);
+    return { button, label };
+  }
+
   private ensureEatButton(): void {
     if (this.eatButton || !this.modalRoot) return;
     const panel = this.modalRoot.getChildByPath('PaperPanel');
     if (!panel) return;
-    let node = panel.getChildByName('BtnEatBreakPill');
-    if (!node) {
-      node = new Node('BtnEatBreakPill');
-      node.addComponent(UITransform).setContentSize(360, 64);
-      node.setPosition(0, -250, 0);
-      panel.addChild(node);
-      const sprite = node.addComponent(Sprite);
-      sprite.color = new Color().fromHEX(THEME_COLORS.JADE);
-      const label = node.addComponent(Label);
-      label.string = '服食下品破境丹';
-      label.fontSize = 24;
-      label.fontFamily = 'KaiTi';
-      label.color = new Color(244, 239, 226, 255);
-    }
-    this.eatButton = node.getComponent(Button) ?? node.addComponent(Button);
-    this.eatButton.node.on('click', this.onEatBreakPill, this);
+    this.eatButton = this.makeButton(panel, 'BtnEatBreakPill', '服食下品破境丹', 0, -250, 360, 64, THEME_COLORS.JADE, () => this.onEatBreakPill()).button;
   }
 
   private ensureMarketButtons(): void {
@@ -129,20 +169,18 @@ export class PaperModalLayer extends Component {
       { id: 'dan1', action: 'sell', text: '卖下品丹' },
     ];
     entries.forEach((entry, index) => {
-      const node = new Node(`BtnMarket${entry.action}${entry.id}`);
-      node.addComponent(UITransform).setContentSize(280, 52);
-      node.setPosition(index % 2 === 0 ? -150 : 150, -55 - Math.floor(index / 2) * 62, 0);
-      panel.addChild(node);
-      const sprite = node.addComponent(Sprite);
-      sprite.color = new Color().fromHEX(entry.action === 'buy' ? THEME_COLORS.JADE : THEME_COLORS.GOLD);
-      const label = node.addComponent(Label);
-      label.string = entry.text;
-      label.fontSize = 20;
-      label.fontFamily = 'KaiTi';
-      label.color = new Color(244, 239, 226, 255);
-      const button = node.getComponent(Button) ?? node.addComponent(Button);
-      node.on('click', () => this.onMarketAction(entry.id, entry.action));
-      this.marketActions.push({ button, label, id: entry.id, action: entry.action });
+      const made = this.makeButton(
+        panel,
+        `BtnMarket${entry.action}${entry.id}`,
+        entry.text,
+        index % 2 === 0 ? -150 : 150,
+        -55 - Math.floor(index / 2) * 62,
+        280,
+        52,
+        entry.action === 'buy' ? THEME_COLORS.JADE : THEME_COLORS.GOLD,
+        () => this.onMarketAction(entry.id, entry.action),
+      );
+      this.marketActions.push({ button: made.button, label: made.label, id: entry.id, action: entry.action });
     });
   }
 
@@ -155,20 +193,18 @@ export class PaperModalLayer extends Component {
       { action: 'confirm', text: '确认重开', x: 160 },
     ];
     entries.forEach(entry => {
-      const node = new Node(`BtnConfirm${entry.action}`);
-      node.addComponent(UITransform).setContentSize(280, 64);
-      node.setPosition(entry.x, -250, 0);
-      panel.addChild(node);
-      const sprite = node.addComponent(Sprite);
-      sprite.color = new Color().fromHEX(entry.action === 'confirm' ? THEME_COLORS.CINNABAR : THEME_COLORS.JADE);
-      const label = node.addComponent(Label);
-      label.string = entry.text;
-      label.fontSize = 24;
-      label.fontFamily = 'KaiTi';
-      label.color = new Color(244, 239, 226, 255);
-      const button = node.getComponent(Button) ?? node.addComponent(Button);
-      node.on('click', () => this.onConfirmAction(entry.action));
-      this.confirmButtons.push({ button, action: entry.action });
+      const made = this.makeButton(
+        panel,
+        `BtnConfirm${entry.action}`,
+        entry.text,
+        entry.x,
+        -250,
+        280,
+        64,
+        entry.action === 'confirm' ? THEME_COLORS.CINNABAR : THEME_COLORS.JADE,
+        () => this.onConfirmAction(entry.action),
+      );
+      this.confirmButtons.push({ button: made.button, action: entry.action });
     });
   }
 

@@ -103,7 +103,7 @@ test('创角场景：恰有四条资质条，四列布局与面板四维标签�
     assert.ok(transform && typeof transform.x === 'number');
     return transform.x;
   });
-  assert.deepEqual(positions, [-270, -90, 90, 270]);
+  assert.deepEqual(positions, [-240, -80, 80, 240]);
   const labels = readScript('ui/CreateRolePanel.ts');
   for (const text of ['悟性 ${apt.comprehension}', '气运 ${apt.fortune}', '根骨 ${apt.root}', '道心 ${apt.mind}']) {
     assert.ok(labels.includes(text), `面板必须显示 ${text}`);
@@ -112,11 +112,82 @@ test('创角场景：恰有四条资质条，四列布局与面板四维标签�
   assert.match(labels, /this\.logic\.fates\.forEach/);
 });
 
-test('创角美术：测灵台与男女立绘按 Starter Pack 路径实时切换', () => {
+test('创角布局：12%/36%/52% 三段互不重叠，人物舞台与交互面板分区', () => {
+  const scene = readScene('CreateRoleScene');
+  const layer = scene.find(item => item?._name === 'CreateRoleLayer');
+  assert.ok(layer);
+  assert.deepEqual(layer._children.map(ref => nodeName(scene, ref.__id__)), ['BG', 'CharacterStage', 'HeaderRoot', 'InteractionPanel']);
+  const expectedSizes = [[750, 160], [750, 480], [750, 694]];
+  for (const [index, name] of ['HeaderRoot', 'CharacterStage', 'InteractionPanel'].entries()) {
+    const node = scene.find(item => item?._name === name);
+    assert.ok(node, `${name} 必须存在`);
+    const transform = node._components.map(component => scene[component.__id__]).find(component => component?.__type__ === 'cc.UITransform');
+    assert.deepEqual([transform._contentSize.width, transform._contentSize.height], expectedSizes[index]);
+  }
+  const stage = scene.find(item => item?._name === 'CharacterStage');
+  assert.deepEqual(stage._children.map(ref => nodeName(scene, ref.__id__)), ['FootMask', 'HeroPortrait', 'Taixu', 'MottoSeal', 'MottoLabel', 'PathBriefLabel']);
+  assert.equal(scene.find(item => item?._name === 'Taixu')._active, false, '错位小立绘必须默认隐藏');
+  const seal = scene.find(item => item?._name === 'MottoSeal');
+  const sealSprite = seal._components.map(component => scene[component.__id__]).find(component => component?.__type__ === 'cc.Sprite');
+  assert.equal(sealSprite._spriteFrame, null, '印章底图必须运行时挂载，避免预览预加载裸 SpriteFrame');
+  const panel = scene.find(item => item?._name === 'InteractionPanel');
+  assert.ok(panel._children.some(ref => nodeName(scene, ref.__id__) === 'PaperPanel'));
+  assert.ok(panel._children.some(ref => nodeName(scene, ref.__id__) === 'NameBox'));
+  assert.ok(panel._children.some(ref => nodeName(scene, ref.__id__) === 'BtnEnterCave'));
+  assert.equal(scene.some(item => /Profiler|FPS/i.test(item?._name ?? '')), false, '创角场景不得残留调试统计节点');
+});
+
+test('创角交互：自动随机道号、九宫格 inset、选中态与主次按钮配色完整', () => {
+  const scene = readScene('CreateRoleScene');
+  const panel = findComponent(scene, 'sexButtons');
+  assert.deepEqual(panel.sexButtons.map(ref => componentName(scene, scene[ref.__id__])), ['BtnMale', 'BtnFemale']);
+  assert.deepEqual(panel.pathButtons.map(ref => componentName(scene, scene[ref.__id__])), ['BtnPath_sword', 'BtnPath_body', 'BtnPath_dan', 'BtnPath_array']);
+  assert.equal(panel.fateLockButtons.length, 3);
+  assert.equal(componentName(scene, scene[panel.rerollButton.__id__]), 'BtnRerollFates');
+  assert.equal(componentName(scene, scene[panel.enterButton.__id__]), 'BtnEnterCave');
+  for (const ref of [...panel.sexButtons, ...panel.pathButtons, ...panel.fateLockButtons, panel.rerollButton, panel.enterButton]) {
+    const component = scene[ref.__id__];
+    const node = scene[component.node.__id__];
+    const sprite = node._components.map(entry => scene[entry.__id__]).find(entry => entry?.__type__ === 'cc.Sprite');
+    assert.equal(sprite._sizeMode, 0, `${node._name} 必须保留自定义尺寸`);
+    assert.ok(sprite._insetLeft > 0 && sprite._insetRight > 0 && sprite._insetTop > 0 && sprite._insetBottom > 0);
+  }
+  const nameSprite = scene.find(item => item?._name === 'NameBox')._components
+    .map(component => scene[component.__id__]).find(component => component?.__type__ === 'cc.Sprite');
+  assert.equal(nameSprite._sizeMode, 0);
+  assert.ok(nameSprite._insetLeft > 0 && nameSprite._insetRight > 0);
+  const source = readScript('ui/CreateRolePanel.ts');
+  assert.match(source, /this\.logic\.rollRandomName\(\)/);
+  assert.match(source, /this\.nameInput\.textLabel\.string = name/);
+  assert.match(source, /this\.nameInput\.textLabel\.node\.setPosition\(0, 0, 0\)/);
+  assert.match(source, /this\.nameInput\.placeholderLabel\.node\.active = !name/);
+  assert.match(source, /Array\.from\(p\.motto\)\.join\('\\n'\)/);
+  assert.match(source, /jade: '#2F6F62'/);
+  assert.match(source, /setButtonVisual\(button, this\.logic\.sex/);
+  assert.match(source, /setButtonVisual\(this\.enterButton, true, CREATE_COLORS\.cinnabar\)/);
+});
+
+test('预览修复：原始 SpriteFrame 占位对象绕过 setter 清理，避免中断 GameApp.onLoad', () => {
+  const source = readScript('ui/GameApp.ts');
+  assert.match(source, /__preload\(\): void \{\s*this\.repairSceneBindings\(\)/);
+  assert.match(source, /\(item as unknown as \{ _spriteFrame: SpriteFrame \| null \}\)\._spriteFrame = null/);
+  assert.match(source, /assetManager\.loadAny/);
+  assert.match(source, /sprite\.spriteFrame = asset/);
+  assert.match(source, /sizeMode: number \}\)\.sizeMode = 0/);
+  assert.match(source, /profiler\._showFPS = false/);
+  assert.match(source, /_rootNode\?: Node/);
+  const artLoader = readScript('ui/CocosArtLoader.ts');
+  assert.match(artLoader, /transform\.setContentSize\(width, height\)/);
+});
+
+test('创角美术：测灵台与透明男女立绘按新舞台路径实时切换', () => {
   const loader = readScript('ui/ArtLoaderController.ts');
   const panel = readScript('ui/CreateRolePanel.ts');
   assert.match(loader, /\['CreateRoleLayer\/BG', ART_SCENES\.creationClouds\]/);
-  assert.match(panel, /this\.logic\.sex === 'f' \? ART_PORTRAITS\.female : ART_PORTRAITS\.male/);
+  assert.match(loader, /\['CreateRoleLayer\/CharacterStage\/HeroPortrait', ART_PATHS\.ROLE_MALE\]/);
+  assert.match(loader, /\['CreateRoleLayer\/CharacterStage\/Taixu', ART_PATHS\.NPC_TAIXU\]/);
+  assert.match(loader, /\['CreateRoleLayer\/CharacterStage\/MottoSeal', ART_PATHS\.UI_MOTTO_SEAL\]/);
+  assert.match(panel, /this\.logic\.sex === 'f' \? ART_PATHS\.ROLE_FEMALE : ART_PATHS\.ROLE_MALE/);
   assert.match(panel, /CocosArtLoader\.shared\.apply\(this\.heroSprite, artKey\)/);
   assert.match(panel, /if \(this\.portraitSex === artKey\) return/);
 });
@@ -142,7 +213,7 @@ test('引导场景：两个场景均有墨色遮罩、太虚立绘与真实状�
   assert.match(guide, /barRoot\.active = visible/);
   assert.match(guide, /const visible = view\.visible && mainActive/);
   assert.match(guide, /director\.getScene\(\)\?\.name === 'MainGameScene'/);
-  assert.match(guide, /ART_PORTRAITS\.taixu/);
+  assert.match(guide, /ART_PATHS\.NPC_TAIXU/);
   assert.match(guide, /engine\.clickGuideBar\(\)/);
 });
 

@@ -24,7 +24,11 @@ export class CocosArtLoader {
     const result = await this.loader.load(key);
     if (!sprite.isValid) return result.fallback;
     if (!result.fallback && result.asset) {
+      const transform = sprite.node.getComponent(UITransform);
+      const width = transform?.width ?? 0;
+      const height = transform?.height ?? 0;
       sprite.spriteFrame = result.asset;
+      if (transform && width && height) transform.setContentSize(width, height);
       sprite.color = new Color(255, 255, 255, 255);
       this.removeStamp(sprite.node);
       return false;

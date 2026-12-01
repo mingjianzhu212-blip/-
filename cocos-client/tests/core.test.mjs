@@ -57,8 +57,11 @@ test('引导：新档为 2/8，八步真实操作贯通并持久化完成状态'
   assert.equal(e.state.towerMax, 1);
   assert.ok(e.state.stone > 120);
   assert.equal(e.state.guideStep, 8);
+  assert.equal(e.state.guideCompleted, false, '第 8 步仍须展示交棒沈碑');
   assert.equal(e.state.curTab, 'role');
+  assert.equal(GuideSystem.getViewState(e.state).visible, true);
   e.talkToNpc('stele');
+  e.chooseNpcOption('stele', 'first:ask_who');
   assert.equal(e.state.guideCompleted, true);
   assert.equal(GuideSystem.getViewState(e.state).visible, false);
   const storage = new MemoryStorage();

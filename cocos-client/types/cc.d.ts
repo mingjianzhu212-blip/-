@@ -1,4 +1,7 @@
 declare module 'cc' {
+  export const profiler: {
+    _showFPS: boolean;
+  };
   export const _decorator: {
     ccclass(name: string): ClassDecorator;
     property(...args: any[]): PropertyDecorator;
@@ -7,6 +10,8 @@ declare module 'cc' {
   export class Component {
     node: Node;
     isValid: boolean;
+    enabled: boolean;
+    destroy(): boolean;
     getComponent<T>(type: new (...args: any[]) => T): T | null;
     addComponent<T>(type: new (...args: any[]) => T): T;
     onLoad?(): void;
@@ -15,18 +20,24 @@ declare module 'cc' {
     onDestroy?(): void;
     start?(): void;
     update?(dt: number): void;
+    scheduleOnce?(callback: () => void, delay?: number): void;
   }
 
   export class Node {
     constructor(name?: string);
     active: boolean;
+    isValid: boolean;
     parent: Node | null;
     children: Node[];
     name: string;
+    layer: number;
+    components: Component[];
     getComponent<T>(type: new (...args: any[]) => T): T | null;
+    getComponents<T>(type: new (...args: any[]) => T): T[];
     addComponent<T>(type: new (...args: any[]) => T): T;
     addChild(child: Node): void;
     on(event: string, callback: (...args: any[]) => void, target?: unknown): void;
+    off(event: string, callback?: (...args: any[]) => void, target?: unknown): void;
     getChildByName(name: string): Node | null;
     getChildByPath(path: string): Node | null;
     getWorldPosition(out?: Vec3): Vec3;
@@ -58,6 +69,7 @@ declare module 'cc' {
     type: number;
     fillType: number;
     getMaterialInstance(index: number): Material | null;
+    markForUpdateRenderData?(enable?: boolean): void;
   }
 
   export class SpriteFrame {}
@@ -73,6 +85,8 @@ declare module 'cc' {
 
   export class EditBox extends Component {
     string: string;
+    textLabel: Label | null;
+    placeholderLabel: Label | null;
   }
 
   export class ProgressBar extends Component {
@@ -80,12 +94,22 @@ declare module 'cc' {
   }
 
   export class Button extends Component {
+    static EventType: { CLICK: string };
     interactable: boolean;
+    normalColor: Color;
+    hoverColor: Color;
+    pressedColor: Color;
+    disabledColor: Color;
   }
 
   export class Color {
+    r: number;
+    g: number;
+    b: number;
+    a: number;
     constructor(r?: number, g?: number, b?: number, a?: number);
     fromHEX(hex: string): this;
+    clone(): Color;
   }
 
   export interface MaterialPass {
@@ -139,8 +163,22 @@ declare module 'cc' {
     getVisibleSize(): { width: number; height: number };
   };
 
+  export class Canvas extends Component {
+    cameraComponent: { visibility: number; near: number } | null;
+  }
+
+  export const Layers: {
+    Enum: {
+      UI_2D: number;
+    };
+  };
+
+  export const assetManager: {
+    loadAny(options: { uuid: string }, callback: (err: Error | null, asset: SpriteFrame) => void): void;
+  };
+
   export const director: {
-    getScene(): { name: string } | null;
+    getScene(): Node | null;
     loadScene(name: string): void;
   };
 

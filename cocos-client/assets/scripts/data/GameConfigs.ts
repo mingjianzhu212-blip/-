@@ -65,6 +65,7 @@ export interface BountyConfig {
 
 export const RANDOM_NAMES: readonly string[] = [
   '青玄子', '无涯客', '寒山雪', '听竹', '问心', '太乙', '长风', '归墟', '孤鸿', '云间散人',
+  '沈砚', '裴照', '谢无咎',
 ];
 
 export const PATHS: readonly PathConfig[] = [

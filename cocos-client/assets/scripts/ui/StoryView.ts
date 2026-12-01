@@ -17,15 +17,36 @@ export class StoryView extends Component {
   @property(Node) storyRedDot: Node | null = null;
 
   private unsub: (() => void) | null = null;
+  private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
 
   onEnable(): void {
+    this.unbindEvents();
+    const bind = (node: Node | null | undefined, handler: () => void): void => {
+      if (!node) return;
+      node.on(Button.EventType.CLICK, handler, this);
+      this.boundHandlers.push({ node, handler });
+    };
+    bind(this.claimButton?.node, () => this.onClickClaim());
+    bind(this.sitOutButton?.node, () => this.onClickSitOut());
+    bind(this.reincarnateButton?.node, () => this.onClickReincarnate());
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
     this.refresh();
   }
 
-  onDisable(): void { this.unsub?.(); this.unsub = null; }
+  onDisable(): void {
+    this.unbindEvents();
+    this.unsub?.();
+    this.unsub = null;
+  }
+
+  private unbindEvents(): void {
+    for (const { node, handler } of this.boundHandlers) {
+      if (node?.isValid) node.off(Button.EventType.CLICK, handler, this);
+    }
+    this.boundHandlers = [];
+  }
 
   onClickClaim(): void { GameApp.instance?.engine.claimStory(); }
   onClickSitOut(): void { GameApp.instance?.engine.sitOut(); }
