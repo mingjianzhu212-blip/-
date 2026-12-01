@@ -20,6 +20,7 @@ declare module 'cc' {
     onDestroy?(): void;
     start?(): void;
     update?(dt: number): void;
+    schedule?(callback: () => void, interval?: number): void;
     scheduleOnce?(callback: () => void, delay?: number): void;
   }
 
@@ -180,6 +181,7 @@ declare module 'cc' {
   export const director: {
     getScene(): Node | null;
     loadScene(name: string): void;
+    addPersistRootNode?(node: Node): void;
   };
 
   export const gfx: {

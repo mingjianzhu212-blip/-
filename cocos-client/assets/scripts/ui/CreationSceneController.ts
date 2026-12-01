@@ -1,0 +1,265 @@
+import { _decorator, Button, Color, Component, director, EditBox, Label, Node, ProgressBar, Sprite } from 'cc';
+import { CreationLogic } from '../core/CreationLogic';
+import { createInitialState } from '../core/GameState';
+import { PathId, SexId } from '../data/GameConfig';
+import { ART_MANIFEST, QUALITY_COLORS, STARTER_THEME_COLORS } from '../data/ThemeTokens';
+import { applySprite } from './AssetLoader';
+import { GameApp } from './GameApp';
+import { GameRoot } from './GameRoot';
+
+const { ccclass, property } = _decorator;
+
+/**
+ * 测灵台一屏式 30 秒创角控制器（合入 starter 套件规范）
+ * 对应场景：assets/scenes/CreationScene.scene（750×1334，淡墨宣纸工笔风）
+ */
+@ccclass('CreationSceneController')
+export class CreationSceneController extends Component {
+  @property(Sprite) bgSprite: Sprite | null = null;
+  @property(Sprite) portraitSprite: Sprite | null = null;
+  @property(EditBox) nameInput: EditBox | null = null;
+  @property(Label) mottoLabel: Label | null = null;
+  @property(Label) pathBriefLabel: Label | null = null;
+
+  @property(ProgressBar) barWu: ProgressBar | null = null;
+  @property(ProgressBar) barQi: ProgressBar | null = null;
+  @property(ProgressBar) barGu: ProgressBar | null = null;
+  @property(ProgressBar) barMind: ProgressBar | null = null;
+
+  @property([Label]) aptitudeLabels: Label[] = [];
+  @property([Label]) fateNameLabels: Label[] = [];
+  @property([Label]) fateDescLabels: Label[] = [];
+  @property([Button]) sexButtons: Button[] = [];
+  @property([Button]) pathButtons: Button[] = [];
+  @property([Button]) fateLockButtons: Button[] = [];
+  @property(Button) rerollButton: Button | null = null;
+  @property(Button) enterButton: Button | null = null;
+
+  private readonly logic = new CreationLogic();
+  private portraitKey = '';
+  private initialized = false;
+  private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
+
+  onEnable(): void {
+    this.bindEvents();
+    if (!this.initialized) {
+      this.logic.rollRandomName();
+      this.initialized = true;
+    }
+    void applySprite(this.bgSprite, ART_MANIFEST.bg.creation);
+    this.refreshUI();
+    this.syncNameInput();
+    this.scheduleOnce?.(() => {
+      this.syncNameInput();
+      this.refreshSelectionStates();
+    }, 0);
+  }
+
+  onDisable(): void {
+    this.unbindEvents();
+  }
+
+  public onSelectMale(): void {
+    this.logic.setSex('m');
+    this.refreshUI();
+  }
+
+  public onSelectFemale(): void {
+    this.logic.setSex('f');
+    this.refreshUI();
+  }
+
+  public onRollName(): void {
+    const name = this.logic.rollRandomName();
+    if (this.nameInput) this.nameInput.string = name;
+    this.syncNameInput();
+  }
+
+  public onSelectPath(_event: unknown, pathId: string): void {
+    this.logic.setPath(pathId as PathId);
+    this.refreshUI();
+  }
+
+  public onToggleFateLock(_event: unknown, slotIndex: string): void {
+    this.logic.toggleLock(Number(slotIndex));
+    this.refreshUI();
+  }
+
+  public onRerollFates(): void {
+    this.logic.rerollFates();
+    this.refreshUI();
+  }
+
+  public onEnterWorld(): void {
+    if (this.nameInput && this.nameInput.string.trim()) {
+      this.logic.name = this.nameInput.string.trim();
+    }
+    const payload = this.logic.toCreationPayload();
+    const root = GameRoot.current;
+    if (root) {
+      root.engine.state = createInitialState(payload);
+      root.saveManager.save(root.engine.state);
+      root.engine.bus.emit('state:changed', root.engine.state);
+      director.loadScene('MainGameScene');
+      return;
+    }
+    GameApp.instance?.startNewCharacter(payload);
+  }
+
+  private bindEvents(): void {
+    this.unbindEvents();
+    const bind = (node: Node | null | undefined, handler: () => void): void => {
+      if (!node) return;
+      node.on(Button.EventType.CLICK, handler, this);
+      this.boundHandlers.push({ node, handler });
+    };
+    this.sexButtons.forEach((btn, idx) =>
+      bind(btn?.node, () => (idx === 1 ? this.onSelectFemale() : this.onSelectMale())),
+    );
+    const pathOrder: PathId[] = ['sword', 'body', 'dan', 'array'];
+    this.pathButtons.forEach((btn, idx) =>
+      bind(btn?.node, () => this.onSelectPath(null, pathOrder[idx] ?? 'sword')),
+    );
+    this.fateLockButtons.forEach((btn, idx) =>
+      bind(btn?.node, () => this.onToggleFateLock(null, String(idx))),
+    );
+    bind(this.rerollButton?.node, () => this.onRerollFates());
+    bind(this.enterButton?.node, () => this.onEnterWorld());
+    bind(this.findDescendantByName(this.node, 'BtnDice'), () => this.onRollName());
+  }
+
+  private unbindEvents(): void {
+    for (const { node, handler } of this.boundHandlers) {
+      if (node?.isValid) node.off(Button.EventType.CLICK, handler, this);
+    }
+    this.boundHandlers = [];
+  }
+
+  private findDescendantByName(root: Node | null, name: string): Node | null {
+    if (!root) return null;
+    if (root.name === name) return root;
+    for (const child of root.children) {
+      const found = this.findDescendantByName(child, name);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  private refreshUI(): void {
+    const p = this.logic.getPathConfig();
+    if (this.mottoLabel) {
+      this.mottoLabel.string = Array.from(p.motto).join('\n');
+      this.mottoLabel.color = new Color().fromHEX(STARTER_THEME_COLORS.paperCard);
+    }
+    if (this.pathBriefLabel) {
+      this.pathBriefLabel.string = p.brief;
+      this.pathBriefLabel.color = new Color().fromHEX(STARTER_THEME_COLORS.inkPrimary);
+    }
+    if (this.nameInput && !this.nameInput.string) this.nameInput.string = this.logic.name;
+
+    const apt = this.logic.getAptitudes();
+    if (this.barWu) this.barWu.progress = apt.comprehension / 100;
+    if (this.barQi) this.barQi.progress = apt.fortune / 100;
+    if (this.barGu) this.barGu.progress = apt.root / 100;
+    if (this.barMind) this.barMind.progress = apt.mind / 100;
+
+    const texts = [
+      `悟性 ${apt.comprehension}`,
+      `气运 ${apt.fortune}`,
+      `根骨 ${apt.root}`,
+      `道心 ${apt.mind}`,
+    ];
+    this.aptitudeLabels.forEach((label, idx) => {
+      if (texts[idx]) {
+        label.string = texts[idx];
+        label.color = new Color().fromHEX(STARTER_THEME_COLORS.inkPrimary);
+      }
+    });
+
+    this.logic.fates.forEach((f, idx) => {
+      const locked = this.logic.lockedSlots[idx];
+      if (this.fateNameLabels[idx]) {
+        this.fateNameLabels[idx].string = f.name + (locked ? ' · 已锁' : '');
+        this.fateNameLabels[idx].color = new Color().fromHEX(QUALITY_COLORS[f.q]);
+      }
+      if (this.fateDescLabels[idx]) {
+        this.fateDescLabels[idx].string = f.desc;
+        this.fateDescLabels[idx].color = new Color().fromHEX(STARTER_THEME_COLORS.inkPrimary);
+      }
+      this.setButtonVisual(this.fateLockButtons[idx], locked, STARTER_THEME_COLORS.cinnabarRed);
+      const lockLabel = this.findLabel(this.fateLockButtons[idx]?.node);
+      if (lockLabel) lockLabel.string = locked ? '已锁' : '锁定';
+    });
+
+    this.refreshSelectionStates();
+
+    const targetPortrait =
+      this.logic.sex === 'f' ? ART_MANIFEST.portraits.female : ART_MANIFEST.portraits.male;
+    if (this.portraitKey !== targetPortrait) {
+      this.portraitKey = targetPortrait;
+      void applySprite(this.portraitSprite, targetPortrait);
+    }
+  }
+
+  private syncNameInput(): void {
+    if (!this.nameInput) return;
+    const name = this.nameInput.string.trim();
+    if (this.nameInput.textLabel) {
+      this.nameInput.textLabel.string = name;
+      this.nameInput.textLabel.node.setPosition(0, 0, 0);
+    }
+    if (this.nameInput.placeholderLabel) {
+      this.nameInput.placeholderLabel.node.active = !name;
+      this.nameInput.placeholderLabel.node.setPosition(0, 0, 0);
+    }
+  }
+
+  private refreshSelectionStates(): void {
+    this.sexButtons.forEach((button, idx) => {
+      const selected = this.logic.sex === ((idx === 1 ? 'f' : 'm') as SexId);
+      this.setButtonVisual(button, selected, STARTER_THEME_COLORS.inkPrimary);
+    });
+    const pathOrder: PathId[] = ['sword', 'body', 'dan', 'array'];
+    this.pathButtons.forEach((button, idx) => {
+      this.setButtonVisual(button, this.logic.path === pathOrder[idx], STARTER_THEME_COLORS.inkPrimary);
+    });
+    this.setButtonVisual(this.rerollButton, false, STARTER_THEME_COLORS.inkPrimary);
+    this.setButtonVisual(this.enterButton, true, STARTER_THEME_COLORS.cinnabarRed);
+  }
+
+  private setButtonVisual(button: Button | null, selected: boolean, selectedBg: string): void {
+    if (!button) return;
+    const baseHex = selected ? selectedBg : STARTER_THEME_COLORS.paperBg;
+    const baseColor = new Color().fromHEX(baseHex);
+    const sprite = button.node.getComponent(Sprite);
+    if (sprite) sprite.color = baseColor.clone();
+    button.normalColor = baseColor.clone();
+    button.hoverColor = new Color(
+      Math.min(255, Math.round(baseColor.r * 1.06)),
+      Math.min(255, Math.round(baseColor.g * 1.06)),
+      Math.min(255, Math.round(baseColor.b * 1.06)),
+      baseColor.a,
+    );
+    button.pressedColor = new Color(
+      Math.max(0, Math.round(baseColor.r * 0.88)),
+      Math.max(0, Math.round(baseColor.g * 0.88)),
+      Math.max(0, Math.round(baseColor.b * 0.88)),
+      baseColor.a,
+    );
+    button.disabledColor = new Color(baseColor.r, baseColor.g, baseColor.b, 140);
+    const label = this.findLabel(button.node);
+    if (label) {
+      label.color = new Color().fromHEX(
+        selected ? STARTER_THEME_COLORS.paperCard : STARTER_THEME_COLORS.inkPrimary,
+      );
+    }
+  }
+
+  private findLabel(node: Node | null): Label | null {
+    if (!node) return null;
+    return node.getComponent(Label)
+      ?? node.getChildByName(`${node.name}Text`)?.getComponent(Label)
+      ?? node.children.map(child => child.getComponent(Label)).find((label): label is Label => !!label)
+      ?? null;
+  }
+}

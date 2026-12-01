@@ -5,6 +5,7 @@ import { SaveManager } from '../core/SaveManager';
 import { createInitialState } from '../core/GameState';
 import { PathId, SexId } from '../data/GameConfigs';
 import { ArtLoaderController } from './ArtLoaderController';
+import { GameRoot } from './GameRoot';
 import { SafeAreaController } from './SafeAreaController';
 
 const { ccclass, property } = _decorator;
@@ -22,6 +23,7 @@ export class GameApp extends Component {
   public engine!: GameEngine;
   public saveManager!: SaveManager;
   private idleAcc = 0;
+  private unsubSave: (() => void) | null = null;
 
   __preload(): void {
     this.repairSceneBindings();
@@ -34,25 +36,38 @@ export class GameApp extends Component {
     [0.5, 1.5, 3].forEach(delay => this.scheduleOnce?.(() => this.hideProfiler(), delay));
     if (!this.node.getComponent(ArtLoaderController)) this.node.addComponent(ArtLoaderController);
     if (!this.node.getComponent(SafeAreaController)) this.node.addComponent(SafeAreaController);
-    this.saveManager = new SaveManager(sys.localStorage);
+    const persistRoot = GameRoot.current;
+    this.saveManager = persistRoot?.saveManager ?? new SaveManager(sys.localStorage);
     const saved = this.saveManager.load();
     const sceneName = director.getScene()?.name ?? '';
-    if (!saved && sceneName !== 'CreateRoleScene') {
-      director.loadScene('CreateRoleScene');
+    const isCreationScene = sceneName === 'CreateRoleScene' || sceneName === 'CreationScene';
+    if (!saved && !isCreationScene) {
+      director.loadScene('CreationScene');
       return;
     }
-    if (saved && sceneName === 'CreateRoleScene') {
+    if (saved && isCreationScene) {
       director.loadScene('MainGameScene');
       return;
     }
-    this.engine = new GameEngine(saved ?? createInitialState());
+    this.engine = persistRoot?.engine ?? new GameEngine(saved ?? createInitialState());
+    if (saved && persistRoot) {
+      this.engine.state = saved;
+    }
 
-    this.engine.bus.on('state:changed', () => {
-      this.saveManager.save(this.engine.state);
-    });
+    if (!persistRoot) {
+      this.unsubSave = this.engine.bus.on('state:changed', () => {
+        if (this.saveManager && this.engine) this.saveManager.save(this.engine.state);
+      });
+    }
 
     if (saved) this.showMainGame();
     else this.showCreateRole();
+  }
+
+  onDestroy(): void {
+    this.unsubSave?.();
+    this.unsubSave = null;
+    if (GameApp.instance === this) GameApp.instance = null;
   }
 
   private hideProfiler(): void {
@@ -173,8 +188,9 @@ export class GameApp extends Component {
     this.engine.state = createInitialState(payload);
     this.saveManager.save(this.engine.state);
     this.engine.bus.emit('state:changed', this.engine.state);
-    if (director.getScene()?.name === 'CreateRoleScene') director.loadScene('MainGameScene');
-    else this.showMainGame();
+    if (director.getScene()?.name === 'CreateRoleScene' || director.getScene()?.name === 'CreationScene') {
+      director.loadScene('MainGameScene');
+    } else this.showMainGame();
   }
 
   showCreateRole(): void {

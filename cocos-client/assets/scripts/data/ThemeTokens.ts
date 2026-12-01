@@ -36,4 +36,61 @@ export const QUALITY_COLORS: Record<'q-red' | 'q-gold' | 'q-purple' | 'q-blue', 
 export const DESIGN_RESOLUTION = {
   WIDTH: 750,
   HEIGHT: 1334,
+  width: 750,
+  height: 1334,
+} as const;
+
+/** Starter 套件淡墨宣纸工笔扩展色板（宣纸底 #F7F3EA、墨字 #22201D、朱砂印 #A62D26） */
+export const STARTER_THEME_COLORS = {
+  paperBg: '#F7F3EA',
+  paperCard: '#FCF9F2',
+  paperPanelAlpha: 'rgba(252, 249, 242, 0.92)',
+  inkPrimary: '#22201D',
+  inkSecondary: '#5B5349',
+  inkMuted: '#8B8175',
+  borderHairline: '#DDD2BE',
+  borderGold: '#C6A468',
+  cinnabarRed: '#A62D26',
+  jadeCyan: '#236E7B',
+  amberGold: '#8C5E1F',
+  violetInk: '#5B4298',
+  indigoBlue: '#2E5C8A',
+} as const;
+
+export const ART_MANIFEST = {
+  bg: {
+    creation: 'art/bg/bg_creation_cloud/spriteFrame',
+    cave: 'art/bg/bg_cave/spriteFrame',
+    town: 'art/bg/bg_town/spriteFrame',
+    explore: 'art/bg/bg_explore/spriteFrame',
+    story: 'art/bg/bg_story/spriteFrame',
+    role: 'art/bg/bg_role/spriteFrame',
+    tribulation: 'art/bg/bg_tribulation/spriteFrame',
+    tower: 'art/bg/bg_tower/spriteFrame',
+    sect: 'art/bg/bg_sect/spriteFrame',
+  },
+  portraits: {
+    male: 'art/portraits/role_male/spriteFrame',
+    female: 'art/portraits/role_female/spriteFrame',
+    taixu: 'art/portraits/npc_taixu/spriteFrame',
+    shenbei: 'art/portraits/npc_shenbei/spriteFrame',
+    cuijiu: 'art/portraits/npc_cuijiu/spriteFrame',
+  },
+  icons: {
+    demon: 'art/icons/icon_demon/spriteFrame',
+    phoenix: 'art/icons/icon_phoenix/spriteFrame',
+    sword: 'art/icons/icon_sword/spriteFrame',
+    mirror: 'art/icons/icon_mirror/spriteFrame',
+    pill: 'art/icons/icon_pill/spriteFrame',
+    herb: 'art/icons/icon_herb/spriteFrame',
+    egg: 'art/icons/icon_egg/spriteFrame',
+    array: 'art/icons/icon_array/spriteFrame',
+    scroll: 'art/icons/icon_scroll/spriteFrame',
+    furnace: 'art/icons/icon_furnace/spriteFrame',
+    bag: 'art/icons/icon_bag/spriteFrame',
+    stone: 'art/icons/icon_stone/spriteFrame',
+    tower: 'art/icons/icon_tower/spriteFrame',
+    fox: 'art/icons/icon_fox/spriteFrame',
+    boss: 'art/icons/icon_boss/spriteFrame',
+  },
 } as const;
