@@ -1,6 +1,8 @@
 import { GUIDE_STEPS, PathId, SexId, TabId, TOP_RANK } from '../data/GameConfigs';
 import { LIFE_MAX, lifeStageOf, needOf } from '../data/ProgressionData';
 import { BEAST_BY_ID } from '../data/PetData';
+import type { SectId, SectSkillId } from '../data/SectData';
+import { createDefaultSectState, normalizeSectState } from './SectSystem';
 
 export interface BagItem {
   t: string;
@@ -53,6 +55,19 @@ export interface StatsState {
 }
 export interface TimedMult { until: number; mult: number }
 export interface TimedPct { until: number; pct: number }
+
+export interface SectState {
+  id: SectId | null;
+  rank: number;
+  contrib: number;
+  hallLv: number;
+  hallExp: number;
+  dayKey: string;
+  incenseDone: boolean;
+  salaryDone: boolean;
+  errandsDone: number;
+  skills: Record<SectSkillId, number>;
+}
 
 export interface GameStateData {
   version: number;
@@ -143,6 +158,7 @@ export interface GameStateData {
   acts: { sit: number; herb: number; train: number; enlight: number; ponder: number };
   secludeUntil: number;
   sectGuards: number;
+  sect: SectState;
   last: number;
   /** 灵田 3 块地状态：0 空地，1 生长中，2 成熟可收。 */
   plots: [number, number, number];
@@ -265,7 +281,7 @@ export function createInitialState(
     secret: { prog: [0, 0, 0, 0], day: '', swept: 0 },
     day: { key: '', expGain: 0, sweepExp: 0, dec: { res: 0, risk: 0, grow: 0, social: 0 } },
     acts: { sit: 0, herb: 0, train: 0, enlight: 0, ponder: 0 },
-    secludeUntil: 0, sectGuards: 0, last: now,
+    secludeUntil: 0, sectGuards: 0, sect: createDefaultSectState(), last: now,
     plots: [0, 0, 0], townBountyDone: [false, false], townTeaDrank: false,
     townFortuneDone: false, townMailClaimed: false,
     huntBeast: null, huntProg: 0, bossKilled: {},
@@ -420,6 +436,7 @@ export function normalizeGameState(input: unknown): GameStateData {
     },
     acts: { sit: int(actsIn.sit, 0, 0, 99), herb: int(actsIn.herb, 0, 0, 99), train: int(actsIn.train, 0, 0, 99), enlight: int(actsIn.enlight, 0, 0, 99), ponder: int(actsIn.ponder, 0, 0, 99) },
     secludeUntil: Math.max(0, finite(o.secludeUntil, 0)), sectGuards: Math.max(0, Math.min(3, int(o.sectGuards, 0))),
+    sect: normalizeSectState(o.sect),
     last: Math.max(0, finite(o.last, Date.now())),
     plots: (plots.length === 3 ? plots : base.plots) as [number, number, number],
     townBountyDone: (bounties.length === 2 ? bounties : base.townBountyDone) as [boolean, boolean],

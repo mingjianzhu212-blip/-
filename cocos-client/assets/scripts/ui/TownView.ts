@@ -6,6 +6,7 @@ import { GuqinAudio } from './GuqinAudio';
 import { applyAiryInkIconStyle } from './InkButtonSkin';
 import { InkMotion } from './InkMotion';
 import { PaperModalLayer } from './PaperModalLayer';
+import { SectHallModal } from './SectHallModal';
 
 const { ccclass, property } = _decorator;
 
@@ -160,23 +161,9 @@ export class TownView extends Component {
 
   onClickSect(): void {
     GuqinAudio.playScroll();
-    PaperModalLayer.showMenu(notice => {
-      const engine = GameApp.instance?.engine;
-      if (!engine) return { title: '清虚宗门', body: '', actions: [] };
-      const s = engine.state;
-      return {
-        title: '清虚宗门 · 天机演武殿',
-        body: engine.getSectHallSummary(notice),
-        actions: [
-          { label: `演武论剑(${s.acts.train || 0}/5)`, enabled: (s.acts.train || 0) < 5, run: () => engine.sparSectArena().message },
-          { label: '镇妖塔扫荡', enabled: s.towerMax > 0 && s.day.sweepExp <= 0, run: () => engine.sweepTowerDaily().message },
-          { label: `请·护心镜(有${s.guardMirror})`, enabled: true, run: () => engine.buyBreakGuard('heart_mirror').message },
-          { label: `请·护道阵(有${s.guardArray})`, enabled: true, run: () => engine.buyBreakGuard('guard_array').message },
-          { label: `请·天机令(有${s.tianji})`, enabled: true, run: () => engine.buyBreakGuard('tianji').message },
-          { label: s.townTeaDrank ? '今日已品茗' : '松风品茗', enabled: !s.townTeaDrank, run: () => engine.drinkTea().message },
-        ],
-      };
-    });
+    // 优先挂在 MainGameLayer / Canvas 顶层，弹出完整多页签宗门大殿
+    const host = this.node.parent?.parent ?? this.node.parent ?? this.node;
+    SectHallModal.open(host);
   }
 
   onClickStele(): void {

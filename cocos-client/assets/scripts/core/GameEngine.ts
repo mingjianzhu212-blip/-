@@ -1,14 +1,6 @@
-import {
-  GUIDE_STEPS,
-  FATE_POOL,
-  NpcId,
-  PATHS,
-  PathConfig,
-  RANKS,
-  TOP_RANK,
-  TOWN_BOUNTIES,
-  TabId,
-} from '../data/GameConfigs';
+import { GUIDE_STEPS, FATE_POOL, NpcId, PATHS, PathConfig, RANKS, TOP_RANK, TOWN_BOUNTIES, TabId } from '../data/GameConfigs';
+import { SectSystem } from './SectSystem';
+import type { SectErrandId, SectId, SectSkillId, SectTreasureId } from '../data/SectData';
 import {
   AFFIX,
   BAL,
@@ -240,11 +232,15 @@ export class GameEngine {
   }
 
   getTotalPower(): number {
-    return EquipmentSystem.totalPower(this.state, this.now());
+    const base = EquipmentSystem.totalPower(this.state, this.now());
+    const sectMult = SectSystem.getBonuses(this.state).powerMult;
+    return Math.round(base * sectMult);
   }
 
   getIdleRate(): number {
-    return Math.floor(passiveRate(this.state, this.now()));
+    const base = passiveRate(this.state, this.now());
+    const sectMult = SectSystem.getBonuses(this.state).expMult;
+    return Math.floor(base * sectMult);
   }
 
   isLifeWarning(): boolean {
@@ -316,7 +312,9 @@ export class GameEngine {
   }
 
   getBreakthroughChance(): number {
-    return breakChanceFinal(this.state, { now: this.now() });
+    const base = breakChanceFinal(this.state, { now: this.now() });
+    const bonus = SectSystem.getBonuses(this.state).breakBonus;
+    return Math.min(0.99, base + bonus);
   }
 
   /** 当前下一阶是否为跨越式大境界天劫。 */
@@ -1026,7 +1024,69 @@ export class GameEngine {
     return { ok: true, gold: true, message: `已从天机阁请得【${meta.name}】×1（${meta.desc}）！` };
   }
 
-  /** 宗门演武场同门论剑（每日 5 次，赢取灵石、声望与宗门位阶晋升）。 */
+  /* ===== 完整宗门系统操作入口 ===== */
+
+  joinSect(sectId: SectId): ActionResult {
+    const r = SectSystem.joinSect(this.state, sectId, this.now());
+    if (r.ok) {
+      AdventureSystem.append(this.state, r.message);
+      recomputeDerived(this.state);
+    }
+    return this.result(r.ok, r.message, r.ok);
+  }
+
+  worshipSectIncense(): ActionResult {
+    const r = SectSystem.worshipIncense(this.state, this.now());
+    if (r.ok) AdventureSystem.append(this.state, r.message);
+    return this.result(r.ok, r.message, r.ok);
+  }
+
+  claimSectSalary(): ActionResult {
+    const r = SectSystem.claimDailySalary(this.state, this.now());
+    if (r.ok) AdventureSystem.append(this.state, r.message);
+    return this.result(r.ok, r.message, r.ok);
+  }
+
+  donateSectHall(): ActionResult {
+    const r = SectSystem.donateBuildSect(this.state, this.now());
+    if (r.ok) {
+      AdventureSystem.append(this.state, r.message);
+      recomputeDerived(this.state);
+    }
+    return this.result(r.ok, r.message, r.ok);
+  }
+
+  promoteSectRank(): ActionResult {
+    const r = SectSystem.promoteRank(this.state);
+    if (r.ok) {
+      AdventureSystem.append(this.state, r.message);
+      recomputeDerived(this.state);
+    }
+    return this.result(r.ok, r.message, r.ok);
+  }
+
+  doSectErrand(errandId: SectErrandId): ActionResult {
+    const r = SectSystem.doErrand(this.state, errandId, this.now());
+    if (r.ok) AdventureSystem.append(this.state, r.message);
+    return this.result(r.ok, r.message, r.ok);
+  }
+
+  learnSectSkill(skillId: SectSkillId): ActionResult {
+    const r = SectSystem.learnSkill(this.state, skillId);
+    if (r.ok) {
+      AdventureSystem.append(this.state, r.message);
+      recomputeDerived(this.state);
+    }
+    return this.result(r.ok, r.message, r.ok);
+  }
+
+  redeemSectTreasure(treasureId: SectTreasureId): ActionResult {
+    const r = SectSystem.redeemTreasure(this.state, treasureId, this.now());
+    if (r.ok) AdventureSystem.append(this.state, r.message);
+    return this.result(r.ok, r.message, r.ok);
+  }
+
+  /** 宗门演武场同门论剑（每日 5 次，赢取灵石、声望、宗门贡献与宗门位阶晋升）。 */
   sparSectArena(): ActionResult {
     const s = this.state;
     if (s.zuo) return { ok: false, message: '此身已坐化。' };
@@ -1042,6 +1102,7 @@ export class GameEngine {
     const win = this.random() < winChance;
     const stone = Math.max(25, Math.floor(needOf(s.rank) * (win ? BAL.arenaWinStoneK : BAL.arenaLoseStoneK)));
     const repGain = win ? BAL.arenaWinRep : BAL.arenaLoseRep;
+    if (s.sect.id) s.sect.contrib += win ? 30 : 12;
     s.stone += stone;
     s.stats.stoneEarned = (s.stats.stoneEarned || 0) + stone;
     s.arena.rep += repGain;

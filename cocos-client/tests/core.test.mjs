@@ -479,3 +479,68 @@ test('法宝洗练、自选猎场、照胆心魔镜与五大洞天福地闭环',
   assert.equal(s.dt.qing, 1);
   assert.equal(s.dtMain, 'qing');
 });
+
+test('完整宗门系统：四大仙门择宗、上香俸禄、捐石建宗、职位晋升、三档差事、传功秘法与藏宝阁兑换闭环', () => {
+  const { createInitialState, recomputeDerived } = loadTsModule('core/GameState.ts');
+  const { GameEngine } = loadTsModule('core/GameEngine.ts');
+  const s = createInitialState();
+  s.guide.done = true;
+  s.rank = 9; // 筑基初期
+  s.stone = 20_000;
+  recomputeDerived(s);
+  const engine = new GameEngine(s, { now: () => 1_700_000_000_000, random: () => 0.1 });
+
+  // 1. 拜入太虚剑宗：战力立涨 +12%，获入门贡献 60
+  const powBase = engine.getTotalPower();
+  assert.equal(engine.joinSect('taixu').ok, true);
+  assert.equal(s.sect.id, 'taixu');
+  assert.equal(s.sect.contrib, 60);
+  assert.ok(engine.getTotalPower() > powBase, '太虚剑宗应直接提升全战力');
+
+  // 2. 晨昏上香与每日俸禄（每日各限一次）
+  assert.equal(engine.worshipSectIncense().ok, true);
+  assert.equal(engine.worshipSectIncense().ok, false);
+  assert.equal(engine.claimSectSalary().ok, true);
+  assert.equal(engine.claimSectSalary().ok, false);
+
+  // 3. 捐石建宗提升大殿等级 Lv.1 -> Lv.2
+  assert.equal(engine.donateSectHall().ok, true);
+  assert.equal(engine.donateSectHall().ok, true);
+  assert.ok(s.sect.hallLv >= 2, '累计灵脉经验达标应晋升宗门大殿等级');
+
+  // 4. 宗门职位晋升（外门 -> 内门）
+  assert.equal(engine.promoteSectRank().ok, true);
+  assert.equal(s.sect.rank, 1);
+
+  // 5. 宗门差事（含内门解锁的灵谷采药，每日上限 3 次）
+  assert.equal(engine.doSectErrand('patrol').ok, true);
+  assert.equal(engine.doSectErrand('herb_collect').ok, true);
+  assert.equal(engine.doSectErrand('patrol').ok, true);
+  assert.equal(engine.doSectErrand('patrol').ok, false, '每日差事上限 3 次');
+
+  // 6. 传功阁参悟镇宗秘法（御剑真诀提战力、天机护心术提破境率）
+  const powBeforeSkill = engine.getTotalPower();
+  assert.equal(engine.learnSectSkill('sword_art').ok, true);
+  assert.equal(s.sect.skills.sword_art, 1);
+  assert.ok(engine.getTotalPower() > powBeforeSkill);
+
+  const brkBefore = engine.getBreakthroughChance();
+  assert.equal(engine.learnSectSkill('heart_art').ok, true);
+  assert.ok(engine.getBreakthroughChance() >= brkBefore);
+
+  // 7. 藏宝阁贡献兑换护心镜与镇宗灵兽卵
+  s.sect.contrib += 500;
+  const mirrorBefore = s.guardMirror;
+  assert.equal(engine.redeemSectTreasure('heart_mirror').ok, true);
+  assert.equal(s.guardMirror, mirrorBefore + 1);
+  const eggsBefore = s.eggs.length;
+  assert.equal(engine.redeemSectTreasure('sect_egg').ok, true);
+  assert.equal(s.eggs.length, eggsBefore + 1);
+
+  // 8. 改投玄冥问道观：秘法完整保留，修炼速度提升
+  const idleBefore = engine.getIdleRate();
+  assert.equal(engine.joinSect('xuanming').ok, true);
+  assert.equal(s.sect.id, 'xuanming');
+  assert.equal(s.sect.skills.sword_art, 1, '改投他宗应保留已参悟的镇宗秘法');
+  assert.ok(engine.getIdleRate() >= idleBefore);
+});
