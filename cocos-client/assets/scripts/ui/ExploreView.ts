@@ -1,14 +1,38 @@
 import { _decorator, Component, Button, Graphics, Label, Node, ProgressBar, UITransform, Color } from 'cc';
-import { HuntSystem } from '../core/HuntSystem';
+import { BEASTS, BEAST_TIER_NAME, BeastDefinition } from '../data/PetData';
+import { ITEMS } from '../data/ItemData';
+import { GameEngine } from '../core/GameEngine';
 import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
+import { GuqinAudio } from './GuqinAudio';
 import { HuntBattleStage } from './HuntBattleStage';
 import { applyAiryInkIconStyle, applyIconPillStyle } from './InkButtonSkin';
 import { InkMotion } from './InkMotion';
+import {
+  clearChildren,
+  createLabelNode,
+  createPillButton,
+  drawCardBox,
+  resolveItemSpritePath,
+  setCustomSprite,
+} from './SubViewKit';
 
 const { ccclass, property } = _decorator;
 
-/** 云渊秘境：猎妖耗时、材料收益与炼气垫刀均由 GameEngine 状态驱动。 */
+const TIER_TABS: ReadonlyArray<{ tier: number; label: string }> = [
+  { tier: 1, label: '妖兽卷' },
+  { tier: 2, label: '灵兽卷' },
+  { tier: 3, label: '仙兽卷' },
+  { tier: 4, label: '魔兽卷' },
+  { tier: 5, label: '神兽卷' },
+];
+
+/**
+ * 云渊秘境（历练页）：
+ * - 默认呈现清爽的五卷妖兽图鉴卡片列表（不自动开打、不出现多余火光特效）
+ * - 点击任意妖兽的「击杀妖兽」按钮后，才展开实时双向剑气战斗舞台（HuntBattleStage）
+ * - 点击「收剑返回」结束战斗并回到妖兽选关图鉴。
+ */
 @ccclass('ExploreView')
 export class ExploreView extends Component {
   @property(Label) summaryLabel: Label | null = null;
@@ -23,18 +47,25 @@ export class ExploreView extends Component {
   private unsub: (() => void) | null = null;
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
   private encounterButton: Button | null = null;
-  private cycleTargetButton: Button | null = null;
   private battleStage: HuntBattleStage | null = null;
+  private listLayer: Node | null = null;
+  private battleOverlay: Node | null = null;
+  private noticeLabel: Label | null = null;
+
+  private selectedTier = 1;
+  private page = 0;
+  private notice = '';
   private styled = false;
+  private lastHunting: boolean | null = null;
 
   onEnable(): void {
     this.unbindEvents();
-    this.ensureBattleStage();
-    this.ensureEncounterButton();
+    this.ensureLayers();
     this.applyExploreSkins();
     this.scheduleOnce?.(() => {
       this.styled = false;
       this.applyExploreSkins();
+      this.refresh();
     }, 0);
     const bind = (node: Node | null | undefined, handler: () => void): void => {
       if (!node) return;
@@ -45,79 +76,10 @@ export class ExploreView extends Component {
     bind(this.stopHuntButton?.node, () => this.onClickStopHunt());
     bind(this.padButton?.node, () => this.onClickPad());
     bind(this.encounterButton?.node, () => this.onClickEncounter());
-    bind(this.cycleTargetButton?.node, () => this.onClickCycleTarget());
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
     this.refresh();
-  }
-
-  private ensureBattleStage(): void {
-    if (this.battleStage?.isValid || typeof UITransform !== 'function') return;
-    let stageNode = this.node.getChildByName('HuntBattleStage');
-    if (!stageNode) {
-      stageNode = new Node('HuntBattleStage');
-      stageNode.layer = this.node.layer;
-      stageNode.setPosition(0, 215, 0);
-      this.node.addChild(stageNode);
-      const bgIdx = this.node.children.findIndex(c => c.name === 'BG');
-      (stageNode as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(bgIdx >= 0 ? bgIdx + 1 : 1);
-    }
-    this.battleStage = stageNode.getComponent(HuntBattleStage) ?? stageNode.addComponent(HuntBattleStage);
-    this.battleStage.buildStage();
-  }
-
-  private applyExploreSkins(): void {
-    if (this.styled || typeof UITransform !== 'function') return;
-    this.styled = true;
-    // 彻底去掉底部无用「奇遇见闻」大段文本墙和多余标签，让云渊斗法台与山水留白成为主角
-    const logNode = this.node.getChildByName('AdventureLogLabel');
-    if (logNode) logNode.active = false;
-    const oldLogCard = this.node.getChildByName('ExploreLogCard');
-    if (oldLogCard) oldLogCard.active = false;
-    const fortune = this.node.getChildByName('FortuneLabel');
-    if (fortune) fortune.active = false;
-    if (this.failBonusLabel?.node) this.failBonusLabel.node.active = false;
-
-    if (this.summaryLabel?.node) this.summaryLabel.node.setPosition(0, 392, 0);
-    const stageNode = this.node.getChildByName('HuntBattleStage');
-    if (stageNode) stageNode.setPosition(0, 178, 0);
-    if (this.huntLabel?.node) this.huntLabel.node.setPosition(0, 26, 0);
-    if (this.huntProgress?.node) this.huntProgress.node.setPosition(0, -4, 0);
-
-    // 主按钮精简为一对并排圆润主操作（开始/收剑）
-    if (this.huntButton?.node) this.huntButton.node.setPosition(-128, -94, 0);
-    if (this.stopHuntButton?.node) this.stopHuntButton.node.setPosition(128, -94, 0);
-    applyIconPillStyle(this.huntButton?.node, ART_MANIFEST.ui.tabLilian, {
-      fillHex: '#2B6E6E',
-      borderHex: '#C6A86C',
-      textHex: '#FAF6EC',
-      width: 220,
-      height: 58,
-      iconSize: 38,
-    });
-    applyIconPillStyle(this.stopHuntButton?.node, ART_MANIFEST.ui.qishi, {
-      fillHex: '#FAF6EC',
-      borderHex: '#C6A86C',
-      textHex: '#22201D',
-      width: 220,
-      height: 58,
-      iconSize: 38,
-    });
-
-    // 三个辅助功能全部改为无框清雅小圆图标（彻底告别 5 个长方形按钮堆砌！）
-    if (this.encounterButton?.node) {
-      this.encounterButton.node.setPosition(-190, -252, 0);
-      applyAiryInkIconStyle(this.encounterButton.node, ART_MANIFEST.ui.bldSecret, { iconSize: 60, labelText: '机缘' });
-    }
-    if (this.cycleTargetButton?.node) {
-      this.cycleTargetButton.node.setPosition(0, -252, 0);
-      applyAiryInkIconStyle(this.cycleTargetButton.node, ART_MANIFEST.ui.lingshou, { iconSize: 60, labelText: '换妖' });
-    }
-    if (this.padButton?.node) {
-      this.padButton.node.setPosition(190, -252, 0);
-      applyAiryInkIconStyle(this.padButton.node, ART_MANIFEST.ui.tabXiantu, { iconSize: 60, labelText: '垫刀' });
-    }
   }
 
   onDisable(): void {
@@ -133,71 +95,350 @@ export class ExploreView extends Component {
     this.boundHandlers = [];
   }
 
-  onClickHunt(): void { GameApp.instance?.engine.huntBeast(); }
-  onClickStopHunt(): void { GameApp.instance?.engine.stopHunt(); }
-  onClickPad(): void { GameApp.instance?.engine.padTribulationFail(); }
-  onClickEncounter(): void {
-    GameApp.instance?.engine.exploreEncounter();
-  }
-  onClickCycleTarget(): void {
-    GameApp.instance?.engine.cycleHuntTarget();
+  private ensureLayers(): void {
+    if (typeof UITransform !== 'function') return;
+
+    if (!this.listLayer || !this.listLayer.isValid) {
+      let n = this.node.getChildByName('ExploreBeastListLayer');
+      if (!n) {
+        n = new Node('ExploreBeastListLayer');
+        n.layer = this.node.layer;
+        n.addComponent(UITransform).setContentSize(710, 860);
+        n.setPosition(0, 26, 0);
+        this.node.addChild(n);
+      }
+      this.listLayer = n;
+    }
+
+    if (!this.battleOverlay || !this.battleOverlay.isValid) {
+      let b = this.node.getChildByName('ExploreBattleOverlay');
+      if (!b) {
+        b = new Node('ExploreBattleOverlay');
+        b.layer = this.node.layer;
+        b.addComponent(UITransform).setContentSize(710, 600);
+        b.setPosition(0, 120, 0);
+        this.node.addChild(b);
+      }
+      this.battleOverlay = b;
+    }
+
+    if (!this.battleStage?.isValid) {
+      let stageNode = this.battleOverlay.getChildByName('HuntBattleStage') ?? this.node.getChildByName('HuntBattleStage');
+      if (!stageNode) {
+        stageNode = new Node('HuntBattleStage');
+        stageNode.layer = this.battleOverlay.layer;
+        this.battleOverlay.addChild(stageNode);
+      } else if (stageNode.parent !== this.battleOverlay) {
+        stageNode.parent = this.battleOverlay;
+      }
+      stageNode.setPosition(0, 96, 0);
+      this.battleStage = stageNode.getComponent(HuntBattleStage) ?? stageNode.addComponent(HuntBattleStage);
+      this.battleStage.buildStage();
+    }
+
+    // 寻访机缘按钮
+    if (!this.encounterButton) {
+      let enc = this.node.getChildByName('BtnSeekEncounter');
+      if (!enc) {
+        enc = new Node('BtnSeekEncounter');
+        enc.layer = this.node.layer;
+        enc.addComponent(UITransform).setContentSize(110, 96);
+        enc.addComponent(Button);
+        const lblNode = new Node('BtnSeekEncounterText');
+        lblNode.layer = this.node.layer;
+        lblNode.addComponent(UITransform).setContentSize(110, 26);
+        const lbl = lblNode.addComponent(Label);
+        lbl.string = '机缘';
+        lbl.fontSize = 16;
+        enc.addChild(lblNode);
+        this.node.addChild(enc);
+        InkMotion.bindPressScale(enc);
+      }
+      this.encounterButton = enc.getComponent(Button) ?? enc.addComponent(Button);
+    }
+
+    // 底部提示条
+    if (!this.noticeLabel || !this.noticeLabel.isValid) {
+      let nNode = this.node.getChildByName('ExploreNoticeLabel');
+      if (!nNode) {
+        nNode = new Node('ExploreNoticeLabel');
+        nNode.layer = this.node.layer;
+        nNode.addComponent(UITransform).setContentSize(640, 32);
+        nNode.setPosition(0, -334, 0);
+        const lbl = nNode.addComponent(Label);
+        lbl.fontSize = 16;
+        lbl.color = new Color().fromHEX(THEME_COLORS.JADE);
+        this.node.addChild(nNode);
+      }
+      this.noticeLabel = nNode.getComponent(Label);
+    }
   }
 
-  private ensureEncounterButton(): void {
-    const makeSubBtn = (name: string, text: string, x: number, color: string): Button => {
-      let node = this.node.getChildByName(name);
-      if (!node) {
-        node = new Node(name);
-        node.layer = this.node.layer;
-        node.addComponent(UITransform).setContentSize(210, 50);
-        node.setPosition(x, -78, 0);
-        const btn = node.addComponent(Button);
-        const lblNode = new Node(`${name}Text`);
-        lblNode.layer = this.node.layer;
-        lblNode.addComponent(UITransform).setContentSize(210, 50);
-        const lbl = lblNode.addComponent(Label);
-        lbl.string = text;
-        lbl.fontSize = 21;
-        lbl.color = new Color().fromHEX(color);
-        node.addChild(lblNode);
-        this.node.addChild(node);
-        InkMotion.bindPressScale(node);
-        return btn;
-      }
-      node.setPosition(x, -78, 0);
-      return node.getComponent(Button) ?? node.addComponent(Button);
-    };
-    if (!this.encounterButton) {
-      this.encounterButton = makeSubBtn('BtnSeekEncounter', '寻访山水机缘', -130, THEME_COLORS.JADE);
+  private applyExploreSkins(): void {
+    if (this.styled || typeof UITransform !== 'function') return;
+    this.styled = true;
+
+    // 隐藏旧版多余文字墙和冗余按钮
+    for (const hideName of ['AdventureLogLabel', 'ExploreLogCard', 'FortuneLabel', 'BtnCycleHuntTarget']) {
+      const n = this.node.getChildByName(hideName);
+      if (n) n.active = false;
     }
-    if (!this.cycleTargetButton) {
-      this.cycleTargetButton = makeSubBtn('BtnCycleHuntTarget', '切换狩猎妖兽', 130, THEME_COLORS.GOLD);
+    if (this.failBonusLabel?.node) this.failBonusLabel.node.active = false;
+    if (this.summaryLabel?.node) this.summaryLabel.node.active = false;
+    if (this.huntButton?.node) this.huntButton.node.active = false;
+
+    if (this.huntLabel?.node) {
+      this.huntLabel.node.setPosition(0, -48, 0);
+      this.huntLabel.fontSize = 18;
+      this.huntLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
     }
+    if (this.huntProgress?.node) {
+      this.huntProgress.node.setPosition(0, -80, 0);
+    }
+    if (this.stopHuntButton?.node) {
+      this.stopHuntButton.node.setPosition(0, -148, 0);
+      applyIconPillStyle(this.stopHuntButton.node, ART_MANIFEST.ui.qishi, {
+        fillHex: '#A62D26',
+        borderHex: '#DFB66E',
+        textHex: '#FAF6EC',
+        width: 224,
+        height: 54,
+        iconSize: 34,
+      });
+      const lbl = this.stopHuntButton.node.getChildByName(`${this.stopHuntButton.node.name}Text`)?.getComponent(Label)
+        ?? this.stopHuntButton.node.getComponent(Label);
+      if (lbl) lbl.string = '收剑返回';
+    }
+
+    // 底部两枚清爽小圆辅助图标（机缘 / 垫刀）
+    if (this.encounterButton?.node) {
+      this.encounterButton.node.setPosition(-120, -412, 0);
+      applyAiryInkIconStyle(this.encounterButton.node, ART_MANIFEST.ui.bldSecret, { iconSize: 56, labelText: '机缘' });
+    }
+    if (this.padButton?.node) {
+      this.padButton.node.setPosition(120, -412, 0);
+      applyAiryInkIconStyle(this.padButton.node, ART_MANIFEST.ui.tabXiantu, { iconSize: 56, labelText: '垫刀' });
+    }
+  }
+
+  onClickHunt(): void { GameApp.instance?.engine.huntBeast(); }
+  onClickStopHunt(): void {
+    GuqinAudio.playScroll();
+    GameApp.instance?.engine.stopHunt();
+  }
+  onClickPad(): void {
+    const r = GameApp.instance?.engine.padTribulationFail();
+    if (r) this.notice = r.message;
+    this.refresh();
+  }
+  onClickEncounter(): void {
+    const r = GameApp.instance?.engine.exploreEncounter();
+    if (r) this.notice = r.message;
+    this.refresh();
+  }
+
+  private startFightBeast(beast: BeastDefinition): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine) return;
+    if (engine.state.zuo) {
+      this.notice = '此身已坐化，无法出战。';
+      this.refresh();
+      return;
+    }
+    const myPow = engine.getTotalPower();
+    if (myPow < beast.power) {
+      this.notice = `【${beast.name}】需战力 ${GameEngine.formatNumber(beast.power)}，当前仅 ${GameEngine.formatNumber(myPow)}，暂不可敌！`;
+      this.refresh();
+      return;
+    }
+    GuqinAudio.playBell(false);
+    engine.state.huntBeast = beast.id;
+    engine.state.huntProg = 0;
+    this.notice = `拔剑迎战【${beast.name}】！`;
+    engine.bus.emit('state:changed', engine.state);
+  }
+
+  private renderBeastList(): void {
+    const engine = GameApp.instance?.engine;
+    if (!engine || !this.listLayer) return;
+    const myPow = engine.getTotalPower();
+    clearChildren(this.listLayer);
+
+    // 1. 顶部五卷品阶页签（妖兽卷 / 灵兽卷 / 仙兽卷 / 魔兽卷 / 神兽卷）
+    TIER_TABS.forEach((t, idx) => {
+      const tx = -264 + idx * 132;
+      const active = t.tier === this.selectedTier;
+      createPillButton(this.listLayer!, `TierTab_${t.tier}`, t.label, {
+        x: tx,
+        y: 382,
+        w: 122,
+        h: 42,
+        fontSize: 17,
+        fillHex: active ? '#2B6E6E' : '#FAF5E8',
+        borderHex: active ? '#D6B06C' : '#D0BEA0',
+        textHex: active ? '#FAF6EC' : THEME_COLORS.INK_PRIMARY,
+        onClick: () => {
+          GuqinAudio.playGuqin(idx);
+          this.selectedTier = t.tier;
+          this.page = 0;
+          this.renderBeastList();
+        },
+      });
+    });
+
+    // 2. 当前品阶妖兽列表（每页 4 张水墨妖兽大卡片）
+    const allInTier = BEASTS.filter(b => b.tier === this.selectedTier);
+    const perPage = 4;
+    const totalPages = Math.max(1, Math.ceil(allInTier.length / perPage));
+    this.page = Math.max(0, Math.min(totalPages - 1, this.page));
+    const slice = allInTier.slice(this.page * perPage, this.page * perPage + perPage);
+
+    createLabelNode(this.listLayer, 'TierSummary', `云渊秘境 · ${BEAST_TIER_NAME[this.selectedTier]}（当前战力 ${GameEngine.formatNumber(myPow)}）`, {
+      x: -96,
+      y: 326,
+      w: 440,
+      h: 28,
+      fontSize: 17,
+      colorHex: THEME_COLORS.INK_PRIMARY,
+    });
+    if (totalPages > 1) {
+      createPillButton(this.listLayer, 'BtnBeastPrev', '上页', {
+        x: 204,
+        y: 326,
+        w: 76,
+        h: 32,
+        fontSize: 15,
+        fillHex: '#F3EBD8',
+        borderHex: '#C6A468',
+        textHex: THEME_COLORS.INK_PRIMARY,
+        enabled: this.page > 0,
+        onClick: () => { this.page--; this.renderBeastList(); },
+      });
+      createPillButton(this.listLayer, 'BtnBeastNext', '下页', {
+        x: 292,
+        y: 326,
+        w: 76,
+        h: 32,
+        fontSize: 15,
+        fillHex: '#F3EBD8',
+        borderHex: '#C6A468',
+        textHex: THEME_COLORS.INK_PRIMARY,
+        enabled: this.page < totalPages - 1,
+        onClick: () => { this.page++; this.renderBeastList(); },
+      });
+    }
+
+    slice.forEach((beast, idx) => {
+      const cy = 224 - idx * 144;
+      const canBeat = myPow >= beast.power;
+      const dropName = ITEMS[beast.drop]?.n ?? beast.drop;
+      const bossExtra = beast.bossDrop ? ` · 稀掉【${ITEMS[beast.bossDrop]?.n ?? beast.bossDrop}】` : '';
+
+      const card = new Node(`BeastCard_${beast.id}`);
+      card.layer = this.listLayer!.layer;
+      card.addComponent(UITransform).setContentSize(684, 130);
+      card.setPosition(0, cy, 0);
+      drawCardBox(card.addComponent(Graphics), 684, 130, {
+        radius: 15,
+        fillHex: beast.boss ? '#FDF6E7' : '#FFFDF7',
+        fillAlpha: 244,
+        borderHex: beast.boss ? '#C68B3A' : (canBeat ? '#B5CFC5' : '#D5C5AA'),
+        lineWidth: beast.boss ? 2.0 : 1.4,
+      });
+      this.listLayer!.addChild(card);
+
+      // 左侧真实水墨妖兽立绘圆框
+      const frame = new Node('BeastFrame');
+      frame.layer = card.layer;
+      frame.addComponent(UITransform).setContentSize(102, 102);
+      frame.setPosition(-276, 0, 0);
+      const fg = frame.addComponent(Graphics);
+      fg.fillColor = new Color(244, 238, 224, 235);
+      fg.circle(0, 0, 48);
+      fg.fill();
+      fg.strokeColor = beast.boss ? new Color(198, 139, 58, 225) : new Color(192, 174, 140, 185);
+      fg.lineWidth = 1.6;
+      fg.circle(0, 0, 48);
+      fg.stroke();
+      card.addChild(frame);
+
+      const portrait = new Node('BeastSprite');
+      portrait.layer = card.layer;
+      portrait.setPosition(-276, 0, 0);
+      setCustomSprite(portrait, resolveItemSpritePath(beast.id), 92, 92);
+      card.addChild(portrait);
+
+      createLabelNode(card, 'Name', `${beast.name}${beast.boss ? '  [首领]' : ''}`, {
+        x: -34,
+        y: 32,
+        w: 360,
+        h: 30,
+        fontSize: 21,
+        colorHex: beast.boss ? THEME_COLORS.CINNABAR : THEME_COLORS.INK_PRIMARY,
+      });
+      createLabelNode(card, 'Pow', `需求战力：${GameEngine.formatNumber(beast.power)}（${canBeat ? '可斩杀' : '战力不足'}）`, {
+        x: -34,
+        y: -2,
+        w: 360,
+        h: 24,
+        fontSize: 15,
+        colorHex: canBeat ? THEME_COLORS.JADE : THEME_COLORS.CINNABAR,
+      });
+      createLabelNode(card, 'Drop', `掉落：${dropName} · 妖兽卵${bossExtra}`, {
+        x: -34,
+        y: -32,
+        w: 370,
+        h: 24,
+        fontSize: 14,
+        colorHex: THEME_COLORS.INK_SECONDARY,
+      });
+
+      createPillButton(card, 'BtnFight', canBeat ? '击杀妖兽' : '战力不足', {
+        x: 248,
+        y: 0,
+        w: 146,
+        h: 48,
+        fontSize: 18,
+        fillHex: beast.boss ? '#A62D26' : '#2B6E6E',
+        borderHex: '#DFB66E',
+        enabled: canBeat && !engine.state.zuo,
+        onClick: () => this.startFightBeast(beast),
+      });
+    });
   }
 
   protected refresh(): void {
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     const view = engine.getExploreView();
-    const activeBeastId = engine.state.huntBeast
-      || HuntSystem.strongest(engine.state, engine.getTotalPower())?.id
-      || 'wolf';
-    this.battleStage?.syncState({
-      sex: engine.state.sex,
-      beastId: activeBeastId,
-      hunting: !!engine.state.huntBeast,
-      progress: view.huntProgress,
-      power: engine.getTotalPower(),
-    });
-    if (this.summaryLabel) this.summaryLabel.string = view.summary;
-    if (this.failBonusLabel) {
-      this.failBonusLabel.string = `垫刀祝福 +${Math.round(view.failBonus * 100)}%`;
-      this.failBonusLabel.color = new Color().fromHEX(view.failBonus > 0 ? THEME_COLORS.GOLD : THEME_COLORS.INK_MUTE);
+    const isHunting = !!engine.state.huntBeast;
+
+    // 核心切换：未点击击杀妖兽时，彻底隐藏战斗舞台，展示清爽妖兽图鉴卡片！
+    if (this.listLayer) this.listLayer.active = !isHunting;
+    if (this.battleOverlay) this.battleOverlay.active = isHunting;
+    if (this.huntLabel?.node) this.huntLabel.node.active = isHunting;
+    if (this.huntProgress?.node) this.huntProgress.node.active = isHunting;
+    if (this.stopHuntButton?.node) this.stopHuntButton.node.active = isHunting;
+
+    if (isHunting) {
+      this.battleStage?.syncState({
+        sex: engine.state.sex,
+        beastId: engine.state.huntBeast || 'rat',
+        hunting: true,
+        progress: view.huntProgress,
+        power: engine.getTotalPower(),
+      });
+      if (this.huntLabel) this.huntLabel.string = view.huntText;
+      if (this.huntProgress) this.huntProgress.progress = view.huntProgress;
+      if (this.stopHuntButton) this.stopHuntButton.interactable = !engine.state.zuo;
+    } else if (this.lastHunting !== false) {
+      this.renderBeastList();
     }
-    if (this.huntLabel) this.huntLabel.string = view.huntText;
-    if (this.huntProgress) this.huntProgress.progress = view.huntProgress;
-    if (this.huntButton) this.huntButton.interactable = view.canHunt && !engine.state.huntBeast;
-    if (this.stopHuntButton) this.stopHuntButton.interactable = !!engine.state.huntBeast && !engine.state.zuo;
+    this.lastHunting = isHunting;
+
+    if (this.noticeLabel) {
+      this.noticeLabel.string = this.notice || (isHunting ? '实时剑气斗法中，击杀妖兽自动拾取材料与灵兽卵' : '点击任意妖兽的「击杀妖兽」按钮即可发起实战');
+    }
     if (this.padButton) this.padButton.interactable = view.canPad;
     if (this.padRedDot) this.padRedDot.active = view.canPad;
   }

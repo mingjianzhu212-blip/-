@@ -5,12 +5,16 @@ import { GUIDE_STEPS } from '../data/GameConfigs';
 import { ART_PATHS } from '../data/AssetPaths';
 import { RANKS } from '../data/GameConfigs';
 import { applySprite } from './AssetLoader';
+import { AlchemySubView } from './AlchemySubView';
 import { BreakthroughVFX } from './BreakthroughVFX';
 import { CaveAuraVFX } from './CaveAuraVFX';
+import { ForgeSubView } from './ForgeSubView';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { applyAiryInkIconStyle, applyIconPillStyle, attachAliveFloat } from './InkButtonSkin';
 import { PaperModalLayer } from './PaperModalLayer';
+import { SpiritBeastSubView } from './SpiritBeastSubView';
+import { SpiritFieldSubView } from './SpiritFieldSubView';
 import { CocosArtLoader } from './CocosArtLoader';
 import { InkMotion } from './InkMotion';
 
@@ -295,40 +299,29 @@ export class CaveView extends Component {
     if (this.feedbackLabel) this.feedbackLabel.string = result.message;
   }
 
-  onClickField(): void { this.action('interactPlot'); }
+  private getOverlayHost(): Node {
+    return this.node.parent?.parent ?? this.node.parent ?? this.node;
+  }
+
+  onClickField(): void {
+    GuqinAudio.playScroll();
+    SpiritFieldSubView.open(this.getOverlayHost());
+  }
   onClickRefine(): void {
     GuqinAudio.playScroll();
-    PaperModalLayer.showWorkshop('alchemy');
+    AlchemySubView.open(this.getOverlayHost());
   }
   onClickUpgradeDan(): void {
     GuqinAudio.playScroll();
-    PaperModalLayer.showMenu(notice => {
-      const engine = GameApp.instance?.engine;
-      if (!engine) return { title: '洞府营造谱', body: '', actions: [] };
-      const s = engine.state;
-      return {
-        title: '洞府灵脉营造谱',
-        body: engine.getCaveBuildSummary(notice),
-        actions: [
-          { label: `升聚灵洞府 Lv.${s.cave + 1}`, enabled: s.cave < 20, run: () => engine.upgradeBuilding('cave').message },
-          { label: `升百草灵园 Lv.${s.field + 1}`, enabled: s.field < 30, run: () => engine.upgradeBuilding('field').message },
-          { label: `辟玄铁矿脉 Lv.${s.mine + 1}`, enabled: s.mine < 30, run: () => engine.upgradeBuilding('mine').message },
-          { label: `升炼丹房 Lv.${s.dan + 1}`, enabled: s.dan < 10, run: () => engine.upgradeBuilding('dan').message },
-          { label: `升炼器坊 Lv.${s.forge + 1}`, enabled: s.forge < 10, run: () => engine.upgradeBuilding('forge').message },
-          { label: '淬灵洗练词条', enabled: s.weapon > 0, run: () => engine.reforgeWeaponAffix().message },
-        ],
-      };
-    });
+    SpiritFieldSubView.open(this.getOverlayHost());
   }
   onClickForge(): void {
     GuqinAudio.playScroll();
-    PaperModalLayer.showWorkshop('forge');
+    ForgeSubView.open(this.getOverlayHost());
   }
   onClickHatch(): void {
-    const engine = GameApp.instance?.engine;
-    if (!engine) return;
-    const res = engine.state.pets.length > 0 ? engine.feedPet(0) : engine.hatchOrTogglePet();
-    if (this.feedbackLabel) this.feedbackLabel.string = res.message;
+    GuqinAudio.playScroll();
+    SpiritBeastSubView.open(this.getOverlayHost());
   }
   onClickBag(): void {
     GuqinAudio.playScroll();
@@ -417,10 +410,10 @@ export class CaveView extends Component {
     }
     if (this.forgeButton) this.forgeButton.interactable = alive;
     if (this.hatchButton) {
-      this.hatchButton.interactable = alive && (s.pets.length > 0 || s.eggs.length > 0);
+      this.hatchButton.interactable = alive;
       const lbl = this.hatchButton.node.getComponent(Label)
         ?? this.hatchButton.node.getChildByName(`${this.hatchButton.node.name}Text`)?.getComponent(Label);
-      if (lbl) lbl.string = s.pets.length > 0 ? '灵兽' : '孵兽';
+      if (lbl) lbl.string = '灵兽';
     }
     if (this.bagButton) this.bagButton.interactable = alive;
   }

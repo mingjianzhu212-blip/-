@@ -8,6 +8,7 @@ import { GameApp } from './GameApp';
 import { CocosArtLoader } from './CocosArtLoader';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
+import { SectTabView } from './SectTabView';
 
 const { ccclass, property } = _decorator;
 
@@ -15,7 +16,7 @@ export const TAB_BAR_ITEMS: ReadonlyArray<{ id: TabId; name: string; art: ArtRes
   { id: 'cave', name: '洞府', art: ART_SCENES.caveCultivation, icon: ART_MANIFEST.ui.tabDongfu },
   { id: 'town', name: '城镇', art: ART_SCENES.qingxuTown, icon: ART_MANIFEST.ui.tabChengzhen },
   { id: 'explore', name: '历练', art: ART_SCENES.exploreSecretRealm, icon: ART_MANIFEST.ui.tabLilian },
-  { id: 'story', name: '仙途', art: ART_SCENES.storyScroll, icon: ART_MANIFEST.ui.tabXiantu },
+  { id: 'story', name: '宗门', art: ART_SCENES.sectPeak, icon: ART_MANIFEST.ui.bldZong },
   { id: 'role', name: '人物', art: ART_SCENES.roleHall, icon: ART_MANIFEST.ui.tabRenwu },
 ];
 
@@ -125,6 +126,7 @@ export class TabBarController extends Component {
 
       const label = this.tabLabels[index];
       if (label) {
+        label.string = item.name;
         label.fontSize = 18;
         (label as unknown as { lineHeight?: number }).lineHeight = 22;
         if (label.node !== node) {
@@ -132,6 +134,19 @@ export class TabBarController extends Component {
         }
       }
     });
+
+    // 将第 4 页签面板（原仙途）彻底切换为独立完整【宗门】主页面
+    const sectPane = this.tabPanels[3];
+    if (sectPane) {
+      const paneAny = sectPane as unknown as { getComponent: (name: string) => Component | null };
+      const legacyDao = paneAny.getComponent('DaoPathPanel');
+      if (legacyDao) legacyDao.enabled = false;
+      const legacyStory = paneAny.getComponent('StoryView');
+      if (legacyStory) legacyStory.enabled = false;
+      if (!sectPane.getComponent(SectTabView)) {
+        sectPane.addComponent(SectTabView);
+      }
+    }
   }
 
   onDisable(): void {
