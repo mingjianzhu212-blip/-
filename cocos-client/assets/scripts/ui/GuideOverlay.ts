@@ -1,4 +1,4 @@
-import { _decorator, Button, Component, Label, Node, Sprite, UIOpacity, UITransform, Vec3, director } from 'cc';
+import { _decorator, Button, Color, Component, Label, Node, Sprite, UIOpacity, UITransform, Vec3, director } from 'cc';
 import { GuideSystem } from '../core/GuideSystem';
 import { ART_PATHS, type ArtResourceKey } from '../data/AssetPaths';
 import { CocosArtLoader } from './CocosArtLoader';
@@ -100,7 +100,11 @@ export class GuideOverlay extends Component {
     const mainActive = GameApp.instance?.mainGameLayer?.active
       ?? director.getScene()?.name === 'MainGameScene';
     const visible = view.visible && mainActive;
-    if (this.shadeBackdrop) this.shadeBackdrop.active = visible;
+    if (this.shadeBackdrop) {
+      this.shadeBackdrop.active = visible;
+      const shadeSp = this.shadeBackdrop.getComponent(Sprite);
+      if (shadeSp) shadeSp.color = new Color(34, 30, 24, 24);
+    }
     if (this.pillLabel) this.pillLabel.string = view.pillText;
     if (this.barRoot) this.barRoot.active = visible;
     if (view.step) {

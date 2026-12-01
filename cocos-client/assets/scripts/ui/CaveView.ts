@@ -1,4 +1,4 @@
-import { _decorator, Component, Button, Label, Node, Sprite, Color } from 'cc';
+import { _decorator, Component, Button, Label, Node, Sprite, UITransform, Color } from 'cc';
 import { ART_SCENES } from '../core/ArtRegistry';
 import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GUIDE_STEPS } from '../data/GameConfigs';
@@ -7,6 +7,7 @@ import { applySprite } from './AssetLoader';
 import { CaveAuraVFX } from './CaveAuraVFX';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
+import { applyIconPillStyle, applyJadeMedallionStyle, applyScrollBannerStyle } from './InkButtonSkin';
 import { PaperModalLayer } from './PaperModalLayer';
 import { CocosArtLoader } from './CocosArtLoader';
 import { InkMotion } from './InkMotion';
@@ -39,10 +40,16 @@ export class CaveView extends Component {
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
   private pressUnbinds: Array<() => void> = [];
   private auraVfx: CaveAuraVFX | null = null;
+  private styled = false;
 
   onEnable(): void {
     this.unbindEvents();
     this.ensureAuraVfx();
+    this.applyXianxiaSkins();
+    this.scheduleOnce?.(() => {
+      this.styled = false;
+      this.applyXianxiaSkins();
+    }, 0);
     const bind = (node: Node | null | undefined, handler: () => void): void => {
       if (!node) return;
       node.on(Button.EventType.CLICK, handler, this);
@@ -61,6 +68,119 @@ export class CaveView extends Component {
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
     this.refresh();
+  }
+
+  /** 将洞府全部扁平长方形按钮升级为青玉鎏金圆形法印与彩墨卷轴印牌。 */
+  private applyXianxiaSkins(): void {
+    if (this.styled || typeof UITransform !== 'function') return;
+    this.styled = true;
+
+    // 顶部信息卡片换鎏金山水卷轴
+    const infoCard = this.fieldLabel?.node?.parent;
+    if (infoCard && infoCard !== this.node) {
+      applyScrollBannerStyle(infoCard);
+    }
+
+    // 中央「破境」大印：方形底替换为青玉鎏金莲花圆形法印
+    const breakNode = this.breakButton?.node ?? this.node.getChildByName('BtnBreak');
+    if (breakNode) {
+      const sp = breakNode.getComponent(Sprite);
+      if (sp) {
+        sp.type = Sprite.Type.SIMPLE;
+        const sizeModeEnum = (Sprite as unknown as { SizeMode?: { CUSTOM?: number } }).SizeMode;
+        if (sizeModeEnum?.CUSTOM !== undefined) {
+          (sp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
+        }
+        void applySprite(sp, ART_MANIFEST.ui.jadeMedallion);
+      }
+      const ui = breakNode.getComponent(UITransform);
+      ui?.setContentSize(164, 164);
+      const btn = breakNode.getComponent(Button);
+      const transEnum = (Button as unknown as { Transition?: { SCALE?: number } }).Transition;
+      if (btn && transEnum?.SCALE !== undefined) {
+        const btnAny = btn as unknown as { transition?: number; zoomScale?: number };
+        btnAny.transition = transEnum.SCALE;
+        btnAny.zoomScale = 0.95;
+      }
+    }
+
+    // 中排三主力：吐纳打坐（玉青金边卷轴）、灵田（青玉法印）、储物袋（宣纸金边卷轴）
+    const sitNode = this.node.getChildByName('BtnSit');
+    if (sitNode) {
+      sitNode.setPosition(-195, -255, 0);
+      applyIconPillStyle(sitNode, ART_MANIFEST.ui.sit, {
+        fillHex: '#246668',
+        borderHex: '#D4A84E',
+        textHex: '#FAF6EC',
+        width: 178,
+        height: 62,
+        iconSize: 42,
+      });
+    }
+    const fieldNode = this.fieldButton?.node ?? this.node.getChildByName('BtnField');
+    if (fieldNode) {
+      fieldNode.setPosition(0, -255, 0);
+      applyJadeMedallionStyle(fieldNode, ART_MANIFEST.ui.lingtian, {
+        size: 76,
+        iconSize: 54,
+        plaqueWidth: 108,
+        accentHex: '#287577',
+      });
+    }
+    const bagNode = this.bagButton?.node ?? this.node.getChildByName('BtnBag');
+    if (bagNode) {
+      bagNode.setPosition(195, -255, 0);
+      applyIconPillStyle(bagNode, ART_MANIFEST.ui.bag, {
+        fillHex: '#FCF7EA',
+        borderHex: '#C6A468',
+        textHex: '#22201D',
+        width: 174,
+        height: 62,
+        iconSize: 40,
+      });
+    }
+
+    // 底排四大设施：全改青玉鎏金圆形法印 + 彩墨立体图标
+    const refineNode = this.refineButton?.node ?? this.node.getChildByName('BtnRefine');
+    if (refineNode) {
+      refineNode.setPosition(-258, -402, 0);
+      applyJadeMedallionStyle(refineNode, ART_MANIFEST.ui.danfang, {
+        size: 78,
+        iconSize: 58,
+        plaqueWidth: 118,
+        accentHex: '#C68B3A',
+      });
+    }
+    const upNode = this.upgradeDanButton?.node ?? this.node.getChildByName('BtnUpgradeDan');
+    if (upNode) {
+      upNode.setPosition(-86, -402, 0);
+      applyJadeMedallionStyle(upNode, ART_MANIFEST.ui.tabDongfu, {
+        size: 78,
+        iconSize: 58,
+        plaqueWidth: 118,
+        accentHex: '#287577',
+      });
+    }
+    const forgeNode = this.forgeButton?.node ?? this.node.getChildByName('BtnForge');
+    if (forgeNode) {
+      forgeNode.setPosition(86, -402, 0);
+      applyJadeMedallionStyle(forgeNode, ART_MANIFEST.ui.qishi, {
+        size: 78,
+        iconSize: 58,
+        plaqueWidth: 118,
+        accentHex: '#3B6F9C',
+      });
+    }
+    const hatchNode = this.hatchButton?.node ?? this.node.getChildByName('BtnHatch');
+    if (hatchNode) {
+      hatchNode.setPosition(258, -402, 0);
+      applyJadeMedallionStyle(hatchNode, ART_MANIFEST.ui.lingshou, {
+        size: 78,
+        iconSize: 58,
+        plaqueWidth: 118,
+        accentHex: '#A64D3C',
+      });
+    }
   }
 
   onDisable(): void {
@@ -236,28 +356,17 @@ export class CaveView extends Component {
       const canBrk = engine.canBreakthrough();
       const major = engine.isNextMajorTribulation();
       this.breakButton.interactable = canBrk;
-      const sealBgHex = canBrk ? THEME_COLORS.CINNABAR : '#EAE1CE';
-      const sealBg = new Color().fromHEX(sealBgHex);
+      // 保留青玉鎏金莲花圆印本色，可破境时泛暖金朱霞微光，不压暗变灰
       const sp = this.breakButton.node.getComponent(Sprite);
-      if (sp) sp.color = sealBg.clone();
-      this.breakButton.normalColor = sealBg.clone();
-      this.breakButton.hoverColor = new Color(
-        Math.min(255, Math.round(sealBg.r * 1.08)),
-        Math.min(255, Math.round(sealBg.g * 1.08)),
-        Math.min(255, Math.round(sealBg.b * 1.08)),
-        255,
-      );
-      this.breakButton.pressedColor = new Color(
-        Math.max(0, Math.round(sealBg.r * 0.88)),
-        Math.max(0, Math.round(sealBg.g * 0.88)),
-        Math.max(0, Math.round(sealBg.b * 0.88)),
-        255,
-      );
-      this.breakButton.disabledColor = new Color(224, 215, 198, 220);
+      if (sp) {
+        sp.color = canBrk ? new Color(255, 228, 206, 255) : new Color(255, 255, 255, 235);
+      }
       const btnLbl = this.breakButton.node.getComponent(Label)
         ?? this.breakButton.node.getChildByName(`${this.breakButton.node.name}Text`)?.getComponent(Label);
       if (btnLbl) {
-        btnLbl.color = new Color().fromHEX(canBrk ? '#FAF6EC' : THEME_COLORS.INK_SECONDARY);
+        btnLbl.string = canBrk && major ? '渡劫' : '破境';
+        btnLbl.fontSize = 34;
+        btnLbl.color = new Color().fromHEX(canBrk ? THEME_COLORS.CINNABAR : THEME_COLORS.INK_PRIMARY);
       }
       this.auraVfx?.setAuraState(ratio, canBrk, major);
     }

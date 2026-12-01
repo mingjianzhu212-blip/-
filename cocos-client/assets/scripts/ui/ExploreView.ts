@@ -1,6 +1,7 @@
 import { _decorator, Component, Button, Label, Node, ProgressBar, UITransform, Color } from 'cc';
-import { THEME_COLORS } from '../data/ThemeTokens';
+import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
+import { applyIconPillStyle } from './InkButtonSkin';
 import { InkMotion } from './InkMotion';
 
 const { ccclass, property } = _decorator;
@@ -21,10 +22,16 @@ export class ExploreView extends Component {
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
   private encounterButton: Button | null = null;
   private cycleTargetButton: Button | null = null;
+  private styled = false;
 
   onEnable(): void {
     this.unbindEvents();
     this.ensureEncounterButton();
+    this.applyExploreSkins();
+    this.scheduleOnce?.(() => {
+      this.styled = false;
+      this.applyExploreSkins();
+    }, 0);
     const bind = (node: Node | null | undefined, handler: () => void): void => {
       if (!node) return;
       node.on(Button.EventType.CLICK, handler, this);
@@ -39,6 +46,57 @@ export class ExploreView extends Component {
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
     this.refresh();
+  }
+
+  private applyExploreSkins(): void {
+    if (this.styled || typeof UITransform !== 'function') return;
+    this.styled = true;
+    applyIconPillStyle(this.huntButton?.node, ART_MANIFEST.ui.tabLilian, {
+      fillHex: '#246668',
+      borderHex: '#D4A84E',
+      textHex: '#FAF6EC',
+      width: 244,
+      height: 68,
+      iconSize: 44,
+    });
+    applyIconPillStyle(this.stopHuntButton?.node, ART_MANIFEST.ui.qishi, {
+      fillHex: '#FCF7EA',
+      borderHex: '#C6A468',
+      textHex: '#22201D',
+      width: 244,
+      height: 68,
+      iconSize: 44,
+    });
+    if (this.padButton?.node) this.padButton.node.setPosition(0, 22, 0);
+    applyIconPillStyle(this.padButton?.node, ART_MANIFEST.ui.tabXiantu, {
+      fillHex: '#A62D26',
+      borderHex: '#E0B866',
+      textHex: '#FAF6EC',
+      width: 440,
+      height: 66,
+      iconSize: 44,
+    });
+    if (this.failBonusLabel?.node) {
+      this.failBonusLabel.node.setPosition(0, -120, 0);
+    }
+    if (this.encounterButton?.node) this.encounterButton.node.setPosition(-135, -62, 0);
+    if (this.cycleTargetButton?.node) this.cycleTargetButton.node.setPosition(135, -62, 0);
+    applyIconPillStyle(this.encounterButton?.node, ART_MANIFEST.ui.bldSecret, {
+      fillHex: '#FCF7EA',
+      borderHex: '#287577',
+      textHex: '#236E7B',
+      width: 244,
+      height: 54,
+      iconSize: 38,
+    });
+    applyIconPillStyle(this.cycleTargetButton?.node, ART_MANIFEST.ui.lingshou, {
+      fillHex: '#FCF7EA',
+      borderHex: '#C6A468',
+      textHex: '#8C5E1F',
+      width: 244,
+      height: 54,
+      iconSize: 38,
+    });
   }
 
   onDisable(): void {

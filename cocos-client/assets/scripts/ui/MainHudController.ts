@@ -1,8 +1,9 @@
 import { _decorator, Component, Button, Label, Node, Color } from 'cc';
 import { GameEngine } from '../core/GameEngine';
-import { THEME_COLORS } from '../data/ThemeTokens';
+import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
+import { applyIconPillStyle, applyScrollBannerStyle } from './InkButtonSkin';
 import { PaperModalLayer } from './PaperModalLayer';
 
 const { ccclass, property } = _decorator;
@@ -26,8 +27,21 @@ export class MainHudController extends Component {
 
   private unsub: (() => void) | null = null;
   private bagClickHandler: (() => void) | null = null;
+  private styled = false;
 
   onEnable(): void {
+    if (!this.styled) {
+      this.styled = true;
+      applyScrollBannerStyle(this.node);
+      applyIconPillStyle(this.bagButton?.node, ART_MANIFEST.ui.bag, {
+        fillHex: '#FCF7EA',
+        borderHex: '#C6A468',
+        textHex: '#22201D',
+        width: 124,
+        height: 40,
+        iconSize: 28,
+      });
+    }
     if (this.bagButton?.node) {
       this.bagClickHandler = () => this.onClickBag();
       this.bagButton.node.on(Button.EventType.CLICK, this.bagClickHandler, this);

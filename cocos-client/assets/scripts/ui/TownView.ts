@@ -1,8 +1,10 @@
-import { _decorator, Color, Component, Button, Label, Node } from 'cc';
+import { _decorator, Color, Component, Button, Label, Node, UITransform } from 'cc';
 import { GameEngine } from '../core/GameEngine';
-import { THEME_COLORS } from '../data/ThemeTokens';
+import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
+import { applyTownBuildingStyle } from './InkButtonSkin';
+import { InkMotion } from './InkMotion';
 import { PaperModalLayer } from './PaperModalLayer';
 
 const { ccclass, property } = _decorator;
@@ -23,13 +25,21 @@ export class TownView extends Component {
 
   private unsub: (() => void) | null = null;
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
+  private pressUnbinds: Array<() => void> = [];
+  private styled = false;
 
   onEnable(): void {
     this.unbindEvents();
+    this.applyTownSkins();
+    this.scheduleOnce?.(() => {
+      this.styled = false;
+      this.applyTownSkins();
+    }, 0);
     const bind = (node: Node | null | undefined, handler: () => void): void => {
       if (!node) return;
       node.on(Button.EventType.CLICK, handler, this);
       this.boundHandlers.push({ node, handler });
+      this.pressUnbinds.push(InkMotion.bindPressScale(node));
     };
     bind(this.node.getChildByName('BtnTower'), () => this.onClickTowerSkill());
     bind(this.node.getChildByName('BtnGong'), () => this.onClickUpgradeGong());
@@ -44,6 +54,34 @@ export class TownView extends Component {
     this.refresh();
   }
 
+  /** 将城镇 7 个长方形按钮升级为水墨仙镇建筑地标（塔/阁/坊/宗/台/肆/碑）。 */
+  private applyTownSkins(): void {
+    if (this.styled || typeof UITransform !== 'function') return;
+    this.styled = true;
+    const layout: Array<{ node: Node | null | undefined; x: number; y: number; art: string; accent: string }> = [
+      { node: this.node.getChildByName('BtnTower'), x: -185, y: 245, art: ART_MANIFEST.ui.bldPagoda, accent: '#A62D26' },
+      { node: this.node.getChildByName('BtnGong'), x: 185, y: 245, art: ART_MANIFEST.ui.bldXiu, accent: '#287577' },
+      { node: this.marketButton?.node ?? this.node.getChildByName('BtnMarket'), x: -185, y: 95, art: ART_MANIFEST.ui.bldMarket, accent: '#C68B3A' },
+      { node: this.sectButton?.node ?? this.node.getChildByName('BtnSect'), x: 185, y: 95, art: ART_MANIFEST.ui.bldZong, accent: '#3B6F9C' },
+      { node: this.bountyButton?.node ?? this.node.getChildByName('BtnBounty'), x: -185, y: -55, art: ART_MANIFEST.ui.bldArena, accent: '#9A6E28' },
+      { node: this.node.getChildByName('BtnTea'), x: 185, y: -55, art: ART_MANIFEST.ui.bldVault, accent: '#4F6B4F' },
+      { node: this.steleButton?.node ?? this.node.getChildByName('BtnStele'), x: 0, y: -218, art: ART_MANIFEST.ui.bldRank, accent: '#7A5B32' },
+    ];
+    if (this.bountyLabel?.node) {
+      this.bountyLabel.node.setPosition(0, -128, 0);
+    }
+    for (const item of layout) {
+      if (!item.node) continue;
+      item.node.setPosition(item.x, item.y, 0);
+      applyTownBuildingStyle(item.node, item.art, {
+        width: 210,
+        height: 126,
+        iconSize: 98,
+        accentHex: item.accent,
+      });
+    }
+  }
+
   onDisable(): void {
     this.unbindEvents();
     this.unsub?.();
@@ -55,6 +93,8 @@ export class TownView extends Component {
       if (node?.isValid) node.off(Button.EventType.CLICK, handler, this);
     }
     this.boundHandlers = [];
+    this.pressUnbinds.forEach(fn => fn());
+    this.pressUnbinds = [];
   }
 
   onClickTowerSkill(): void {
