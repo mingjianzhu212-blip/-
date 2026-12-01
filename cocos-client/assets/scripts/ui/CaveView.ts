@@ -7,7 +7,7 @@ import { applySprite } from './AssetLoader';
 import { CaveAuraVFX } from './CaveAuraVFX';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
-import { applyIconPillStyle, applyJadeMedallionStyle, applyScrollBannerStyle } from './InkButtonSkin';
+import { applyIconPillStyle, applyJadeMedallionStyle, applyScrollBannerStyle, attachAliveFloat } from './InkButtonSkin';
 import { PaperModalLayer } from './PaperModalLayer';
 import { CocosArtLoader } from './CocosArtLoader';
 import { InkMotion } from './InkMotion';
@@ -95,6 +95,7 @@ export class CaveView extends Component {
       }
       const ui = breakNode.getComponent(UITransform);
       ui?.setContentSize(164, 164);
+      attachAliveFloat(breakNode, { baseY: breakNode.getPosition().y, ampY: 0, ampScale: 0.032, speed: 2.2, phase: 0 });
       const btn = breakNode.getComponent(Button);
       const transEnum = (Button as unknown as { Transition?: { SCALE?: number } }).Transition;
       if (btn && transEnum?.SCALE !== undefined) {

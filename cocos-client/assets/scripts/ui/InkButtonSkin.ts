@@ -1,6 +1,52 @@
-import { Button, Color, Graphics, Label, Node, Sprite, UITransform } from 'cc';
+import { _decorator, Button, Color, Component, Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { applySprite } from './AssetLoader';
+
+const { ccclass } = _decorator;
+
+/** 轻量灵动悬浮/呼吸微动效：让法印图标、建筑立绘与光晕自然起伏，摆脱静态僵硬感。 */
+@ccclass('InkAliveFloat')
+export class InkAliveFloat extends Component {
+  private baseY = 0;
+  private ampY = 3;
+  private ampScale = 0;
+  private speed = 2.0;
+  private phase = 0;
+  private elapsed = 0;
+  private inited = false;
+
+  public configure(opts: { baseY?: number; ampY?: number; ampScale?: number; speed?: number; phase?: number }): void {
+    this.baseY = opts.baseY ?? this.node.getPosition().y;
+    this.ampY = opts.ampY ?? 3;
+    this.ampScale = opts.ampScale ?? 0;
+    this.speed = opts.speed ?? 2.0;
+    this.phase = opts.phase ?? 0;
+    this.inited = true;
+  }
+
+  update(dt: number): void {
+    if (!this.inited) return;
+    this.elapsed += Math.min(dt, 0.05);
+    const wave = Math.sin(this.elapsed * this.speed + this.phase);
+    if (this.ampY !== 0) {
+      const p = this.node.getPosition();
+      this.node.setPosition(p.x, this.baseY + wave * this.ampY, p.z);
+    }
+    if (this.ampScale !== 0) {
+      const s = 1 + wave * this.ampScale;
+      this.node.setScale(s, s, 1);
+    }
+  }
+}
+
+export function attachAliveFloat(
+  node: Node | null | undefined,
+  opts: { baseY?: number; ampY?: number; ampScale?: number; speed?: number; phase?: number },
+): void {
+  if (!node || typeof Component !== 'function') return;
+  const comp = node.getComponent(InkAliveFloat) ?? node.addComponent(InkAliveFloat);
+  comp.configure(opts);
+}
 
 function findButtonLabel(btnNode: Node): Label | null {
   const named = btnNode.getChildByName(`${btnNode.name}Text`)?.getComponent(Label);
@@ -153,15 +199,19 @@ export function applyJadeMedallionStyle(
     g.circle(0, 0, size * 0.57);
     g.fill();
     (halo as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
+    const btnPos = btnNode.getPosition();
+    attachAliveFloat(halo, { baseY: 14, ampY: 0, ampScale: 0.08, speed: 2.1, phase: (btnPos.x || 0) * 0.012 });
   }
 
   // 青玉鎏金圆座
   const baseSp = ensureChildSprite(btnNode, 'MedallionBase', size, size, 0, 14, 1);
   void applySprite(baseSp, ART_MANIFEST.ui.jadeMedallion);
 
-  // 彩墨主图标
+  // 彩墨主图标（轻盈悬浮呼吸，消除僵硬感）
   const iconSp = ensureChildSprite(btnNode, 'MedallionIcon', iconSize, iconSize, 0, 16, 2);
   void applySprite(iconSp, iconPath);
+  const posX = btnNode.getPosition().x || 0;
+  attachAliveFloat(iconSp.node, { baseY: 16, ampY: 3.2, ampScale: 0.025, speed: 2.3, phase: posX * 0.015 });
 
   // 底部精致宣纸名牌
   drawPlaque(btnNode, 'MedallionPlaque', plaqueW, 28, 0, -size * 0.44, '#FCF8EE', accentHex, 13, 3);
@@ -214,10 +264,14 @@ export function applyTownBuildingStyle(
     g.circle(0, 0, iconSize * 0.54);
     g.stroke();
     (mist as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
+    const bp = btnNode.getPosition();
+    attachAliveFloat(mist, { baseY: 14, ampY: 0, ampScale: 0.045, speed: 1.7, phase: (bp.y || 0) * 0.012 });
   }
 
   const bldSp = ensureChildSprite(btnNode, 'BuildingArt', iconSize, iconSize, 0, 18, 1);
   void applySprite(bldSp, bldPath);
+  const bPos = btnNode.getPosition();
+  attachAliveFloat(bldSp.node, { baseY: 18, ampY: 2.4, ampScale: 0.015, speed: 1.85, phase: (bPos.x || 0) * 0.01 + (bPos.y || 0) * 0.01 });
 
   drawPlaque(btnNode, 'BuildingPlaque', Math.min(w - 10, 174), 34, 0, -40, '#FCF8EE', accentHex, 14, 2);
 

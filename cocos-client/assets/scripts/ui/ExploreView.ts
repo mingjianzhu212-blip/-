@@ -1,6 +1,8 @@
-import { _decorator, Component, Button, Label, Node, ProgressBar, UITransform, Color } from 'cc';
+import { _decorator, Component, Button, Graphics, Label, Node, ProgressBar, UITransform, Color } from 'cc';
+import { HuntSystem } from '../core/HuntSystem';
 import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { GameApp } from './GameApp';
+import { HuntBattleStage } from './HuntBattleStage';
 import { applyIconPillStyle } from './InkButtonSkin';
 import { InkMotion } from './InkMotion';
 
@@ -22,10 +24,12 @@ export class ExploreView extends Component {
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
   private encounterButton: Button | null = null;
   private cycleTargetButton: Button | null = null;
+  private battleStage: HuntBattleStage | null = null;
   private styled = false;
 
   onEnable(): void {
     this.unbindEvents();
+    this.ensureBattleStage();
     this.ensureEncounterButton();
     this.applyExploreSkins();
     this.scheduleOnce?.(() => {
@@ -48,55 +52,104 @@ export class ExploreView extends Component {
     this.refresh();
   }
 
+  private ensureBattleStage(): void {
+    if (this.battleStage?.isValid || typeof UITransform !== 'function') return;
+    let stageNode = this.node.getChildByName('HuntBattleStage');
+    if (!stageNode) {
+      stageNode = new Node('HuntBattleStage');
+      stageNode.layer = this.node.layer;
+      stageNode.setPosition(0, 215, 0);
+      this.node.addChild(stageNode);
+      const bgIdx = this.node.children.findIndex(c => c.name === 'BG');
+      (stageNode as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(bgIdx >= 0 ? bgIdx + 1 : 1);
+    }
+    this.battleStage = stageNode.getComponent(HuntBattleStage) ?? stageNode.addComponent(HuntBattleStage);
+    this.battleStage.buildStage();
+  }
+
   private applyExploreSkins(): void {
     if (this.styled || typeof UITransform !== 'function') return;
     this.styled = true;
+    // 顶部概要与进度重新排布，给中央实时剑气斗法台留出 C 位
+    const fortune = this.node.getChildByName('FortuneLabel');
+    if (fortune) fortune.setPosition(0, 410, 0);
+    if (this.summaryLabel?.node) this.summaryLabel.node.setPosition(0, 368, 0);
+    if (this.huntLabel?.node) this.huntLabel.node.setPosition(0, 74, 0);
+    if (this.huntProgress?.node) this.huntProgress.node.setPosition(0, 46, 0);
+
+    if (this.huntButton?.node) this.huntButton.node.setPosition(-138, -8, 0);
+    if (this.stopHuntButton?.node) this.stopHuntButton.node.setPosition(138, -8, 0);
     applyIconPillStyle(this.huntButton?.node, ART_MANIFEST.ui.tabLilian, {
       fillHex: '#246668',
       borderHex: '#D4A84E',
       textHex: '#FAF6EC',
       width: 244,
-      height: 68,
-      iconSize: 44,
+      height: 60,
+      iconSize: 40,
     });
     applyIconPillStyle(this.stopHuntButton?.node, ART_MANIFEST.ui.qishi, {
       fillHex: '#FCF7EA',
       borderHex: '#C6A468',
       textHex: '#22201D',
       width: 244,
-      height: 68,
-      iconSize: 44,
+      height: 60,
+      iconSize: 40,
     });
-    if (this.padButton?.node) this.padButton.node.setPosition(0, 22, 0);
+    if (this.padButton?.node) this.padButton.node.setPosition(0, -78, 0);
     applyIconPillStyle(this.padButton?.node, ART_MANIFEST.ui.tabXiantu, {
       fillHex: '#A62D26',
       borderHex: '#E0B866',
       textHex: '#FAF6EC',
       width: 440,
-      height: 66,
-      iconSize: 44,
+      height: 58,
+      iconSize: 40,
     });
-    if (this.failBonusLabel?.node) {
-      this.failBonusLabel.node.setPosition(0, -120, 0);
-    }
-    if (this.encounterButton?.node) this.encounterButton.node.setPosition(-135, -62, 0);
-    if (this.cycleTargetButton?.node) this.cycleTargetButton.node.setPosition(135, -62, 0);
+    if (this.encounterButton?.node) this.encounterButton.node.setPosition(-138, -144, 0);
+    if (this.cycleTargetButton?.node) this.cycleTargetButton.node.setPosition(138, -144, 0);
     applyIconPillStyle(this.encounterButton?.node, ART_MANIFEST.ui.bldSecret, {
       fillHex: '#FCF7EA',
       borderHex: '#287577',
       textHex: '#236E7B',
       width: 244,
-      height: 54,
-      iconSize: 38,
+      height: 52,
+      iconSize: 36,
     });
     applyIconPillStyle(this.cycleTargetButton?.node, ART_MANIFEST.ui.lingshou, {
       fillHex: '#FCF7EA',
       borderHex: '#C6A468',
       textHex: '#8C5E1F',
       width: 244,
-      height: 54,
-      iconSize: 38,
+      height: 52,
+      iconSize: 36,
     });
+    if (this.failBonusLabel?.node) {
+      this.failBonusLabel.node.setPosition(0, -186, 0);
+    }
+
+    // 底部奇遇见闻：铺一层半透宣纸卷轴底卡，告别浮在山水上的散乱文字
+    const logNode = this.node.getChildByName('AdventureLogLabel');
+    if (logNode && typeof Graphics === 'function') {
+      logNode.setPosition(0, -308, 0);
+      let card = this.node.getChildByName('ExploreLogCard');
+      if (!card) {
+        card = new Node('ExploreLogCard');
+        card.layer = this.node.layer;
+        card.addComponent(UITransform).setContentSize(672, 184);
+        this.node.addChild(card);
+        const logIdx = this.node.children.indexOf(logNode);
+        if (logIdx >= 0) (card as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(logIdx);
+      }
+      card.setPosition(0, -308, 0);
+      const g = card.getComponent(Graphics) ?? card.addComponent(Graphics);
+      g.clear();
+      g.fillColor = new Color(252, 248, 238, 224);
+      g.roundRect(-336, -92, 672, 184, 14);
+      g.fill();
+      g.strokeColor = new Color(198, 164, 104, 180);
+      g.lineWidth = 1.8;
+      g.roundRect(-335, -91, 670, 182, 13);
+      g.stroke();
+    }
   }
 
   onDisable(): void {
@@ -158,6 +211,16 @@ export class ExploreView extends Component {
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     const view = engine.getExploreView();
+    const activeBeastId = engine.state.huntBeast
+      || HuntSystem.strongest(engine.state, engine.getTotalPower())?.id
+      || 'wolf';
+    this.battleStage?.syncState({
+      sex: engine.state.sex,
+      beastId: activeBeastId,
+      hunting: !!engine.state.huntBeast,
+      progress: view.huntProgress,
+      power: engine.getTotalPower(),
+    });
     if (this.summaryLabel) this.summaryLabel.string = view.summary;
     if (this.failBonusLabel) {
       this.failBonusLabel.string = `垫刀祝福 +${Math.round(view.failBonus * 100)}%`;
