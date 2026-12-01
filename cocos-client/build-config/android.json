@@ -4,6 +4,7 @@
   "outputPath": "build/android",
   "template": "build-templates/android",
   "orientation": "portrait",
+  "appName": "九霄问道",
   "packageName": "com.jiuxiao.wendao",
   "remoteServerAddress": "",
   "android": {

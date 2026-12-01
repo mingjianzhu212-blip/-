@@ -6,6 +6,9 @@ import { RV4_SOUL_ROWS } from '../data/EquipmentData';
 import { GameStateData } from '../core/GameState';
 
 export const BUILDING_MAX = 10;
+/** 「前世残影」(f2) 轮回永久传承：每次轮回 +3% 灵气吸收/悟性效率，上限 +30%（P1 定稿值）。 */
+export const PAST_LIFE_ECHO_PER_GEN = 0.03;
+export const PAST_LIFE_ECHO_CAP = 0.30;
 
 /** 先天气运只认 ID，重复槽位不叠乘；未给出的倍率不得自行补值。 */
 export function hasFate(state: GameStateData, id: string): boolean {
@@ -17,6 +20,11 @@ export const fateSitMult = (s: GameStateData) => hasFate(s, 'f8') ? 1.18 : 1;
 export const fateBreakBonus = (s: GameStateData) => hasFate(s, 'f1') ? 0.08 : 0;
 export const fateAlchemyBonus = (s: GameStateData) => hasFate(s, 'f7') ? 0.15 : 0;
 export const fateWisdomMult = (s: GameStateData) => hasFate(s, 'f5') ? 1.20 : 1;
+export function fatePastLifeMult(s: GameStateData): number {
+  if (!hasFate(s, 'f2')) return 1;
+  const gens = Math.max(0, Math.floor(Number(s.legacy?.gens) || 0));
+  return round2(1 + Math.min(PAST_LIFE_ECHO_CAP, gens * PAST_LIFE_ECHO_PER_GEN));
+}
 
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -187,7 +195,8 @@ export const danGainPct = (s: GameStateData, now = Date.now()) => now < s.danGai
 export function expRate(state: GameStateData, now = Date.now()): number {
   return BAL.v0 * rootOf(state).mult * Math.pow(BAL.rankH, state.rank) * gongMult(state) * weaponMult(state) *
     enhanceExpMult(state) * affixExpMult(state) * legacyChainMult(state) * mirrorExpMult(state) *
-    (1 + encBuff(state, now)) * (1 + danExpBuff(state, now)) * wuExpMult(state) * fateExpMult(state) * (1 + dtExpPct(state) / 100);
+    (1 + encBuff(state, now)) * (1 + danExpBuff(state, now)) * wuExpMult(state) * fateExpMult(state) *
+    fatePastLifeMult(state) * (1 + dtExpPct(state) / 100);
 }
 
 export function latePassiveMult(state: GameStateData): number {
@@ -295,5 +304,5 @@ export function wuCostOf(state: GameStateData, key: 'sword' | 'dan' | 'array'): 
 }
 
 export function wisdomGainAt(state: GameStateData, base: number): number {
-  return Math.max(1, Math.floor(base * SHOP_CFG.rankMul(state.rank) * fateWisdomMult(state)));
+  return Math.max(1, Math.floor(base * SHOP_CFG.rankMul(state.rank) * fateWisdomMult(state) * fatePastLifeMult(state)));
 }

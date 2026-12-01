@@ -2,7 +2,7 @@ import { BEASTS, BEAST_BY_ID, type BeastDefinition } from '../data/PetData';
 import { ITEMS, RV4_MAT_BY_BEAST } from '../data/ItemData';
 import { BAL, EGG_RATE, STAGE_NAMES, lifeStageOf, needOf } from '../data/ProgressionData';
 import type { GameStateData } from './GameState';
-import { AdventureSystem, fortuneMultiplier } from './AdventureSystem';
+import { AdventureSystem, fortuneEncounterRateMult, fortuneMultiplier, fortuneRareWeightMult } from './AdventureSystem';
 import { InventorySystem } from './InventorySystem';
 import { affixHuntMult } from './ProgressionMath';
 
@@ -134,9 +134,11 @@ export class HuntSystem {
 
     let eggsGot = 0;
     const fortune = fortuneMultiplier(state);
+    const encounterMult = fortuneEncounterRateMult(state);
+    const rareMult = fortuneRareWeightMult(state);
     const fortuneBonusRate = Math.max(0, fortune - 1);
     if (!beast.boss) {
-      const rate = (EGG_RATE[beast.tier as keyof typeof EGG_RATE] || 0.05) * fortune;
+      const rate = Math.min(1, (EGG_RATE[beast.tier as keyof typeof EGG_RATE] || 0.05) * encounterMult);
       for (let i = 0; i < killed && state.eggs.length < BAL.petEggMax; i++) {
         if (random() < rate) {
           state.eggs.push(beast.id);
@@ -156,7 +158,7 @@ export class HuntSystem {
     let rv4Got = 0;
     if (rv4) {
       for (let i = 0; i < killed; i++) {
-        if (random() >= rv4.rate * fortune) continue;
+        if (random() >= Math.min(1, rv4.rate * rareMult)) continue;
         const result = InventorySystem.add(state, rv4.id, rv4.n, 1);
         if (result.ok) rv4Got++;
       }

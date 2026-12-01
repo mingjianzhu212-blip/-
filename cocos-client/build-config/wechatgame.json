@@ -3,6 +3,7 @@
   "outputName": "jiuxiao-wendao-wechat",
   "outputPath": "build/wechatgame",
   "orientation": "portrait",
+  "appName": "九霄问道",
   "remoteServerAddress": "",
   "wechatgame": {
     "appid": "touristappid",

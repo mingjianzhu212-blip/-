@@ -160,3 +160,77 @@ test('气运：明确倍率接入破境、修炼、悟道、战力、打坐与�
   assert.equal(craft(['f7','f9','f9']), true);
   assert.equal(craft(['f9','f9','f9']), false);
 });
+
+test('福缘深厚：奇遇触发率 +15%、稀有事件权重 +20%、上限钳制与重复槽位不叠乘', () => {
+  const { createInitialState } = loadTsModule('core/GameState.ts');
+  const {
+    AdventureSystem,
+    fortuneEncounterRateMult,
+    fortuneRareWeightMult,
+  } = loadTsModule('core/AdventureSystem.ts');
+
+  const plain = createInitialState({ fateIds: ['f9', 'f9', 'f9'] });
+  const lucky = createInitialState({ fateIds: ['f4', 'f9', 'f9'] });
+  const dupLucky = createInitialState({ fateIds: ['f4', 'f4', 'f4'] });
+
+  assert.equal(fortuneEncounterRateMult(plain), 1);
+  assert.equal(fortuneRareWeightMult(plain), 1);
+  assert.ok(Math.abs(fortuneEncounterRateMult(lucky) - 1.15) < 1e-9);
+  assert.ok(Math.abs(fortuneRareWeightMult(lucky) - 1.20) < 1e-9);
+  assert.equal(fortuneEncounterRateMult(dupLucky), fortuneEncounterRateMult(lucky));
+  assert.equal(fortuneRareWeightMult(dupLucky), fortuneRareWeightMult(lucky));
+
+  // 基础触发率 0.40 -> 有福缘提升至 0.46；random=0.43 时普通不触发、福缘触发
+  const rPlain = AdventureSystem.rollEncounter(plain, 0.40, 0.25, () => 0.43);
+  const rLucky = AdventureSystem.rollEncounter(lucky, 0.40, 0.25, () => 0.43);
+  assert.equal(rPlain.triggered, false);
+  assert.equal(rLucky.triggered, true);
+  assert.ok(Math.abs(rLucky.effectiveRate - 0.46) < 1e-9);
+  assert.ok(Math.abs(rLucky.effectiveRareWeight - 0.30) < 1e-9);
+
+  // 触发率上限钳制为 1.0，负数容错为 0
+  const capped = AdventureSystem.rollEncounter(lucky, 0.95, 0.2, () => 0.99);
+  assert.equal(capped.effectiveRate, 1);
+  assert.equal(capped.triggered, true);
+  const zero = AdventureSystem.rollEncounter(lucky, -0.5, -1, () => 0);
+  assert.equal(zero.effectiveRate, 0);
+  assert.equal(zero.effectiveRareWeight, 0);
+  assert.equal(zero.triggered, false);
+});
+
+test('前世残影：每世 +3% 灵气吸收与悟性效率，上限 +30%，0 世与无气运不加成', () => {
+  const { createInitialState } = loadTsModule('core/GameState.ts');
+  const { expRate, wisdomGainAt, fatePastLifeMult } = loadTsModule('core/ProgressionMath.ts');
+
+  const plain = createInitialState({ fateIds: ['f9', 'f9', 'f9'] });
+  const echo = createInitialState({ fateIds: ['f2', 'f9', 'f9'] });
+  const dupEcho = createInitialState({ fateIds: ['f2', 'f2', 'f2'] });
+
+  // 第 0 世：不破坏开荒曲线
+  assert.equal(fatePastLifeMult(plain), 1);
+  assert.equal(fatePastLifeMult(echo), 1);
+  assert.equal(expRate(echo, 0), expRate(plain, 0));
+  assert.equal(wisdomGainAt(echo, 100), wisdomGainAt(plain, 100));
+
+  // 第 1 世：+3%
+  plain.legacy.gens = 1;
+  echo.legacy.gens = 1;
+  dupEcho.legacy.gens = 1;
+  assert.equal(fatePastLifeMult(plain), 1);
+  assert.equal(fatePastLifeMult(echo), 1.03);
+  assert.equal(fatePastLifeMult(dupEcho), 1.03);
+  assert.ok(Math.abs(expRate(echo, 0) / expRate(plain, 0) - 1.03) < 1e-9);
+  assert.equal(wisdomGainAt(echo, 100), Math.floor(wisdomGainAt(plain, 100) * 1.03));
+
+  // 第 10 世与第 15 世：封顶 +30%
+  plain.legacy.gens = 10;
+  echo.legacy.gens = 10;
+  assert.equal(fatePastLifeMult(echo), 1.3);
+  assert.ok(Math.abs(expRate(echo, 0) / expRate(plain, 0) - 1.3) < 1e-9);
+  echo.legacy.gens = 15;
+  assert.equal(fatePastLifeMult(echo), 1.3);
+
+  // 异常负数世数容错
+  echo.legacy.gens = -3;
+  assert.equal(fatePastLifeMult(echo), 1);
+});
