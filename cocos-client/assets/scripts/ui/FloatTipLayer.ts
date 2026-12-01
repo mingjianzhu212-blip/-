@@ -5,6 +5,7 @@ import { RANKS } from '../data/GameConfigs';
 import { THEME_COLORS } from '../data/ThemeTokens';
 import { InkMotion } from './InkMotion';
 import { PaperModalLayer } from './PaperModalLayer';
+import { hasActiveSubOverlay } from './SubViewKit';
 
 const { ccclass, property } = _decorator;
 
@@ -42,9 +43,9 @@ export class FloatTipLayer extends Component {
         this.show(`破境成功 · 晋入【${RANKS[state.rank] ?? ''}】`, THEME_COLORS.CINNABAR);
       } else if (failGain > 0) {
         this.show(`气机受阻 · 下次破境 +${Math.round(state.failBonus * 100)}%`, THEME_COLORS.GOLD);
-      } else if (expGain > 0 && state.curTab === 'cave') {
+      } else if (expGain > 0 && state.curTab === 'cave' && !hasActiveSubOverlay()) {
         this.show(`修为 +${GameEngine.formatNumber(expGain)}`, THEME_COLORS.JADE);
-      } else if (stoneGain > 0 && state.curTab === 'cave') {
+      } else if (stoneGain > 0 && state.curTab === 'cave' && !hasActiveSubOverlay()) {
         this.show(`灵石 +${GameEngine.formatNumber(stoneGain)}`, THEME_COLORS.GOLD);
       }
     });
@@ -54,7 +55,7 @@ export class FloatTipLayer extends Component {
 
   update(dt: number): void {
     if (!this.tipRoot?.active) return;
-    if (PaperModalLayer.instance?.isOpen) {
+    if (PaperModalLayer.instance?.isOpen || hasActiveSubOverlay()) {
       this.tipRoot.active = false;
       return;
     }

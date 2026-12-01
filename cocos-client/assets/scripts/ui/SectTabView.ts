@@ -16,6 +16,7 @@ import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
 import {
+  ITEM_ART,
   clearChildren,
   createLabelNode,
   createPillButton,
@@ -47,10 +48,10 @@ const SUB_TABS: ReadonlyArray<{ id: SectSubTab; label: string }> = [
 ];
 
 const SECT_ICON_MAP: Record<SectId, string> = {
-  taixu: ART_MANIFEST.ui.qishi,
-  qingyun: ART_MANIFEST.ui.danfang,
-  tiangong: ART_MANIFEST.ui.icOre,
-  xuanming: ART_MANIFEST.ui.bldZong,
+  taixu: ITEM_ART.weapon2,
+  qingyun: ITEM_ART.danlu,
+  tiangong: ITEM_ART.weapon3,
+  xuanming: ITEM_ART.taiji,
 };
 
 /**
@@ -113,31 +114,31 @@ export class SectTabView extends Component {
     this.node.addChild(root);
     this.rootLayer = root;
 
-    // 1. 顶部宗门山门匾额卡片（带宗门徽标、灵脉进度条、贡献/声望与属性加成）
+    // 1. 顶部《一念逍遥》深墨鎏金宗门匾额卡片（深墨褐底 + 鎏金框 + 烫金白字，瞬间拉开视觉层次）
     const header = new Node('SectHeaderCard');
     header.layer = root.layer;
     header.addComponent(UITransform).setContentSize(692, 168);
     header.setPosition(0, 356, 0);
     drawCardBox(header.addComponent(Graphics), 692, 168, {
       radius: 18,
-      fillHex: '#FCF8EE',
-      fillAlpha: 244,
-      borderHex: '#C6A468',
-      borderAlpha: 220,
+      fillHex: '#2E251E',
+      fillAlpha: 246,
+      borderHex: '#C9A462',
+      borderAlpha: 230,
       lineWidth: 1.8,
     });
     root.addChild(header);
 
-    // 左侧宗门徽标圆框
+    // 左侧宗门徽标宣纸圆坛
     const badgeBg = new Node('SectEmblemBg');
     badgeBg.layer = header.layer;
     badgeBg.addComponent(UITransform).setContentSize(96, 96);
     badgeBg.setPosition(-278, 8, 0);
     const bgG = badgeBg.addComponent(Graphics);
-    bgG.fillColor = new Color(243, 235, 216, 240);
+    bgG.fillColor = new Color(250, 245, 234, 242);
     bgG.circle(0, 0, 44);
     bgG.fill();
-    bgG.strokeColor = new Color(198, 164, 104, 220);
+    bgG.strokeColor = new Color(214, 178, 108, 235);
     bgG.lineWidth = 2;
     bgG.circle(0, 0, 44);
     bgG.stroke();
@@ -155,7 +156,7 @@ export class SectTabView extends Component {
       w: 520,
       h: 36,
       fontSize: 25,
-      colorHex: THEME_COLORS.INK_PRIMARY,
+      colorHex: '#FAF4E4',
     });
     this.metaLabel = createLabelNode(header, 'SectMeta', '', {
       x: 42,
@@ -163,7 +164,7 @@ export class SectTabView extends Component {
       w: 520,
       h: 28,
       fontSize: 16,
-      colorHex: THEME_COLORS.INK_SECONDARY,
+      colorHex: '#DFCAA0',
     });
     this.bonusLabel = createLabelNode(header, 'SectBonus', '', {
       x: 42,
@@ -171,7 +172,7 @@ export class SectTabView extends Component {
       w: 520,
       h: 26,
       fontSize: 15,
-      colorHex: THEME_COLORS.JADE,
+      colorHex: '#9FD3C7',
     });
 
     const barNode = new Node('HallExpBar');
@@ -408,7 +409,7 @@ export class SectTabView extends Component {
     }
 
     if (this.subTab === 'skill') {
-      const icons = [ART_MANIFEST.ui.qishi, ART_MANIFEST.ui.sit, ART_MANIFEST.ui.danfang, ART_MANIFEST.ui.bldXiu];
+      const icons = [ITEM_ART.weapon2, ITEM_ART.gong1, ITEM_ART.gong2, ITEM_ART.gong3];
       return SECT_SKILLS.map((sk, idx) => {
         const lv = sec.skills[sk.id] ?? 0;
         const cost = SectSystem.getSkillCost(s, sk.id);
@@ -427,12 +428,12 @@ export class SectTabView extends Component {
 
     if (this.subTab === 'treasury') {
       const iconMap: Record<string, string> = {
-        heart_mirror: ART_MANIFEST.ui.bldXiu,
-        guard_array: ART_MANIFEST.ui.bldSecret,
-        tianji: ART_MANIFEST.ui.bldRank,
-        dan2: ART_MANIFEST.ui.danfang,
-        insight_dew: ART_MANIFEST.ui.icHerb,
-        sect_egg: ART_MANIFEST.ui.lingshou,
+        heart_mirror: ITEM_ART.bossPearl,
+        guard_array: ITEM_ART.taiji,
+        tianji: ITEM_ART.scroll,
+        dan2: ITEM_ART.dan2,
+        insight_dew: ITEM_ART.herb100,
+        sect_egg: ITEM_ART.egg,
       };
       return SECT_TREASURES.map(tr => {
         const unlocked = sec.rank >= tr.minRank;

@@ -6,6 +6,7 @@ import { gongCost, wuCostOf } from '../core/ProgressionMath';
 import { GameApp } from './GameApp';
 import { InkMotion } from './InkMotion';
 import {
+  ITEM_ART,
   buildSubPageShell,
   clearChildren,
   createLabelNode,
@@ -84,7 +85,7 @@ export class LibrarySubView extends Component {
       colorHex: THEME_COLORS.INK_PRIMARY,
     });
 
-    const gongIcons = [ART_MANIFEST.ui.bldXiu, ART_MANIFEST.ui.sit, ART_MANIFEST.ui.tabDongfu];
+    const gongIcons = [ITEM_ART.gong1, ITEM_ART.gong2, ITEM_ART.gong3];
     GONGS.forEach((g, idx) => {
       const cy = 316 - idx * 114;
       const lv = s[g.id];

@@ -19,13 +19,16 @@ import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
 import {
+  ITEM_ART,
   buildSubPageShell,
   clearChildren,
   createLabelNode,
   createPillButton,
   drawCardBox,
+  getTierColors,
   resolveItemSpritePath,
   setCustomSprite,
+  setSubOverlayOpen,
 } from './SubViewKit';
 
 const { ccclass } = _decorator;
@@ -76,6 +79,7 @@ export class AlchemySubView extends Component {
     }
     const inst = this.active;
     inst.node.active = true;
+    setSubOverlayOpen('alchemy', true);
     (inst.node as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(
       Math.max(0, (inst.node.parent?.children.length ?? 1) - 1),
     );
@@ -86,6 +90,7 @@ export class AlchemySubView extends Component {
   }
 
   public close(): void {
+    setSubOverlayOpen('alchemy', false);
     this.node.active = false;
   }
 
@@ -224,12 +229,20 @@ export class AlchemySubView extends Component {
     this.furnaceFxGfx = fxNode.addComponent(Graphics);
     stage.addChild(fxNode);
 
-    // 丹炉本体图标（直接挂在 bodyRoot 方便统一动画坐标）
+    // 丹炉本体使用真正的手绘水墨三足青铜丹鼎（danlu.png），炉口上方悬浮当前选中丹药的真实水墨丹丸！
     this.furnaceNode = new Node('FurnaceSprite');
     this.furnaceNode.layer = this.bodyRoot.layer;
-    this.furnaceNode.setPosition(-212, 272, 0);
-    setCustomSprite(this.furnaceNode, ART_MANIFEST.ui.danfang, 108, 108);
+    this.furnaceNode.setPosition(-212, 260, 0);
+    setCustomSprite(this.furnaceNode, ITEM_ART.danlu, 126, 126);
     this.bodyRoot.addChild(this.furnaceNode);
+
+    if (sel) {
+      const pillPreview = new Node('SelectedPillPreview');
+      pillPreview.layer = this.bodyRoot.layer;
+      pillPreview.setPosition(-212, 336, 0);
+      setCustomSprite(pillPreview, resolveItemSpritePath(sel.out), 58, 58);
+      this.bodyRoot.addChild(pillPreview);
+    }
 
     const ownedPill = sel ? InventorySystem.count(s, sel.out) : 0;
     const segIdx = Math.max(0, Math.min(8, (sel?.seg ?? 1) - 1));
@@ -279,10 +292,11 @@ export class AlchemySubView extends Component {
         fontSize: 15,
         colorHex: unlocked ? THEME_COLORS.JADE : THEME_COLORS.CINNABAR,
       });
-      createLabelNode(stage, 'SelEffect', effectDesc.slice(0, 42), {
+      const shortFx = effectDesc.length > 26 ? `${effectDesc.slice(0, 26)}…` : effectDesc;
+      createLabelNode(stage, 'SelEffect', shortFx, {
         x: 108,
         y: 58,
-        w: 416,
+        w: 400,
         h: 24,
         fontSize: 14,
         colorHex: THEME_COLORS.INK_SECONDARY,
@@ -421,15 +435,16 @@ export class AlchemySubView extends Component {
       const matsOk = rec.mats.every(m => this.matCount(m.t) >= m.n);
       const seg = Math.max(0, Math.min(8, (rec.seg ?? 1) - 1));
 
+      const tc = getTierColors(seg + 1);
       const card = new Node(`DanCard_${rec.recipeId}`);
       card.layer = this.bodyRoot!.layer;
       card.addComponent(UITransform).setContentSize(colW, rowH);
       card.setPosition(cx, cy, 0);
       drawCardBox(card.addComponent(Graphics), colW, rowH, {
         radius: 13,
-        fillHex: isSelected ? '#FBF0D9' : (unlocked ? '#FFFDF7' : '#F3EFE6'),
-        borderHex: isSelected ? '#A62D26' : (matsOk && unlocked ? '#2B6E6E' : '#D2C2A6'),
-        lineWidth: isSelected ? 2.2 : 1.3,
+        fillHex: isSelected ? '#FBF0D9' : (unlocked ? tc.tint : '#F1EDE4'),
+        borderHex: isSelected ? '#A62D26' : (unlocked ? tc.border : '#CFC3AE'),
+        lineWidth: isSelected ? 2.4 : 1.4,
       });
       card.addComponent(Button);
       card.on(Button.EventType.CLICK, () => {
@@ -439,6 +454,21 @@ export class AlchemySubView extends Component {
       });
       InkMotion.bindPressScale(card);
       this.bodyRoot!.addChild(card);
+
+      // 水墨丹药圆形玉座 + 真实手绘水墨丹药图
+      const ped = new Node('PillPedestal');
+      ped.layer = card.layer;
+      ped.addComponent(UITransform).setContentSize(64, 64);
+      ped.setPosition(-64, 14, 0);
+      const pg = ped.addComponent(Graphics);
+      pg.fillColor = new Color(255, 252, 245, 240);
+      pg.circle(0, 0, 30);
+      pg.fill();
+      pg.strokeColor = new Color().fromHEX(tc.border);
+      pg.lineWidth = 1.4;
+      pg.circle(0, 0, 30);
+      pg.stroke();
+      card.addChild(ped);
 
       const iconNode = new Node('Icon');
       iconNode.layer = card.layer;
@@ -452,7 +482,7 @@ export class AlchemySubView extends Component {
         w: 112,
         h: 22,
         fontSize: 13,
-        colorHex: THEME_COLORS.GOLD,
+        colorHex: tc.badge,
       });
       createLabelNode(card, 'Name', rec.name, {
         x: 34,

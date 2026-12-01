@@ -17,13 +17,16 @@ import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
 import {
+  ITEM_ART,
   buildSubPageShell,
   clearChildren,
   createLabelNode,
   createPillButton,
   drawCardBox,
+  getTierColors,
   resolveItemSpritePath,
   setCustomSprite,
+  setSubOverlayOpen,
 } from './SubViewKit';
 
 const { ccclass } = _decorator;
@@ -76,6 +79,7 @@ export class ForgeSubView extends Component {
     }
     const inst = this.active;
     inst.node.active = true;
+    setSubOverlayOpen('forge', true);
     (inst.node as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(
       Math.max(0, (inst.node.parent?.children.length ?? 1) - 1),
     );
@@ -86,6 +90,7 @@ export class ForgeSubView extends Component {
   }
 
   public close(): void {
+    setSubOverlayOpen('forge', false);
     this.node.active = false;
   }
 
@@ -237,10 +242,14 @@ export class ForgeSubView extends Component {
     this.anvilFxGfx = fxNode.addComponent(Graphics);
     stage.addChild(fxNode);
 
+    // 顶部左侧铸剑台展示当前选中法宝/神兵的真实手绘水墨飞剑/宝器，绝不显示炼器坊建筑图标！
+    const selArtPath = sel
+      ? resolveItemSpritePath(sel.out === 'weapon' || sel.out === 'art' ? sel.recipeId : sel.out)
+      : ITEM_ART.weapon1;
     this.anvilNode = new Node('AnvilSprite');
     this.anvilNode.layer = this.bodyRoot.layer;
-    this.anvilNode.setPosition(-212, 272, 0);
-    setCustomSprite(this.anvilNode, ART_MANIFEST.ui.qishi, 108, 108);
+    this.anvilNode.setPosition(-212, 276, 0);
+    setCustomSprite(this.anvilNode, selArtPath, 134, 134);
     this.bodyRoot.addChild(this.anvilNode);
 
     createLabelNode(stage, 'ForgeLvTag', `本命法宝 +${s.weaponLv}`, {
@@ -439,15 +448,16 @@ export class ForgeSubView extends Component {
       const matsOk = rec.mats.every(m => this.matCount(m.t) >= m.n);
       const seg = Math.max(0, Math.min(8, (rec.seg ?? rec.outLv ?? rec.tier ?? 1) - 1));
 
+      const tc = getTierColors(seg + 1);
       const card = new Node(`ForgeCard_${rec.recipeId}`);
       card.layer = this.bodyRoot!.layer;
       card.addComponent(UITransform).setContentSize(colW, rowH);
       card.setPosition(cx, cy, 0);
       drawCardBox(card.addComponent(Graphics), colW, rowH, {
         radius: 13,
-        fillHex: isSelected ? '#FBF0D9' : (owned ? '#EFF7F4' : (unlocked ? '#FFFDF7' : '#F3EFE6')),
-        borderHex: isSelected ? '#A62D26' : (owned ? '#2B6E6E' : '#D2C2A6'),
-        lineWidth: isSelected ? 2.2 : 1.3,
+        fillHex: isSelected ? '#FBF0D9' : (owned ? '#EFF7F4' : (unlocked ? tc.tint : '#F1EDE4')),
+        borderHex: isSelected ? '#A62D26' : (owned ? '#2B6E6E' : (unlocked ? tc.border : '#CFC3AE')),
+        lineWidth: isSelected ? 2.4 : 1.4,
       });
       card.addComponent(Button);
       card.on(Button.EventType.CLICK, () => {
@@ -458,10 +468,24 @@ export class ForgeSubView extends Component {
       InkMotion.bindPressScale(card);
       this.bodyRoot!.addChild(card);
 
+      const ped = new Node('WeaponPedestal');
+      ped.layer = card.layer;
+      ped.addComponent(UITransform).setContentSize(64, 64);
+      ped.setPosition(-64, 14, 0);
+      const pg = ped.addComponent(Graphics);
+      pg.fillColor = new Color(255, 252, 245, 240);
+      pg.circle(0, 0, 30);
+      pg.fill();
+      pg.strokeColor = new Color().fromHEX(tc.border);
+      pg.lineWidth = 1.4;
+      pg.circle(0, 0, 30);
+      pg.stroke();
+      card.addChild(ped);
+
       const iconNode = new Node('Icon');
       iconNode.layer = card.layer;
       iconNode.setPosition(-64, 14, 0);
-      setCustomSprite(iconNode, resolveItemSpritePath(rec.out === 'weapon' || rec.out === 'art' ? rec.recipeId : rec.out), 52, 52);
+      setCustomSprite(iconNode, resolveItemSpritePath(rec.out === 'weapon' || rec.out === 'art' ? rec.recipeId : rec.out), 54, 54);
       card.addChild(iconNode);
 
       createLabelNode(card, 'Tier', TIER_CN[seg], {
@@ -470,7 +494,7 @@ export class ForgeSubView extends Component {
         w: 112,
         h: 22,
         fontSize: 13,
-        colorHex: THEME_COLORS.GOLD,
+        colorHex: tc.badge,
       });
       createLabelNode(card, 'Name', rec.name, {
         x: 34,

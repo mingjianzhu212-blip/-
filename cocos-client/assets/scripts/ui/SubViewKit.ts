@@ -1,41 +1,125 @@
 import { Button, Color, Graphics, Label, Node, Sprite, UITransform } from 'cc';
-import { ITEMS } from '../data/ItemData';
+import { ART_BY_ID, FORGE_RECIPES } from '../data/EquipmentData';
+import { DAN_BY_ID, ITEMS, RV4_DAN_BY_ID } from '../data/ItemData';
 import { BEAST_BY_ID } from '../data/PetData';
-import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
+import { THEME_COLORS } from '../data/ThemeTokens';
 import { applySprite } from './AssetLoader';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
 
-/** 将旧 Web 路径（如 ui/icons/dan1.png、ui/icons/beast_wolf.png）映射到 Cocos resources 真实图集路径。 */
+/** 39 张原汁原味手绘水墨透明 PNG（位于 resources/art/items/）。 */
+export const ITEM_ART = {
+  danlu: 'art/items/danlu/spriteFrame',
+  dan1: 'art/items/dan1/spriteFrame',
+  dan2: 'art/items/dan2/spriteFrame',
+  dan3: 'art/items/dan3/spriteFrame',
+  dan4: 'art/items/dan4/spriteFrame',
+  dan5: 'art/items/dan5/spriteFrame',
+  danJl: 'art/items/dan_jl/spriteFrame',
+  danCt: 'art/items/dan_ct/spriteFrame',
+  danFc: 'art/items/dan_fc/spriteFrame',
+  weapon1: 'art/items/weapon1/spriteFrame',
+  weapon2: 'art/items/weapon2/spriteFrame',
+  weapon3: 'art/items/weapon3/spriteFrame',
+  weapon4: 'art/items/weapon4/spriteFrame',
+  herb: 'art/items/herb/spriteFrame',
+  herb100: 'art/items/herb100/spriteFrame',
+  herb10000: 'art/items/herb10000/spriteFrame',
+  ore: 'art/items/ore/spriteFrame',
+  stone: 'art/items/stone/spriteFrame',
+  matCore: 'art/items/mat_core/spriteFrame',
+  matBone: 'art/items/mat_bone/spriteFrame',
+  matFeather: 'art/items/mat_feather/spriteFrame',
+  matEye: 'art/items/mat_eye/spriteFrame',
+  matMarrow: 'art/items/mat_marrow/spriteFrame',
+  bossCore: 'art/items/boss_core/spriteFrame',
+  bossPearl: 'art/items/boss_pearl/spriteFrame',
+  bossFeather: 'art/items/boss_feather/spriteFrame',
+  bossHeart: 'art/items/boss_heart/spriteFrame',
+  gong1: 'art/items/gong1/spriteFrame',
+  gong2: 'art/items/gong2/spriteFrame',
+  gong3: 'art/items/gong3/spriteFrame',
+  egg: 'art/items/ic_egg/spriteFrame',
+  scroll: 'art/items/ic_scroll/spriteFrame',
+  swords: 'art/items/ic_swords/spriteFrame',
+  blade: 'art/items/ic_blade/spriteFrame',
+  taiji: 'art/items/ic_taiji/spriteFrame',
+  pagoda: 'art/items/ic_pagoda/spriteFrame',
+  cave: 'art/items/ic_cave/spriteFrame',
+  beast: 'art/items/ic_beast/spriteFrame',
+  train: 'art/items/ic_train/spriteFrame',
+} as const;
+
+const KNOWN_ITEM_FILES = new Set<string>([
+  'dan1', 'dan2', 'dan3', 'dan4', 'dan5', 'dan_jl', 'dan_ct', 'dan_fc', 'danlu',
+  'weapon1', 'weapon2', 'weapon3', 'weapon4',
+  'herb', 'herb100', 'herb10000', 'ore', 'stone',
+  'mat_core', 'mat_bone', 'mat_feather', 'mat_eye', 'mat_marrow',
+  'boss_core', 'boss_pearl', 'boss_feather', 'boss_heart',
+  'gong1', 'gong2', 'gong3',
+  'ic_egg', 'ic_scroll', 'ic_swords', 'ic_blade', 'ic_taiji', 'ic_pagoda', 'ic_cave', 'ic_beast', 'ic_train',
+]);
+
+/** 追踪当前是否有全屏子页面打开，供 FloatTipLayer 自动避让修为飘字。 */
+const activeOverlayHosts = new Set<string>();
+export function setSubOverlayOpen(key: string, open: boolean): void {
+  if (open) activeOverlayHosts.add(key);
+  else activeOverlayHosts.delete(key);
+}
+export function hasActiveSubOverlay(): boolean {
+  return activeOverlayHosts.size > 0;
+}
+
+/**
+ * 精准映射所有丹药、法宝、灵草、矿石、妖兽材料、功法竹简与妖兽立绘至真实手绘水墨 PNG！
+ * 彻底杜绝「丹药显示炼丹炉」「法宝显示炼器坊」的错图问题。
+ */
 export function resolveItemSpritePath(itemIdOrImg: string): string {
   const key = itemIdOrImg || '';
   if (key.startsWith('art/')) return key;
-  const item = ITEMS[key];
-  const img = item?.img ?? key;
 
-  // 1. 妖兽立绘与妖兽专属材料直接复用 38 张真实水墨妖兽 PNG
-  const beastMatch = img.match(/beast_([a-zA-Z0-9_]+)\.png$/i);
-  if (beastMatch) return `art/beasts/beast_${beastMatch[1]}/spriteFrame`;
+  // 1. 直接匹配 39 张手绘水墨物品名
+  if (KNOWN_ITEM_FILES.has(key)) return `art/items/${key}/spriteFrame`;
+
+  // 2. 查 ITEMS / DAN_BY_ID / ART_BY_ID / FORGE_RECIPES 的原始 img 字段
+  const img = ITEMS[key]?.img
+    ?? DAN_BY_ID[key]?.img
+    ?? RV4_DAN_BY_ID[key]?.img
+    ?? ART_BY_ID[key]?.img
+    ?? FORGE_RECIPES[key]?.img
+    ?? key;
+
+  const base = img.replace(/^.*\//, '').replace(/\.png$/i, '');
+  if (base.startsWith('beast_')) return `art/beasts/${base}/spriteFrame`;
+  if (KNOWN_ITEM_FILES.has(base)) return `art/items/${base}/spriteFrame`;
+
+  // 3. 妖兽 ID 映射至 38 张水墨妖兽立绘
   if (BEAST_BY_ID[key]) {
-    const bImg = BEAST_BY_ID[key].img.replace(/^.*\//, '').replace(/\.png$/i, '');
-    return `art/beasts/${bImg}/spriteFrame`;
+    const bBase = BEAST_BY_ID[key].img.replace(/^.*\//, '').replace(/\.png$/i, '');
+    return `art/beasts/${bBase}/spriteFrame`;
   }
 
-  // 2. 常见资源与装备/丹药/材料图标映射至已裁切的青玉鎏金工笔图标
-  if (key === 'stone' || img.includes('stone')) return ART_MANIFEST.ui.icStone;
-  if (key === 'herb' || key === 'herb100' || key === 'herb10000' || img.includes('herb')) return ART_MANIFEST.ui.icHerb;
-  if (key === 'ore' || img.includes('ore')) return ART_MANIFEST.ui.icOre;
-  if (key.startsWith('dan') || key.startsWith('jl') || key.startsWith('ct') || key.startsWith('fc') || img.includes('dan')) {
-    return ART_MANIFEST.ui.danfang;
-  }
-  if (key.startsWith('eq_') || key.startsWith('wp') || key.startsWith('lq') || key.startsWith('bg') || key.startsWith('brk') || key.startsWith('cai') || img.includes('weapon')) {
-    return ART_MANIFEST.ui.qishi;
-  }
-  if (key.startsWith('soul_') || key.includes('egg')) return ART_MANIFEST.ui.lingshou;
-  if (key === 'mat_core' || key === 'boss_core') return ART_MANIFEST.ui.icPower;
-  if (key === 'mat_bone' || key === 'mat_feather' || key === 'boss_feather') return ART_MANIFEST.ui.bldArena;
-  if (key === 'mat_eye' || key === 'boss_pearl' || key === 'boss_heart' || key === 'mat_marrow') return ART_MANIFEST.ui.bldSecret;
-  return ART_MANIFEST.ui.bag;
+  // 4. 按类型语义精准兜底（丹药给真丹药、武器给真飞剑、兽卵给真灵兽卵）
+  if (key.startsWith('jl')) return ITEM_ART.danJl;
+  if (key.startsWith('ct')) return ITEM_ART.danCt;
+  if (key.startsWith('fc')) return ITEM_ART.danFc;
+  if (key.startsWith('dan')) return ITEM_ART.dan2;
+  if (key.startsWith('wp') || key.startsWith('lq') || key.startsWith('eq_')) return ITEM_ART.weapon1;
+  if (key.startsWith('bg')) return ITEM_ART.weapon2;
+  if (key.startsWith('brk')) return ITEM_ART.weapon3;
+  if (key.startsWith('cai')) return ITEM_ART.weapon4;
+  if (key.startsWith('soul_')) return ITEM_ART.bossCore;
+  if (key.includes('egg')) return ITEM_ART.egg;
+  return ITEM_ART.scroll;
+}
+
+/** 按品阶返回《一念逍遥》水墨品阶框配色（凡墨 / 灵青 / 玄紫 / 仙金 / 圣赤）。 */
+export function getTierColors(tier: number): { border: string; tint: string; badge: string } {
+  if (tier >= 8) return { border: '#A62D26', tint: '#FBF0EC', badge: '#A62D26' };
+  if (tier >= 6) return { border: '#B8842E', tint: '#FCF6E6', badge: '#9E6E20' };
+  if (tier >= 4) return { border: '#6A4C93', tint: '#F6F1FA', badge: '#6A4C93' };
+  if (tier >= 2) return { border: '#2B6E6E', tint: '#EEF6F5', badge: '#2B6E6E' };
+  return { border: '#B7A78B', tint: '#FAF6EC', badge: '#6F6556' };
 }
 
 export function setCustomSprite(node: Node, artPath: string, w: number, h: number): Sprite {
@@ -52,17 +136,24 @@ export function setCustomSprite(node: Node, artPath: string, w: number, h: numbe
   return sp;
 }
 
-export function drawPaperPanel(g: Graphics, w: number, h: number, radius = 16, fillAlpha = 250): void {
+export function drawPaperPanel(g: Graphics, w: number, h: number, radius = 18, fillAlpha = 252): void {
   g.clear();
-  g.fillColor = new Color(26, 22, 16, 62);
-  g.roundRect(-w / 2 + 4, -h / 2 - 4, w, h, radius);
+  // 深墨柔和投影
+  g.fillColor = new Color(22, 18, 14, 78);
+  g.roundRect(-w / 2 + 5, -h / 2 - 5, w, h, radius);
   g.fill();
-  g.fillColor = new Color(252, 248, 238, fillAlpha);
+  // 素雅宣纸卷轴底
+  g.fillColor = new Color(248, 243, 232, fillAlpha);
   g.roundRect(-w / 2, -h / 2, w, h, radius);
   g.fill();
-  g.strokeColor = new Color(198, 164, 104, 225);
-  g.lineWidth = 2;
+  // 外细墨线 + 内淡金线
+  g.strokeColor = new Color(72, 58, 44, 185);
+  g.lineWidth = 2.0;
   g.roundRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, Math.max(4, radius - 1));
+  g.stroke();
+  g.strokeColor = new Color(204, 172, 112, 175);
+  g.lineWidth = 1.1;
+  g.roundRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, Math.max(3, radius - 4));
   g.stroke();
 }
 
@@ -73,16 +164,16 @@ export function drawCardBox(
   opts: { radius?: number; fillHex?: string; fillAlpha?: number; borderHex?: string; borderAlpha?: number; lineWidth?: number } = {},
 ): void {
   const r = opts.radius ?? 14;
-  const fill = new Color().fromHEX(opts.fillHex ?? '#FFFBF2');
+  const fill = new Color().fromHEX(opts.fillHex ?? '#FCF9F1');
   fill.a = opts.fillAlpha ?? 242;
-  const stroke = new Color().fromHEX(opts.borderHex ?? '#D2BC96');
-  stroke.a = opts.borderAlpha ?? 195;
+  const stroke = new Color().fromHEX(opts.borderHex ?? '#D2C1A2');
+  stroke.a = opts.borderAlpha ?? 185;
   g.clear();
   g.fillColor = fill;
   g.roundRect(-w / 2, -h / 2, w, h, r);
   g.fill();
   g.strokeColor = stroke;
-  g.lineWidth = opts.lineWidth ?? 1.4;
+  g.lineWidth = opts.lineWidth ?? 1.3;
   g.roundRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, Math.max(3, r - 1));
   g.stroke();
 }
@@ -139,14 +230,14 @@ export function createPillButton(
   node.addComponent(UITransform).setContentSize(w, h);
   node.setPosition(opts.x ?? 0, opts.y ?? 0, 0);
   const bg = node.addComponent(Graphics);
-  const r = Math.round(h * 0.45);
-  const fill = new Color().fromHEX(enabled ? (opts.fillHex ?? '#2B6E6E') : '#E4DCCA');
+  const r = Math.round(h * 0.44);
+  const fill = new Color().fromHEX(enabled ? (opts.fillHex ?? '#2B6E6E') : '#E5DEC9');
   bg.fillColor = fill;
   bg.roundRect(-w / 2, -h / 2, w, h, r);
   bg.fill();
   if (opts.borderHex) {
-    bg.strokeColor = new Color().fromHEX(enabled ? opts.borderHex : '#C8BCA6');
-    bg.lineWidth = 1.5;
+    bg.strokeColor = new Color().fromHEX(enabled ? opts.borderHex : '#C7BBA4');
+    bg.lineWidth = 1.4;
     bg.roundRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, Math.max(4, r - 1));
     bg.stroke();
   }
@@ -168,7 +259,10 @@ export function createPillButton(
   return { node, bg, label, button };
 }
 
-/** 创建全屏模态子页面底座（拦截底层点击 + 宣纸主框架 + 标题栏 + 返回按钮）。 */
+/**
+ * 创建《一念逍遥》高对比古风全屏子页面底座：
+ * 深墨褐鎏金顶匾（纯白烫金大字 + 淡金副标 + 朱砂返回印）+ 素雅宣纸卷轴主体 + 底部淡墨结果条。
+ */
 export function buildSubPageShell(
   host: Node,
   title: string,
@@ -182,7 +276,7 @@ export function buildSubPageShell(
   mask.layer = host.layer;
   mask.addComponent(UITransform).setContentSize(750, 1500);
   const mg = mask.addComponent(Graphics);
-  mg.fillColor = new Color(22, 20, 16, 136);
+  mg.fillColor = new Color(18, 16, 13, 156);
   mg.roundRect(-375, -750, 750, 1500, 0);
   mg.fill();
   mask.addComponent(Button);
@@ -190,51 +284,52 @@ export function buildSubPageShell(
 
   const panel = new Node('SubPanel');
   panel.layer = host.layer;
-  panel.addComponent(UITransform).setContentSize(710, 1080);
+  panel.addComponent(UITransform).setContentSize(712, 1084);
   panel.setPosition(0, -18, 0);
-  drawPaperPanel(panel.addComponent(Graphics), 710, 1080, 20, 252);
+  drawPaperPanel(panel.addComponent(Graphics), 712, 1084, 20, 254);
   host.addChild(panel);
 
-  // 顶部题额底带
+  // 《一念逍遥》经典深墨褐鎏金顶匾，彻底拉开视觉层次
   const headerBand = new Node('HeaderBand');
   headerBand.layer = panel.layer;
-  headerBand.addComponent(UITransform).setContentSize(674, 92);
-  headerBand.setPosition(0, 478, 0);
-  drawCardBox(headerBand.addComponent(Graphics), 674, 92, {
+  headerBand.addComponent(UITransform).setContentSize(684, 96);
+  headerBand.setPosition(0, 480, 0);
+  drawCardBox(headerBand.addComponent(Graphics), 684, 96, {
     radius: 14,
-    fillHex: '#F3EBD8',
-    fillAlpha: 240,
-    borderHex: '#C6A468',
-    borderAlpha: 185,
+    fillHex: '#2E251E',
+    fillAlpha: 248,
+    borderHex: '#C9A462',
+    borderAlpha: 230,
+    lineWidth: 1.8,
   });
   panel.addChild(headerBand);
 
   const titleLabel = createLabelNode(panel, 'TitleLabel', title, {
-    x: -40,
-    y: 494,
-    w: 440,
+    x: -44,
+    y: 496,
+    w: 470,
     h: 36,
-    fontSize: 27,
-    colorHex: THEME_COLORS.INK_PRIMARY,
+    fontSize: 26,
+    colorHex: '#FAF4E4',
   });
   const subLabel = createLabelNode(panel, 'SubLabel', subtitle, {
-    x: -40,
-    y: 454,
-    w: 480,
-    h: 28,
-    fontSize: 16,
-    colorHex: THEME_COLORS.INK_SECONDARY,
+    x: -44,
+    y: 456,
+    w: 500,
+    h: 26,
+    fontSize: 15,
+    colorHex: '#D8C59E',
   });
 
   createPillButton(panel, 'BtnSubBack', '返回', {
-    x: 266,
-    y: 478,
-    w: 112,
+    x: 274,
+    y: 480,
+    w: 102,
     h: 44,
-    fontSize: 19,
-    fillHex: '#FAF4E6',
-    borderHex: '#A62D26',
-    textHex: THEME_COLORS.CINNABAR,
+    fontSize: 18,
+    fillHex: '#9E3129',
+    borderHex: '#DFBC78',
+    textHex: '#FAF6EC',
     onClick: () => {
       GuqinAudio.playScroll();
       onClose();
@@ -243,29 +338,28 @@ export function buildSubPageShell(
 
   const bodyRoot = new Node('SubBodyRoot');
   bodyRoot.layer = panel.layer;
-  bodyRoot.addComponent(UITransform).setContentSize(678, 860);
+  bodyRoot.addComponent(UITransform).setContentSize(684, 860);
   bodyRoot.setPosition(0, -14, 0);
   panel.addChild(bodyRoot);
 
-  // 底部实时反馈条
   const noticeBar = new Node('NoticeBar');
   noticeBar.layer = panel.layer;
-  noticeBar.addComponent(UITransform).setContentSize(674, 50);
-  noticeBar.setPosition(0, -492, 0);
-  drawCardBox(noticeBar.addComponent(Graphics), 674, 50, {
+  noticeBar.addComponent(UITransform).setContentSize(684, 48);
+  noticeBar.setPosition(0, -496, 0);
+  drawCardBox(noticeBar.addComponent(Graphics), 684, 48, {
     radius: 12,
-    fillHex: '#F5EFE0',
-    fillAlpha: 230,
-    borderHex: '#D5C29E',
-    borderAlpha: 160,
+    fillHex: '#EFE7D4',
+    fillAlpha: 238,
+    borderHex: '#CCB790',
+    borderAlpha: 180,
   });
   panel.addChild(noticeBar);
 
   const noticeLabel = createLabelNode(noticeBar, 'NoticeLabel', '', {
-    w: 646,
-    h: 40,
+    w: 656,
+    h: 36,
     fontSize: 16,
-    colorHex: THEME_COLORS.JADE,
+    colorHex: '#2B5B5B',
   });
 
   return { panel, titleLabel, subLabel, noticeLabel, bodyRoot };
