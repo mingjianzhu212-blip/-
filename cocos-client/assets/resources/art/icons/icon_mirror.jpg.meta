@@ -1,7 +1,7 @@
 {
   "ver": "1.0.27",
   "importer": "image",
-  "imported": false,
+  "imported": true,
   "uuid": "2b431690-1dcb-4f91-ad43-2cb029aa7cd7",
   "files": [
     ".jpg",
@@ -26,7 +26,7 @@
         "visible": false
       },
       "ver": "1.0.22",
-      "imported": false,
+      "imported": true,
       "files": [
         ".json"
       ],
@@ -46,10 +46,10 @@
         "offsetY": 0,
         "trimX": 0,
         "trimY": 0,
-        "width": 0,
-        "height": 0,
-        "rawWidth": 0,
-        "rawHeight": 0,
+        "width": 512,
+        "height": 512,
+        "rawWidth": 512,
+        "rawHeight": 512,
         "borderTop": 0,
         "borderBottom": 0,
         "borderLeft": 0,
@@ -60,27 +60,65 @@
         "pivotY": 0.5,
         "meshType": 0,
         "vertices": {
-          "rawPosition": [],
-          "indexes": [],
-          "uv": [],
-          "nuv": [],
-          "minPos": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "maxPos": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
+          "rawPosition": [
+            -256,
+            -256,
+            0,
+            256,
+            -256,
+            0,
+            -256,
+            256,
+            0,
+            256,
+            256,
+            0
+          ],
+          "indexes": [
+            0,
+            1,
+            2,
+            2,
+            1,
+            3
+          ],
+          "uv": [
+            0,
+            512,
+            512,
+            512,
+            0,
+            0,
+            512,
+            0
+          ],
+          "nuv": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          "minPos": [
+            -256,
+            -256,
+            0
+          ],
+          "maxPos": [
+            256,
+            256,
+            0
+          ]
         },
         "isUuid": true,
         "imageUuidOrDatabaseUri": "2b431690-1dcb-4f91-ad43-2cb029aa7cd7@6c48a",
         "atlasUuid": ""
       },
       "ver": "1.0.12",
-      "imported": false,
+      "imported": true,
       "files": [
         ".json"
       ],
@@ -91,6 +129,6 @@
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": false,
-    "redirect": "2b431690-1dcb-4f91-ad43-2cb029aa7cd7@f9941"
+    "redirect": "2b431690-1dcb-4f91-ad43-2cb029aa7cd7@6c48a"
   }
 }

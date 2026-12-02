@@ -1,7 +1,8 @@
-import { _decorator, Component, EditBox, Label, Node, ProgressBar, Sprite } from 'cc';
-import { ART_BG, ART_PORTRAITS } from '../data/AssetPaths';
+import { _decorator, Button, Color, Component, EditBox, Label, Node, ProgressBar, Sprite } from 'cc';
+import { ART_BG, ART_PORTRAITS, ART_UI } from '../data/AssetPaths';
 import { PATHS, RANDOM_DAO_NAMES, ROOTS } from '../data/CultivationConfig';
 import { Gender, PathId } from '../data/GameTypes';
+import { THEME_COLORS } from '../data/ThemeTokens';
 import { calcAptitudes, getActiveFates, rerollFates, rollRootWeighted } from '../core/CultivationEngine';
 import { StateStore } from '../core/StateStore';
 import { ArtLoader } from './ArtLoader';
@@ -10,7 +11,7 @@ const { ccclass, property } = _decorator;
 
 /**
  * 创角页控制器（750×1334 竖屏淡墨宣纸风）
- * 严格按 ThemeTokens.LAYOUT_750x1334 坐标摆放，反重力仅负责节点绑定。
+ * 严格按 ThemeTokens.LAYOUT_750x1334 坐标摆放。
  */
 @ccclass('CreationScene')
 export class CreationScene extends Component {
@@ -25,11 +26,73 @@ export class CreationScene extends Component {
 
   private store!: StateStore;
   private lockedFates: [boolean, boolean, boolean] = [false, false, false];
+  private eventsBound = false;
+
+  private findNode(root: Node, name: string): Node | null {
+    if (root.name === name) return root;
+    for (const c of root.children) {
+      const hit = this.findNode(c, name);
+      if (hit) return hit;
+    }
+    return null;
+  }
 
   public bindStore(store: StateStore): void {
     this.store = store;
     void ArtLoader.applySprite(this.bgSprite, ART_BG.creationCloud);
+    this.skinAndBindControls();
     this.refreshView();
+  }
+
+  private skinAndBindControls(): void {
+    const panelSp = this.findNode(this.node, 'CreationPanel')?.getComponent(Sprite);
+    if (panelSp) {
+      panelSp.color = new Color().fromHEX(THEME_COLORS.xuanCard);
+      void ArtLoader.applySprite(panelSp, ART_UI.scrollBanner);
+    }
+    const nameSp = this.findNode(this.node, 'NameInput')?.getComponent(Sprite);
+    if (nameSp) void ArtLoader.applySprite(nameSp, ART_UI.scrollBanner);
+
+    const btnSkins: Array<[string, string, string]> = [
+      ['BtnRollName', ART_UI.scrollBanner, '#FFFFFF'],
+      ['BtnGenderM', ART_UI.scrollBanner, '#FFFFFF'],
+      ['BtnGenderF', ART_UI.scrollBanner, '#FFFFFF'],
+      ['BtnPathSword', ART_UI.scrollBanner, '#FFFFFF'],
+      ['BtnPathBody', ART_UI.scrollBanner, '#FFFFFF'],
+      ['BtnPathDan', ART_UI.scrollBanner, '#FFFFFF'],
+      ['BtnPathArray', ART_UI.scrollBanner, '#FFFFFF'],
+      ['BtnLock0', ART_UI.scrollBanner, '#FFFFFF'],
+      ['BtnLock1', ART_UI.scrollBanner, '#FFFFFF'],
+      ['BtnLock2', ART_UI.scrollBanner, '#FFFFFF'],
+      ['BtnRerollDestiny', ART_UI.scrollBanner, '#FFFFFF'],
+      ['BtnConfirmEnter', ART_UI.jadeMedallion, '#FFFFFF'],
+    ];
+    for (const [bName, art, tint] of btnSkins) {
+      const sp = this.findNode(this.node, bName)?.getComponent(Sprite);
+      if (sp) {
+        sp.color = new Color().fromHEX(tint);
+        void ArtLoader.applySprite(sp, art);
+      }
+    }
+
+    if (this.eventsBound) return;
+    this.eventsBound = true;
+    const bind = (name: string, fn: () => void): void => {
+      const n = this.findNode(this.node, name);
+      if (n) n.on(Button.EventType.CLICK, fn, this);
+    };
+    bind('BtnRollName', () => this.onRollName());
+    bind('BtnGenderM', () => this.onSelectGender('m'));
+    bind('BtnGenderF', () => this.onSelectGender('f'));
+    bind('BtnPathSword', () => this.onSelectPath('sword'));
+    bind('BtnPathBody', () => this.onSelectPath('body'));
+    bind('BtnPathDan', () => this.onSelectPath('dan'));
+    bind('BtnPathArray', () => this.onSelectPath('array'));
+    bind('BtnLock0', () => this.onToggleFateLock(0));
+    bind('BtnLock1', () => this.onToggleFateLock(1));
+    bind('BtnLock2', () => this.onToggleFateLock(2));
+    bind('BtnRerollDestiny', () => this.onRerollDestiny());
+    bind('BtnConfirmEnter', () => this.onConfirmEnter());
   }
 
   public onSelectGender(sexOrEvent: Gender | unknown, customData?: string): void {

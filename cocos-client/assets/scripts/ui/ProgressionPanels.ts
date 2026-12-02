@@ -1,7 +1,9 @@
-import { _decorator, Component, Label } from 'cc';
+import { _decorator, Button, Component, Label, Node, Sprite } from 'cc';
+import { ART_UI } from '../data/AssetPaths';
 import { NPC_PROFILES, STORY_CHAPTERS, STORY_NODES } from '../data/StoryConfig';
 import { reincarnate } from '../core/CultivationEngine';
 import { StateStore } from '../core/StateStore';
+import { ArtLoader } from './ArtLoader';
 
 const { ccclass, property } = _decorator;
 
@@ -15,9 +17,28 @@ export class ProgressionPanels extends Component {
   @property(Label) statusToastLabel: Label | null = null;
 
   private store!: StateStore;
+  private eventsBound = false;
+
+  private findNode(root: Node, name: string): Node | null {
+    if (root.name === name) return root;
+    for (const c of root.children) {
+      const hit = this.findNode(c, name);
+      if (hit) return hit;
+    }
+    return null;
+  }
 
   public bindStore(store: StateStore): void {
     this.store = store;
+    for (const bName of ['BtnExploreYunyuan', 'BtnReincarnate']) {
+      const sp = this.findNode(this.node, bName)?.getComponent(Sprite);
+      if (sp) void ArtLoader.applySprite(sp, ART_UI.scrollBanner);
+    }
+    if (!this.eventsBound) {
+      this.eventsBound = true;
+      this.findNode(this.node, 'BtnExploreYunyuan')?.on(Button.EventType.CLICK, () => this.onExploreYunyuan(), this);
+      this.findNode(this.node, 'BtnReincarnate')?.on(Button.EventType.CLICK, () => this.onReincarnate(), this);
+    }
     this.store.subscribe(() => this.refresh());
     this.refresh();
   }

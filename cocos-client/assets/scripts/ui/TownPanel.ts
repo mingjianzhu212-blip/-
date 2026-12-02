@@ -1,5 +1,5 @@
-import { _decorator, Component, Label, Sprite } from 'cc';
-import { ART_PORTRAITS } from '../data/AssetPaths';
+import { _decorator, Button, Component, Label, Node, Sprite } from 'cc';
+import { ART_PORTRAITS, ART_UI } from '../data/AssetPaths';
 import { challengeTowerFloor } from '../core/CultivationEngine';
 import { advanceGuide } from '../core/GuideEngine';
 import { StateStore } from '../core/StateStore';
@@ -18,11 +18,30 @@ export class TownPanel extends Component {
   @property(Label) townToastLabel: Label | null = null;
 
   private store!: StateStore;
+  private eventsBound = false;
+
+  private findNode(root: Node, name: string): Node | null {
+    if (root.name === name) return root;
+    for (const c of root.children) {
+      const hit = this.findNode(c, name);
+      if (hit) return hit;
+    }
+    return null;
+  }
 
   public bindStore(store: StateStore): void {
     this.store = store;
     void ArtLoader.applySprite(this.cuijiuPortrait, ART_PORTRAITS.npc_cuijiu);
     void ArtLoader.applySprite(this.shenbeiPortrait, ART_PORTRAITS.npc_shenbei);
+    for (const bName of ['BtnChallengeTower', 'BtnSignStele']) {
+      const sp = this.findNode(this.node, bName)?.getComponent(Sprite);
+      if (sp) void ArtLoader.applySprite(sp, ART_UI.scrollBanner);
+    }
+    if (!this.eventsBound) {
+      this.eventsBound = true;
+      this.findNode(this.node, 'BtnChallengeTower')?.on(Button.EventType.CLICK, () => this.onClickChallengeTower(), this);
+      this.findNode(this.node, 'BtnSignStele')?.on(Button.EventType.CLICK, () => this.onClickSignStele(), this);
+    }
     this.store.subscribe(() => this.refresh());
     this.refresh();
   }

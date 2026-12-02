@@ -19,6 +19,10 @@ export class ArtLoader {
           return;
         }
         if (target.isValid) {
+          const sizeModeEnum = (Sprite as unknown as { SizeMode?: { CUSTOM?: number } }).SizeMode;
+          if (sizeModeEnum?.CUSTOM !== undefined) {
+            (target as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
+          }
           target.spriteFrame = sf;
         }
         resolve();

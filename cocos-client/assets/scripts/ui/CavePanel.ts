@@ -1,5 +1,5 @@
-import { _decorator, Component, Label, ProgressBar, Sprite } from 'cc';
-import { ART_PORTRAITS } from '../data/AssetPaths';
+import { _decorator, Button, Component, Label, Node, ProgressBar, Sprite } from 'cc';
+import { ART_ICONS, ART_PORTRAITS, ART_UI } from '../data/AssetPaths';
 import {
   attemptBreakthrough,
   calcBreakChance,
@@ -26,11 +26,51 @@ export class CavePanel extends Component {
   @property(Label) toastLabel: Label | null = null;
 
   private store!: StateStore;
+  private eventsBound = false;
+
+  private findNode(root: Node, name: string): Node | null {
+    if (root.name === name) return root;
+    for (const c of root.children) {
+      const hit = this.findNode(c, name);
+      if (hit) return hit;
+    }
+    return null;
+  }
 
   public bindStore(store: StateStore): void {
     this.store = store;
+    this.skinAndBindControls();
     this.store.subscribe(() => this.refresh());
     this.refresh();
+  }
+
+  private skinAndBindControls(): void {
+    const skins: Array<[string, string]> = [
+      ['BtnBreakSeal', ART_UI.jadeMedallion],
+      ['BtnSit', ART_UI.facilityLingtian],
+      ['BtnPlot0', ART_UI.facilityLingtian],
+      ['BtnPlot1', ART_UI.facilityLingtian],
+      ['BtnPlot2', ART_UI.facilityLingtian],
+      ['BtnRefinePill', ART_UI.facilityDanfang],
+      ['BtnEatPill', ART_ICONS.bag],
+    ];
+    for (const [bName, art] of skins) {
+      const sp = this.findNode(this.node, bName)?.getComponent(Sprite);
+      if (sp) void ArtLoader.applySprite(sp, art);
+    }
+    if (this.eventsBound) return;
+    this.eventsBound = true;
+    const bind = (name: string, fn: () => void): void => {
+      const n = this.findNode(this.node, name);
+      if (n) n.on(Button.EventType.CLICK, fn, this);
+    };
+    bind('BtnBreakSeal', () => this.onClickBreak(true));
+    bind('BtnSit', () => this.onClickSit());
+    bind('BtnPlot0', () => this.onClickPlot(0));
+    bind('BtnPlot1', () => this.onClickPlot(1));
+    bind('BtnPlot2', () => this.onClickPlot(2));
+    bind('BtnRefinePill', () => this.onClickRefinePill());
+    bind('BtnEatPill', () => this.onClickEatPill());
   }
 
   public onClickSit(): void {

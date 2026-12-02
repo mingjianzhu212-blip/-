@@ -1,4 +1,4 @@
-import { _decorator, Component, Label, Node, Sprite, sys } from 'cc';
+import { _decorator, Button, Component, Label, Node, Sprite, sys } from 'cc';
 import { ART_BG, ART_PORTRAITS, ART_UI } from '../data/AssetPaths';
 import { RANKS } from '../data/CultivationConfig';
 import { TabId } from '../data/GameTypes';
@@ -54,6 +54,27 @@ export class MainGameController extends Component {
     this.progressionPanels?.bindStore(this.store);
     if (this.mainHudRoot) {
       this.mainHudRoot.active = this.store.state.created;
+      const topSp = this.mainHudRoot.getChildByName('TopHudBar')?.getComponent(Sprite);
+      if (topSp) void ArtLoader.applySprite(topSp, ART_UI.scrollBanner);
+      const guideSp = this.guideBarNode?.getComponent(Sprite);
+      if (guideSp) void ArtLoader.applySprite(guideSp, ART_UI.scrollBanner);
+      this.guideBarNode?.on(Button.EventType.CLICK, () => this.onGuideBarClick(), this);
+      const nav = this.mainHudRoot.getChildByName('BottomNavDock');
+      const tabs: Array<[string, TabId, string]> = [
+        ['TabCave', 'cave', ART_UI.navDongfu],
+        ['TabTown', 'town', ART_UI.navChengzhen],
+        ['TabExplore', 'explore', ART_UI.navLilian],
+        ['TabStory', 'story', ART_UI.navXiantu],
+        ['TabRole', 'role', ART_UI.navDongfu],
+      ];
+      for (const [nName, tid, art] of tabs) {
+        const tn = nav?.getChildByName(nName);
+        if (tn) {
+          const sp = tn.getComponent(Sprite);
+          if (sp) void ArtLoader.applySprite(sp, art);
+          tn.on(Button.EventType.CLICK, () => this.switchTab(tid), this);
+        }
+      }
     }
     this.refreshAll();
   }
