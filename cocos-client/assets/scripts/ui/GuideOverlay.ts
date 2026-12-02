@@ -1,7 +1,8 @@
 import { _decorator, Button, Color, Component, Label, Node, Sprite, UIOpacity, UITransform, Vec3, director } from 'cc';
 import { GuideSystem } from '../core/GuideSystem';
-import { ART_PATHS, type ArtResourceKey } from '../data/AssetPaths';
-import { CocosArtLoader } from './CocosArtLoader';
+import { ART_132, sf } from './ArtRegistry';
+import { applySprite } from './AssetLoader';
+import { setSlicedSprite } from './SubViewKit';
 import { GameApp } from './GameApp';
 import { InkMotion } from './InkMotion';
 
@@ -79,14 +80,14 @@ export class GuideOverlay extends Component {
 
   private syncSpeakerPortrait(whoText: string): void {
     if (!this.taixuPortrait) return;
-    const key: ArtResourceKey = whoText.includes('沈碑')
-      ? ART_PATHS.NPC_SHENBEI
+    const key = whoText.includes('沈碑')
+      ? ART_132.portraits.shenbei
       : whoText.includes('崔九')
-        ? ART_PATHS.NPC_CUIJIU
-        : ART_PATHS.NPC_TAIXU;
+        ? ART_132.portraits.cuijiu
+        : ART_132.portraits.taixu;
     if (this.portraitKey === key) return;
     this.portraitKey = key;
-    void CocosArtLoader.shared.apply(this.taixuPortrait, key);
+    void applySprite(this.taixuPortrait, sf(key));
   }
 
   private refresh(): void {
@@ -106,7 +107,11 @@ export class GuideOverlay extends Component {
       if (shadeSp) shadeSp.color = new Color(34, 30, 24, 24);
     }
     if (this.pillLabel) this.pillLabel.string = view.pillText;
-    if (this.barRoot) this.barRoot.active = visible;
+    if (this.barRoot) {
+      this.barRoot.active = visible;
+      const barUi = this.barRoot.getComponent(UITransform);
+      setSlicedSprite(this.barRoot, ART_132.ui.panelScroll, barUi?.width || 690, barUi?.height || 176);
+    }
     if (view.step) {
       if (this.whoLabel) this.whoLabel.string = view.step.who;
       if (this.textLabel) this.textLabel.string = view.afterText ?? view.step.text;

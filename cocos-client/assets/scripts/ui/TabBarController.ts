@@ -1,27 +1,26 @@
-import { _decorator, Component, Button, Graphics, Label, Node, Sprite, UITransform, Color } from 'cc';
-import { ART_SCENES } from '../core/ArtRegistry';
+import { _decorator, Component, Button, Label, Node, Sprite, UITransform, Color } from 'cc';
 import type { ArtResourceKey } from '../data/AssetPaths';
 import { TabId } from '../data/GameConfigs';
-import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
+import { ART_132, sf } from './ArtRegistry';
 import { applySprite } from './AssetLoader';
 import { GameApp } from './GameApp';
-import { CocosArtLoader } from './CocosArtLoader';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
 import { SectTabView } from './SectTabView';
+import { PACK_COLORS, setCustomSprite, setSlicedSprite } from './SubViewKit';
 import { XianxiaFontManager } from './XianxiaFontManager';
 
 const { ccclass, property } = _decorator;
 
-export const TAB_BAR_ITEMS: ReadonlyArray<{ id: TabId; name: string; art: ArtResourceKey; icon: string }> = [
-  { id: 'cave', name: '洞府', art: ART_SCENES.caveCultivation, icon: ART_MANIFEST.ui.tabDongfu },
-  { id: 'town', name: '城镇', art: ART_SCENES.qingxuTown, icon: ART_MANIFEST.ui.tabChengzhen },
-  { id: 'explore', name: '历练', art: ART_SCENES.exploreSecretRealm, icon: ART_MANIFEST.ui.tabLilian },
-  { id: 'story', name: '宗门', art: ART_SCENES.sectPeak, icon: ART_MANIFEST.ui.bldZong },
-  { id: 'role', name: '人物', art: ART_SCENES.roleHall, icon: ART_MANIFEST.ui.tabRenwu },
+export const TAB_BAR_ITEMS: ReadonlyArray<{ id: TabId; name: string; art: string; icon: string }> = [
+  { id: 'cave', name: '洞府', art: sf(ART_132.scenes.dongfu), icon: sf(ART_132.navBuildings.navDongfu) },
+  { id: 'town', name: '城镇', art: sf(ART_132.scenes.qingxuzhen), icon: sf(ART_132.navBuildings.navChengzhen) },
+  { id: 'explore', name: '历练', art: sf(ART_132.scenes.yunyuan), icon: sf(ART_132.navBuildings.navLilian) },
+  { id: 'story', name: '宗门', art: sf(ART_132.scenes.cangjingge), icon: sf(ART_132.navBuildings.bldZongmen) },
+  { id: 'role', name: '人物', art: sf(ART_132.scenes.lunhui), icon: sf(ART_132.navBuildings.navRenwu) },
 ];
 
-/** 底部五页签：只激活当前面板，并按页签联动宣纸背景。 */
+/** 底部五页签：使用新版 ui_bottom_bar 九宫格底座与五枚水墨导航图标，严禁用 Graphics 画框。 */
 @ccclass('TabBarController')
 export class TabBarController extends Component {
   @property([Button]) tabButtons: Button[] = [];
@@ -30,11 +29,10 @@ export class TabBarController extends Component {
   @property([Sprite]) tabBackgrounds: Sprite[] = [];
 
   private unsub: (() => void) | null = null;
-  private readonly loaded = new Map<Sprite, ArtResourceKey>();
+  private readonly loaded = new Map<Sprite, string>();
   private boundHandlers: Array<{ node: Node; handler: () => void }> = [];
   private pressUnbinds: Array<() => void> = [];
   private lastTab: TabId | null = null;
-  private activeIndicator: Node | null = null;
   private activeGlow: Node | null = null;
   private tabIcons: Node[] = [];
   private styled = false;
@@ -56,45 +54,33 @@ export class TabBarController extends Component {
     this.refresh();
   }
 
-  /** 清雅宣纸底栏（去除厚重棕金页游雕花框），仅留细金上线与统一青玉工笔五图标。 */
   private setupNavDockAndIcons(): void {
     if (this.styled || typeof UITransform !== 'function') return;
     this.styled = true;
-    const sizeModeEnum = (Sprite as unknown as { SizeMode?: { CUSTOM?: number } }).SizeMode;
     const transEnum = (Button as unknown as { Transition?: { SCALE?: number } }).Transition;
+
     const dockSp = this.node.getComponent(Sprite);
     if (dockSp) {
       dockSp.color = new Color(255, 255, 255, 255);
       dockSp.spriteFrame = null;
       dockSp.enabled = false;
     }
-    if (typeof Graphics === 'function') {
-      let cleanDock = this.node.getChildByName('CleanPaperDock');
-      if (!cleanDock) {
-        cleanDock = new Node('CleanPaperDock');
-        cleanDock.layer = this.node.layer;
-        cleanDock.addComponent(UITransform).setContentSize(750, 114);
-        this.node.addChild(cleanDock);
-        (cleanDock as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
-      }
-      const g = cleanDock.getComponent(Graphics) ?? cleanDock.addComponent(Graphics);
-      g.clear();
-      // 底部自然延伸向下覆盖异形屏安全区，防止底栏下方漏出背景缝隙
-      g.fillColor = new Color(250, 246, 237, 248);
-      g.roundRect(-375, -160, 750, 216, 0);
-      g.fill();
-      g.strokeColor = new Color(204, 188, 156, 165);
-      g.lineWidth = 1.4;
-      g.moveTo(-375, 55);
-      g.lineTo(375, 55);
-      g.stroke();
+
+    let dockImg = this.node.getChildByName('ArtBottomDock');
+    if (!dockImg) {
+      dockImg = new Node('ArtBottomDock');
+      dockImg.layer = this.node.layer;
+      dockImg.setPosition(0, -14, 0);
+      this.node.addChild(dockImg);
+      (dockImg as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
     }
+    setSlicedSprite(dockImg, ART_132.ui.bottomBar, 750, 146);
+
     this.tabIcons = [];
     TAB_BAR_ITEMS.forEach((item, index) => {
       const btn = this.tabButtons[index];
       const node = btn?.node;
       if (!node) return;
-      // 隐藏原始长方形底框，改用彩墨图标 + 下方篆书名（切勿设 color.a=0 否则会级联隐藏子节点）
       const sp = node.getComponent(Sprite);
       if (sp) {
         sp.color = new Color(255, 255, 255, 255);
@@ -115,14 +101,8 @@ export class TabBarController extends Component {
         iconNode.layer = node.layer;
         node.addChild(iconNode);
       }
-      const iconUi = iconNode.getComponent(UITransform) ?? iconNode.addComponent(UITransform);
-      iconUi.setContentSize(54, 54);
       iconNode.setPosition(0, 14, 0);
-      const iconSp = iconNode.getComponent(Sprite) ?? iconNode.addComponent(Sprite);
-      iconSp.type = Sprite.Type.SIMPLE;
-      if (sizeModeEnum?.CUSTOM !== undefined) (iconSp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
-      iconSp.color = new Color(255, 255, 255, 255);
-      void applySprite(iconSp, item.icon);
+      setCustomSprite(iconNode, item.icon, 56, 56);
       this.tabIcons[index] = iconNode;
 
       const label = this.tabLabels[index];
@@ -130,13 +110,13 @@ export class TabBarController extends Component {
         label.string = item.name;
         label.fontSize = 18;
         (label as unknown as { lineHeight?: number }).lineHeight = 22;
+        XianxiaFontManager.applyToLabel(label);
         if (label.node !== node) {
-          label.node.setPosition(0, -25, 0);
+          label.node.setPosition(0, -24, 0);
         }
       }
     });
 
-    // 将第 4 页签面板（原仙途）彻底切换为独立完整【宗门】主页面
     const sectPane = this.tabPanels[3];
     if (sectPane) {
       const paneAny = sectPane as unknown as { getComponent: (name: string) => Component | null };
@@ -185,10 +165,10 @@ export class TabBarController extends Component {
         if (switched && item.id === current) InkMotion.fadeIn(panel, 0.2, 6);
       }
       const label = this.tabLabels[index];
-      if (label) label.color = new Color().fromHEX(item.id === current ? THEME_COLORS.CINNABAR : THEME_COLORS.INK_PRIMARY);
+      if (label) label.color = new Color().fromHEX(item.id === current ? PACK_COLORS.CINNABAR : PACK_COLORS.INK);
       const iconNode = this.tabIcons[index];
       if (iconNode?.isValid) {
-        const sc = item.id === current ? 1.14 : 0.94;
+        const sc = item.id === current ? 1.15 : 0.94;
         iconNode.setScale(sc, sc, 1);
       }
       const background = this.tabBackgrounds[index];
@@ -204,7 +184,7 @@ export class TabBarController extends Component {
         stretchBg();
         if (item.id === current && this.loaded.get(background) !== item.art) {
           this.loaded.set(background, item.art);
-          void CocosArtLoader.shared.apply(background, item.art).then(stretchBg);
+          void applySprite(background, item.art as unknown as ArtResourceKey).then(stretchBg);
         }
       }
       if (item.id === current && this.tabButtons[index]?.node) {
@@ -213,42 +193,16 @@ export class TabBarController extends Component {
     });
   }
 
-  /** 在当前选中页签下方绘制一枚精致朱砂鎏金底标指示条，并在图标背后添青玉柔光。 */
   private updateActiveIndicator(activeBtnNode: Node): void {
-    if (typeof Graphics !== 'function') return;
     if (!this.activeGlow || !this.activeGlow.isValid) {
-      const glow = new Node('ActiveTabGlow');
+      const glow = new Node('ActiveTabFrame');
       glow.layer = this.node.layer;
-      glow.addComponent(UITransform).setContentSize(76, 76);
-      const gg = glow.addComponent(Graphics);
-      gg.fillColor = new Color(207, 160, 72, 54);
-      gg.circle(0, 0, 34);
-      gg.fill();
-      gg.strokeColor = new Color(207, 160, 72, 130);
-      gg.lineWidth = 1.6;
-      gg.circle(0, 0, 34);
-      gg.stroke();
       this.node.addChild(glow);
-      (glow as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
+      (glow as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(1);
+      setSlicedSprite(glow, ART_132.ui.bannerScroll, 118, 44);
       this.activeGlow = glow;
     }
-    if (!this.activeIndicator || !this.activeIndicator.isValid) {
-      const bar = new Node('ActiveTabIndicator');
-      bar.layer = this.node.layer;
-      bar.addComponent(UITransform).setContentSize(76, 8);
-      const g = bar.addComponent(Graphics);
-      g.fillColor = new Color().fromHEX(THEME_COLORS.CINNABAR);
-      g.roundRect(-30, -3, 60, 5, 2.5);
-      g.fill();
-      g.fillColor = new Color().fromHEX(THEME_COLORS.GOLD_BRIGHT);
-      g.circle(0, -0.5, 2.5);
-      g.fill();
-      this.node.addChild(bar);
-      this.activeIndicator = bar;
-    }
     const p = activeBtnNode.getPosition();
-    this.activeGlow.setPosition(p.x, p.y + 14, 0);
-    this.activeIndicator.setPosition(p.x, p.y - 40, 0);
-    InkMotion.fadeIn(this.activeIndicator, 0.16);
+    this.activeGlow.setPosition(p.x, p.y - 24, 0);
   }
 }

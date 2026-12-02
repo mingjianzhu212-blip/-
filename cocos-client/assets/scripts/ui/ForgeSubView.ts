@@ -1,4 +1,4 @@
-import { _decorator, Button, Color, Component, Graphics, Label, Node, UITransform } from 'cc';
+import { _decorator, Button, Component, Label, Node, UITransform } from 'cc';
 import {
   ART_FAM,
   ART_IDS,
@@ -10,22 +10,23 @@ import {
   artEffectText,
 } from '../data/EquipmentData';
 import { ITEMS, MAT_COUNTERS } from '../data/ItemData';
-import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { InventorySystem } from '../core/InventorySystem';
 import { artSeg } from '../core/ProgressionMath';
+import { ART_132 } from './ArtRegistry';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
 import {
-  ITEM_ART,
+  PACK_COLORS,
   buildSubPageShell,
   clearChildren,
   createLabelNode,
   createPillButton,
-  drawCardBox,
-  getTierColors,
+  getTierBadgeColor,
+  getTierFrameSprite,
   resolveItemSpritePath,
   setCustomSprite,
+  setSlicedSprite,
   setSubOverlayOpen,
 } from './SubViewKit';
 
@@ -45,10 +46,7 @@ const FORGE_CATS: ReadonlyArray<{ id: ForgeCat; label: string }> = [
 const TIER_CN = ['一阶', '二阶', '三阶', '四阶', '五阶', '六阶', '七阶', '八阶', '九阶'];
 
 /**
- * 器室独立可视化子页面：
- * - 6 大法宝分类（灵器/战器/破器/财器一至九阶 + 专属神兵装备 + 妖兽兽魂）
- * - 上半区可视化锻造鼎炉（烈焰锻打光效 + 选中器谱图纸 + 材料图标槽位 + 开炉锻造 / 本命淬炼 / 升器坊）
- * - 下半区 3×3 器谱图纸图鉴网格。
+ * 器室独立可视化子页面（全部采用新版 132 资产九宫格边框与飞剑法宝贴图，严禁 Graphics 画框）。
  */
 @ccclass('ForgeSubView')
 export class ForgeSubView extends Component {
@@ -62,24 +60,22 @@ export class ForgeSubView extends Component {
   private flameTime = 0;
   private strikeTimer = 0;
 
-  // 打铁淬火 3 锤节奏小游戏
   private hammerActive = false;
   private hammerCursor = 0.1;
   private hammerDir = 1;
   private hammerCount = 0;
   private hammerPerfect = 0;
-  private hammerBarGfx: Graphics | null = null;
+  private hammerCursorNode: Node | null = null;
   private hammerStatusLabel: Label | null = null;
 
   private titleLabel: Label | null = null;
   private subLabel: Label | null = null;
   private noticeLabel: Label | null = null;
   private bodyRoot: Node | null = null;
-  private anvilFxGfx: Graphics | null = null;
   private anvilNode: Node | null = null;
 
   public static open(parentNode: Node): void {
-    if (typeof UITransform !== 'function' || typeof Graphics !== 'function') return;
+    if (typeof UITransform !== 'function') return;
     if (!this.active || !this.active.isValid) {
       const host = new Node('ForgeSubViewHost');
       host.layer = parentNode.layer;
@@ -114,31 +110,12 @@ export class ForgeSubView extends Component {
   }
 
   update(dt: number): void {
-    if (!this.node.active || !this.anvilFxGfx?.isValid) return;
+    if (!this.node.active) return;
     this.flameTime += dt;
     if (this.strikeTimer > 0) this.strikeTimer = Math.max(0, this.strikeTimer - dt);
-    const boost = this.strikeTimer > 0 ? 1 + this.strikeTimer * 1.4 : 1;
-    const g = this.anvilFxGfx;
-    g.clear();
-    // 深墨铸剑台底盘，衬托手绘水墨飞剑锋芒与炽金锻火
-    g.fillColor = new Color(36, 31, 27, 232);
-    g.circle(0, -4, 74);
-    g.fill();
-    g.strokeColor = new Color(212, 176, 108, 225);
-    g.lineWidth = 2.0;
-    g.circle(0, -4, 74);
-    g.stroke();
-    const r = (54 + Math.sin(this.flameTime * 3.6) * 4) * boost;
-    g.fillColor = this.strikeTimer > 0 ? new Color(234, 112, 48, 105) : new Color(204, 142, 58, 58);
-    g.circle(0, -4, r);
-    g.fill();
-    g.strokeColor = this.strikeTimer > 0 ? new Color(252, 204, 92, 240) : new Color(198, 164, 104, 175);
-    g.lineWidth = this.strikeTimer > 0 ? 2.6 : 1.5;
-    g.circle(0, -4, r);
-    g.stroke();
     if (this.anvilNode?.isValid) {
       const shake = this.strikeTimer > 0 ? Math.sin(this.flameTime * 48) * 4 * this.strikeTimer : 0;
-      this.anvilNode.setPosition(-212 + shake, 276 + Math.sin(this.flameTime * 2.1) * 2, 0);
+      this.anvilNode.setPosition(-196 + shake, 260 + Math.sin(this.flameTime * 2.1) * 2, 0);
     }
 
     if (this.hammerActive) {
@@ -146,30 +123,17 @@ export class ForgeSubView extends Component {
       this.hammerCursor += this.hammerDir * 1.45 * step;
       if (this.hammerCursor >= 0.96) { this.hammerCursor = 0.96; this.hammerDir = -1; }
       if (this.hammerCursor <= 0.04) { this.hammerCursor = 0.04; this.hammerDir = 1; }
-      this.drawHammerBar();
+      this.updateHammerCursor();
     }
   }
 
-  private drawHammerBar(): void {
-    const g = this.hammerBarGfx;
-    if (!g?.isValid) return;
-    const w = 390;
-    const h = 24;
-    g.clear();
-    g.fillColor = new Color(56, 46, 38, 230);
-    g.roundRect(-w / 2, -h / 2, w, h, 12);
-    g.fill();
-    // 炽金铁砧精准区 (0.36..0.64)
-    const inZone = this.hammerCursor >= 0.36 && this.hammerCursor <= 0.64;
-    g.fillColor = inZone ? new Color(242, 188, 72, 240) : new Color(196, 146, 62, 180);
-    g.roundRect(-w / 2 + w * 0.36, -h / 2 + 2, w * 0.28, h - 4, 8);
-    g.fill();
-    const px = -w / 2 + w * this.hammerCursor;
-    g.fillColor = inZone ? new Color(255, 250, 232, 255) : new Color(224, 72, 58, 255);
-    g.roundRect(px - 6, -h / 2 - 4, 12, h + 8, 5);
-    g.fill();
+  private updateHammerCursor(): void {
+    if (this.hammerCursorNode?.isValid) {
+      const x = 104 - 180 + 360 * this.hammerCursor;
+      this.hammerCursorNode.setPosition(x, -26, 0);
+    }
     if (this.hammerStatusLabel?.isValid) {
-      this.hammerStatusLabel.string = `第 ${this.hammerCount + 1}/3 锤 · 精准落锤 ${this.hammerPerfect} 次（≥2次返还30%矿石！）`;
+      this.hammerStatusLabel.string = `第 ${this.hammerCount + 1}/3 锤 · 精准落锤 ${this.hammerPerfect} 次（≥2次返30%矿石！）`;
     }
   }
 
@@ -201,7 +165,7 @@ export class ForgeSubView extends Component {
       }
       this.render();
     } else {
-      this.drawHammerBar();
+      this.updateHammerCursor();
     }
   }
 
@@ -273,24 +237,21 @@ export class ForgeSubView extends Component {
     }
 
     clearChildren(this.bodyRoot);
-    this.anvilFxGfx = null;
     this.anvilNode = null;
+    this.hammerCursorNode = null;
+    this.hammerStatusLabel = null;
 
-    // 1. 顶部 6 大器室分类标签
     FORGE_CATS.forEach((c, idx) => {
-      const tx = -280 + idx * 112;
+      const tx = -265 + idx * 106;
       const active = c.id === this.cat;
       createPillButton(this.bodyRoot!, `ForgeCat_${c.id}`, c.label, {
         x: tx,
         y: 406,
-        w: 104,
-        h: 40,
-        fontSize: 17,
-        fillHex: active ? '#2B6E6E' : '#F6F0E2',
-        borderHex: active ? '#D6B06C' : '#D0BEA0',
-        textHex: active ? '#FAF6EC' : THEME_COLORS.INK_PRIMARY,
+        w: 100,
+        h: 42,
+        fontSize: 16,
+        variant: active ? 'celadon' : 'banner',
         onClick: () => {
-          GuqinAudio.playGuqin(idx % 5);
           this.cat = c.id;
           this.page = 0;
           const nextList = this.recipesForCat(c.id);
@@ -300,53 +261,48 @@ export class ForgeSubView extends Component {
       });
     });
 
-    // 2. 上半区：可视化锻造炉舞台
     const stage = new Node('ForgeAnvilStage');
     stage.layer = this.bodyRoot.layer;
-    stage.addComponent(UITransform).setContentSize(674, 304);
     stage.setPosition(0, 224, 0);
-    drawCardBox(stage.addComponent(Graphics), 674, 304, {
-      radius: 16,
-      fillHex: '#F9F3E4',
-      fillAlpha: 245,
-      borderHex: '#C6A468',
-      borderAlpha: 215,
-      lineWidth: 1.8,
-    });
+    setSlicedSprite(stage, ART_132.ui.bannerScroll, 646, 300);
     this.bodyRoot.addChild(stage);
 
-    const fxNode = new Node('AnvilFx');
-    fxNode.layer = stage.layer;
-    fxNode.addComponent(UITransform).setContentSize(150, 150);
-    fxNode.setPosition(-212, 48, 0);
-    this.anvilFxGfx = fxNode.addComponent(Graphics);
-    stage.addChild(fxNode);
+    const forgeBg = new Node('ForgeSceneBg');
+    forgeBg.layer = stage.layer;
+    forgeBg.setPosition(-196, 34, 0);
+    setCustomSprite(forgeBg, ART_132.scenes.danfang, 196, 178, '#FFFFFF', 220);
+    stage.addChild(forgeBg);
 
-    // 顶部左侧铸剑台展示当前选中法宝/神兵的真实手绘水墨飞剑/宝器，绝不显示炼器坊建筑图标！
+    const forgeFrame = new Node('ForgeStageRing');
+    forgeFrame.layer = stage.layer;
+    forgeFrame.setPosition(-196, 34, 0);
+    setSlicedSprite(forgeFrame, ART_132.ui.frameGold, 166, 166);
+    stage.addChild(forgeFrame);
+
     const selArtPath = sel
       ? resolveItemSpritePath(sel.out === 'weapon' || sel.out === 'art' ? sel.recipeId : sel.out)
-      : ITEM_ART.weapon1;
+      : ART_132.weaponsGear.wpnQingfeng;
     this.anvilNode = new Node('AnvilSprite');
     this.anvilNode.layer = this.bodyRoot.layer;
-    this.anvilNode.setPosition(-212, 276, 0);
-    setCustomSprite(this.anvilNode, selArtPath, 134, 134);
+    this.anvilNode.setPosition(-196, 260, 0);
+    setCustomSprite(this.anvilNode, selArtPath, 118, 118);
     this.bodyRoot.addChild(this.anvilNode);
 
     createLabelNode(stage, 'ForgeLvTag', `本命法宝 +${s.weaponLv}`, {
-      x: -212,
-      y: -36,
-      w: 168,
-      h: 26,
-      fontSize: 16,
-      colorHex: THEME_COLORS.GOLD,
+      x: -196,
+      y: -58,
+      w: 164,
+      h: 24,
+      fontSize: 15,
+      colorHex: PACK_COLORS.GOLD,
     });
     createPillButton(stage, 'BtnUpgradeForge', ws.upgradeText, {
-      x: -212,
-      y: -86,
+      x: -196,
+      y: -102,
       w: 184,
       h: 40,
-      fontSize: 15,
-      fillHex: '#8C5E1F',
+      fontSize: 14,
+      variant: 'celadon',
       enabled: ws.canUpgrade,
       onClick: () => {
         this.notice = engine.upgradeBuilding('forge').message;
@@ -361,82 +317,84 @@ export class ForgeSubView extends Component {
       const ratePct = Math.round(Math.min(0.95, sel.rate + s.forge * 0.02 + (s.mastery.forgeLv - 1) * 0.01) * 100);
       const segIdx = Math.max(0, Math.min(8, (sel.seg ?? sel.outLv ?? sel.tier ?? 1) - 1));
       const effectText = sel.rv4Equip
-        ? `神兵战力 +${ITEMS[sel.out]?.power ?? 0}（铸成入储物袋，可在人物页穿戴）`
+        ? `神兵战力 +${ITEMS[sel.out]?.power ?? 0}（入储物袋穿戴）`
         : artEffectText((sel.fam || 'lq') as ArtFamily, sel.outLv || sel.seg || 1);
 
       createLabelNode(stage, 'SelTitle', `${sel.name}  [${TIER_CN[segIdx]}]`, {
-        x: 108,
-        y: 118,
-        w: 410,
+        x: 104,
+        y: 114,
+        w: 396,
         h: 32,
-        fontSize: 22,
-        colorHex: THEME_COLORS.INK_PRIMARY,
+        fontSize: 21,
+        colorHex: PACK_COLORS.INK,
       });
-      createLabelNode(stage, 'SelMeta', `图纸：${unlocked ? '已解锁' : `需器室Lv.${sel.reqLv}/器道${sel.reqM || 1}阶`}  ·  成器率 ${ratePct}%${owned ? ' · 已持有' : ''}`, {
-        x: 108,
-        y: 86,
-        w: 416,
-        h: 24,
-        fontSize: 15,
-        colorHex: unlocked ? THEME_COLORS.JADE : THEME_COLORS.CINNABAR,
-      });
-      createLabelNode(stage, 'SelEffect', effectText, {
-        x: 108,
-        y: 58,
-        w: 416,
+      createLabelNode(stage, 'SelMeta', `图纸：${unlocked ? '已解锁' : `需器室Lv.${sel.reqLv}/器道${sel.reqM || 1}阶`} · 成器 ${ratePct}%${owned ? ' · 已持有' : ''}`, {
+        x: 104,
+        y: 84,
+        w: 404,
         h: 24,
         fontSize: 14,
-        colorHex: THEME_COLORS.INK_SECONDARY,
+        colorHex: unlocked ? PACK_COLORS.CELADON : PACK_COLORS.CINNABAR,
+      });
+      createLabelNode(stage, 'SelEffect', effectText, {
+        x: 104,
+        y: 56,
+        w: 396,
+        h: 24,
+        fontSize: 14,
+        colorHex: PACK_COLORS.INK_SUB,
       });
 
-      this.hammerBarGfx = null;
-      this.hammerStatusLabel = null;
       if (this.hammerActive) {
-        this.hammerStatusLabel = createLabelNode(stage, 'HammerStatus', '第 1/3 锤 · 游标落入炽金区时点击「落锤锻打」！', {
-          x: 108,
-          y: 8,
-          w: 410,
+        this.hammerStatusLabel = createLabelNode(stage, 'HammerStatus', '第 1/3 锤 · 游标落入青玉区时落锤！', {
+          x: 104,
+          y: 10,
+          w: 396,
           h: 26,
           fontSize: 15,
-          colorHex: THEME_COLORS.CINNABAR,
+          colorHex: PACK_COLORS.CINNABAR,
         });
-        const barNode = new Node('HammerBar');
-        barNode.layer = stage.layer;
-        barNode.addComponent(UITransform).setContentSize(390, 28);
-        barNode.setPosition(108, -28, 0);
-        this.hammerBarGfx = barNode.addComponent(Graphics);
-        stage.addChild(barNode);
-        this.drawHammerBar();
+        const barFrame = new Node('HammerBarFrame');
+        barFrame.layer = stage.layer;
+        barFrame.setPosition(104, -26, 0);
+        setSlicedSprite(barFrame, ART_132.ui.barFrame, 376, 36);
+        stage.addChild(barFrame);
+
+        const sweetZone = new Node('HammerSweetZone');
+        sweetZone.layer = stage.layer;
+        sweetZone.setPosition(104, -26, 0);
+        setSlicedSprite(sweetZone, ART_132.ui.btnCeladon, 102, 22);
+        stage.addChild(sweetZone);
+
+        this.hammerCursorNode = new Node('HammerCursor');
+        this.hammerCursorNode.layer = stage.layer;
+        this.hammerCursorNode.setPosition(104, -26, 0);
+        setCustomSprite(this.hammerCursorNode, ART_132.weaponsGear.wpnZhongjian, 36, 36);
+        stage.addChild(this.hammerCursorNode);
+        this.updateHammerCursor();
 
         createPillButton(stage, 'BtnStrikeHammer', '落锤锻打！', {
-          x: 108,
+          x: 104,
           y: -96,
           w: 280,
           h: 52,
-          fontSize: 20,
-          fillHex: '#C43B2E',
-          borderHex: '#F2C872',
+          fontSize: 19,
+          variant: 'cinnabar',
           onClick: () => this.onStrikeHammer(),
         });
       } else {
-        // 材料图形化槽位
         const shownMats = sel.mats.slice(0, 4);
-        const slotW = 96;
+        const slotW = 92;
         const slotGap = 8;
-        const startX = 108 - ((shownMats.length - 1) * (slotW + slotGap)) / 2;
+        const startX = 104 - ((shownMats.length - 1) * (slotW + slotGap)) / 2;
         shownMats.forEach((m, idx) => {
           const sx = startX + idx * (slotW + slotGap);
           const have = this.matCount(m.t);
           const enough = have >= m.n;
           const slot = new Node(`ForgeMat_${idx}`);
           slot.layer = stage.layer;
-          slot.addComponent(UITransform).setContentSize(slotW, 92);
           slot.setPosition(sx, -8, 0);
-          drawCardBox(slot.addComponent(Graphics), slotW, 92, {
-            radius: 10,
-            fillHex: enough ? '#FFFDF7' : '#FDF3EF',
-            borderHex: enough ? '#B9D0C8' : '#D99E96',
-          });
+          setSlicedSprite(slot, enough ? ART_132.ui.frameBlue : ART_132.ui.frameGreen, slotW, 92);
           stage.addChild(slot);
 
           const icon = new Node('Icon');
@@ -447,30 +405,28 @@ export class ForgeSubView extends Component {
 
           createLabelNode(slot, 'Name', this.matName(m.t).slice(0, 5), {
             y: -14,
-            w: slotW - 6,
+            w: slotW - 8,
             h: 20,
-            fontSize: 13,
-            colorHex: THEME_COLORS.INK_PRIMARY,
+            fontSize: 12,
+            colorHex: PACK_COLORS.INK,
           });
           createLabelNode(slot, 'Num', `${have}/${m.n}`, {
-            y: -33,
-            w: slotW - 6,
+            y: -32,
+            w: slotW - 8,
             h: 20,
-            fontSize: 13,
-            colorHex: enough ? THEME_COLORS.JADE : THEME_COLORS.CINNABAR,
+            fontSize: 12,
+            colorHex: enough ? PACK_COLORS.CELADON : PACK_COLORS.CINNABAR,
           });
         });
 
-        // 手操打铁锻造 + 淬炼强化 双主按钮
         const canForge = !s.zuo && unlocked && matsOk && !(owned && !sel.rv4Equip);
         createPillButton(stage, 'BtnCraftForge', owned && !sel.rv4Equip ? '已持有此器' : (unlocked ? '打铁锻造(省矿)' : `需器室Lv.${sel.reqLv}`), {
-          x: 34,
+          x: 28,
           y: -96,
-          w: 202,
+          w: 198,
           h: 48,
-          fontSize: 18,
-          fillHex: '#A62D26',
-          borderHex: '#DFB66E',
+          fontSize: 17,
+          variant: 'cinnabar',
           enabled: canForge,
           onClick: () => {
             this.hammerActive = true;
@@ -482,13 +438,12 @@ export class ForgeSubView extends Component {
           },
         });
         createPillButton(stage, 'BtnEnhance', ws.canEnhance ? `淬炼 +${s.weaponLv + 1}` : '本命淬炼', {
-          x: 224,
+          x: 218,
           y: -96,
-          w: 148,
+          w: 152,
           h: 48,
-          fontSize: 17,
-          fillHex: '#2B6E6E',
-          borderHex: '#C6A468',
+          fontSize: 16,
+          variant: 'celadon',
           enabled: ws.canEnhance,
           onClick: () => {
             this.strikeTimer = 0.65;
@@ -499,7 +454,6 @@ export class ForgeSubView extends Component {
       }
     }
 
-    // 3. 下半区：3×3 器谱图纸图鉴网格
     const perPage = 9;
     const totalPages = Math.max(1, Math.ceil(list.length / perPage));
     this.page = Math.max(0, Math.min(totalPages - 1, this.page));
@@ -516,38 +470,34 @@ export class ForgeSubView extends Component {
       w: 480,
       h: 28,
       fontSize: 17,
-      colorHex: THEME_COLORS.INK_PRIMARY,
+      colorHex: PACK_COLORS.INK,
     });
     if (totalPages > 1) {
       createPillButton(this.bodyRoot, 'BtnForgePrev', '上页', {
-        x: 198,
+        x: 190,
         y: 44,
         w: 76,
-        h: 32,
-        fontSize: 15,
-        fillHex: '#F3EBD8',
-        borderHex: '#C6A468',
-        textHex: THEME_COLORS.INK_PRIMARY,
+        h: 34,
+        fontSize: 14,
+        variant: 'banner',
         enabled: this.page > 0,
         onClick: () => { this.page--; this.render(); },
       });
       createPillButton(this.bodyRoot, 'BtnForgeNext', '下页', {
-        x: 286,
+        x: 274,
         y: 44,
         w: 76,
-        h: 32,
-        fontSize: 15,
-        fillHex: '#F3EBD8',
-        borderHex: '#C6A468',
-        textHex: THEME_COLORS.INK_PRIMARY,
+        h: 34,
+        fontSize: 14,
+        variant: 'banner',
         enabled: this.page < totalPages - 1,
         onClick: () => { this.page++; this.render(); },
       });
     }
 
-    const colW = 214;
-    const rowH = 128;
-    const gapX = 14;
+    const colW = 206;
+    const rowH = 124;
+    const gapX = 12;
     const gapY = 12;
     slice.forEach((rec, idx) => {
       const col = idx % 3;
@@ -560,17 +510,11 @@ export class ForgeSubView extends Component {
       const matsOk = rec.mats.every(m => this.matCount(m.t) >= m.n);
       const seg = Math.max(0, Math.min(8, (rec.seg ?? rec.outLv ?? rec.tier ?? 1) - 1));
 
-      const tc = getTierColors(seg + 1);
       const card = new Node(`ForgeCard_${rec.recipeId}`);
       card.layer = this.bodyRoot!.layer;
-      card.addComponent(UITransform).setContentSize(colW, rowH);
       card.setPosition(cx, cy, 0);
-      drawCardBox(card.addComponent(Graphics), colW, rowH, {
-        radius: 13,
-        fillHex: isSelected ? '#FBF0D9' : (owned ? '#EFF7F4' : (unlocked ? tc.tint : '#F1EDE4')),
-        borderHex: isSelected ? '#A62D26' : (owned ? '#2B6E6E' : (unlocked ? tc.border : '#CFC3AE')),
-        lineWidth: isSelected ? 2.4 : 1.4,
-      });
+      const framePath = isSelected ? ART_132.ui.frameGold : getTierFrameSprite(seg + 1);
+      setSlicedSprite(card, framePath, colW, rowH, unlocked ? '#FFFFFF' : '#DCD5C8', unlocked ? 255 : 220);
       card.addComponent(Button);
       card.on(Button.EventType.CLICK, () => {
         GuqinAudio.playWoodblock();
@@ -580,41 +524,27 @@ export class ForgeSubView extends Component {
       InkMotion.bindPressScale(card);
       this.bodyRoot!.addChild(card);
 
-      const ped = new Node('WeaponPedestal');
-      ped.layer = card.layer;
-      ped.addComponent(UITransform).setContentSize(64, 64);
-      ped.setPosition(-64, 14, 0);
-      const pg = ped.addComponent(Graphics);
-      pg.fillColor = new Color(255, 252, 245, 240);
-      pg.circle(0, 0, 30);
-      pg.fill();
-      pg.strokeColor = new Color().fromHEX(tc.border);
-      pg.lineWidth = 1.4;
-      pg.circle(0, 0, 30);
-      pg.stroke();
-      card.addChild(ped);
-
       const iconNode = new Node('Icon');
       iconNode.layer = card.layer;
-      iconNode.setPosition(-64, 14, 0);
+      iconNode.setPosition(-60, 12, 0);
       setCustomSprite(iconNode, resolveItemSpritePath(rec.out === 'weapon' || rec.out === 'art' ? rec.recipeId : rec.out), 54, 54);
       card.addChild(iconNode);
 
       createLabelNode(card, 'Tier', TIER_CN[seg], {
         x: 34,
-        y: 38,
-        w: 112,
+        y: 36,
+        w: 110,
         h: 22,
         fontSize: 13,
-        colorHex: tc.badge,
+        colorHex: getTierBadgeColor(seg + 1),
       });
       createLabelNode(card, 'Name', rec.name, {
         x: 34,
-        y: 12,
-        w: 124,
+        y: 10,
+        w: 118,
         h: 26,
-        fontSize: 16,
-        colorHex: THEME_COLORS.INK_PRIMARY,
+        fontSize: 15,
+        colorHex: PACK_COLORS.INK,
       });
       const statusText = owned
         ? '已铸成'
@@ -625,11 +555,11 @@ export class ForgeSubView extends Component {
             : '矿材尚缺';
       createLabelNode(card, 'Status', statusText, {
         x: 0,
-        y: -40,
-        w: colW - 14,
+        y: -38,
+        w: colW - 18,
         h: 24,
-        fontSize: 13,
-        colorHex: owned ? THEME_COLORS.JADE : (!unlocked ? THEME_COLORS.INK_MUTE : (matsOk ? THEME_COLORS.JADE : THEME_COLORS.CINNABAR)),
+        fontSize: 12,
+        colorHex: owned ? PACK_COLORS.CELADON : (!unlocked ? PACK_COLORS.INK_SUB : (matsOk ? PACK_COLORS.CELADON : PACK_COLORS.CINNABAR)),
       });
     });
   }

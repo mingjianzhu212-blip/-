@@ -1,27 +1,26 @@
-import { _decorator, Button, Color, Component, Graphics, Label, Node, UITransform } from 'cc';
+import { _decorator, Button, Component, Label, Node, UITransform } from 'cc';
 import { BEAST_BY_ID, BEAST_TIER_NAME, PET_APT_NAMES } from '../data/PetData';
-import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { PetSystem } from '../core/PetSystem';
+import { ART_132 } from './ArtRegistry';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
 import {
+  PACK_COLORS,
   buildSubPageShell,
   clearChildren,
   createLabelNode,
   createPillButton,
-  drawCardBox,
+  getTierFrameSprite,
   resolveItemSpritePath,
   setCustomSprite,
+  setSlicedSprite,
+  setSubOverlayOpen,
 } from './SubViewKit';
 
 const { ccclass } = _decorator;
 
-/**
- * 灵兽独立可视化子页面：
- * - 上半区：御兽台主立绘展示（直接复用真实水墨妖兽 PNG 立绘！）、品阶资质、等级经验条、喂养灵兽提升战力
- * - 下半区：出战灵兽栏位切换 + 灵兽卵孵化区（可视化灵兽卵卡片，点击立即破壳）。
- */
+/** 灵兽独立可视化子页面（全部采用新版 132 资产九宫格与 pet_01_linghu 灵兽立绘，严禁 Graphics 画框）。 */
 @ccclass('SpiritBeastSubView')
 export class SpiritBeastSubView extends Component {
   private static active: SpiritBeastSubView | null = null;
@@ -35,7 +34,7 @@ export class SpiritBeastSubView extends Component {
   private bodyRoot: Node | null = null;
 
   public static open(parentNode: Node): void {
-    if (typeof UITransform !== 'function' || typeof Graphics !== 'function') return;
+    if (typeof UITransform !== 'function') return;
     if (!this.active || !this.active.isValid) {
       const host = new Node('SpiritBeastSubViewHost');
       host.layer = parentNode.layer;
@@ -44,6 +43,7 @@ export class SpiritBeastSubView extends Component {
     }
     const inst = this.active;
     inst.node.active = true;
+    setSubOverlayOpen('beast', true);
     (inst.node as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(
       Math.max(0, (inst.node.parent?.children.length ?? 1) - 1),
     );
@@ -54,6 +54,7 @@ export class SpiritBeastSubView extends Component {
   }
 
   public close(): void {
+    setSubOverlayOpen('beast', false);
     this.node.active = false;
   }
 
@@ -77,7 +78,7 @@ export class SpiritBeastSubView extends Component {
 
     if (this.titleLabel) this.titleLabel.string = `御兽灵苑 · 灵兽 ${pets.length}/${s.petSlots} · 兽卵 ${eggs.length}`;
     if (this.subLabel) {
-      this.subLabel.string = `灵石 ${Math.floor(s.stone)}  ·  青灵草 ${Math.floor(s.herb)}  ·  历练猎妖与宗门宝库皆可获灵兽卵`;
+      this.subLabel.string = `灵石 ${Math.floor(s.stone)}  ·  青灵草 ${Math.floor(s.herb)}  ·  历练与宗门宝库皆可得灵兽卵`;
     }
     if (this.noticeLabel) {
       this.noticeLabel.string = this.notice || '孵化灵兽卵可得护道灵兽，喂养灵兽可大幅提升全队战力';
@@ -85,17 +86,10 @@ export class SpiritBeastSubView extends Component {
 
     clearChildren(this.bodyRoot);
 
-    // 1. 上半区：灵兽主展示台（大尺寸水墨妖兽立绘 + 资质品阶 + 经验条 + 喂养按钮）
     const stage = new Node('BeastMainStage');
     stage.layer = this.bodyRoot.layer;
-    stage.addComponent(UITransform).setContentSize(674, 336);
     stage.setPosition(0, 248, 0);
-    drawCardBox(stage.addComponent(Graphics), 674, 336, {
-      radius: 16,
-      fillHex: '#F9F3E4',
-      borderHex: '#C6A468',
-      lineWidth: 1.8,
-    });
+    setSlicedSprite(stage, ART_132.ui.bannerScroll, 646, 332);
     this.bodyRoot.addChild(stage);
 
     const curPet = pets[this.selectedPetIdx];
@@ -105,68 +99,59 @@ export class SpiritBeastSubView extends Component {
       const aptName = PET_APT_NAMES[Math.min(PET_APT_NAMES.length - 1, Math.max(0, (def?.tier ?? 1) - 1))] ?? '灵品';
       const petPower = PetSystem.powerOf(curPet);
 
-      // 左侧圆形云雾光座 + 高清水墨妖兽立绘
-      const disc = new Node('PetDisc');
+      const disc = new Node('PetFrame');
       disc.layer = stage.layer;
-      disc.addComponent(UITransform).setContentSize(210, 210);
-      disc.setPosition(-200, 12, 0);
-      const dg = disc.addComponent(Graphics);
-      dg.fillColor = new Color(43, 118, 114, 34);
-      dg.circle(0, 0, 96);
-      dg.fill();
-      dg.strokeColor = new Color(198, 164, 104, 185);
-      dg.lineWidth = 1.8;
-      dg.circle(0, 0, 96);
-      dg.stroke();
+      disc.setPosition(-194, 12, 0);
+      setSlicedSprite(disc, getTierFrameSprite((def?.tier ?? 1) * 2), 192, 206);
       stage.addChild(disc);
 
       const spriteNode = new Node('PetPortrait');
       spriteNode.layer = stage.layer;
-      spriteNode.setPosition(-200, 12, 0);
-      setCustomSprite(spriteNode, resolveItemSpritePath(curPet.bid), 178, 178);
+      spriteNode.setPosition(-194, 12, 0);
+      const art = curPet.bid.includes('fox') ? ART_132.portraits.linghu : resolveItemSpritePath(curPet.bid);
+      setCustomSprite(spriteNode, art, 162, 184);
       stage.addChild(spriteNode);
 
       createLabelNode(stage, 'PetName', `${def?.name ?? curPet.bid}  Lv.${curPet.lv}`, {
         x: 112,
-        y: 112,
-        w: 380,
+        y: 110,
+        w: 370,
         h: 34,
-        fontSize: 24,
-        colorHex: THEME_COLORS.INK_PRIMARY,
+        fontSize: 23,
+        colorHex: PACK_COLORS.INK,
       });
       createLabelNode(stage, 'PetTags', `${tierName} · ${aptName}资质 · 随行护道中`, {
         x: 112,
-        y: 74,
-        w: 380,
+        y: 72,
+        w: 370,
         h: 26,
         fontSize: 16,
-        colorHex: THEME_COLORS.GOLD,
+        colorHex: PACK_COLORS.GOLD,
       });
       createLabelNode(stage, 'PetPow', `护道战力加成：+${petPower}`, {
         x: 112,
-        y: 36,
-        w: 380,
+        y: 34,
+        w: 370,
         h: 28,
         fontSize: 18,
-        colorHex: THEME_COLORS.JADE,
+        colorHex: PACK_COLORS.CELADON,
       });
       createLabelNode(stage, 'PetExp', `当前灵兽经验：${Math.floor(curPet.exp || 0)}`, {
         x: 112,
-        y: -2,
-        w: 380,
+        y: -4,
+        w: 370,
         h: 24,
         fontSize: 15,
-        colorHex: THEME_COLORS.INK_SECONDARY,
+        colorHex: PACK_COLORS.INK_SUB,
       });
 
       createPillButton(stage, 'BtnFeedPet', '喂养灵兽', {
         x: 24,
         y: -86,
-        w: 184,
+        w: 178,
         h: 48,
-        fontSize: 19,
-        fillHex: '#2B6E6E',
-        borderHex: '#C6A468',
+        fontSize: 18,
+        variant: 'celadon',
         enabled: !s.zuo,
         onClick: () => {
           const r = engine.feedPet(this.selectedPetIdx);
@@ -176,12 +161,12 @@ export class SpiritBeastSubView extends Component {
         },
       });
       createPillButton(stage, 'BtnHatchMore', eggs.length > 0 ? `孵化兽卵(${eggs.length})` : '暂无兽卵', {
-        x: 214,
+        x: 212,
         y: -86,
-        w: 164,
+        w: 162,
         h: 48,
-        fontSize: 17,
-        fillHex: '#C68B3A',
+        fontSize: 16,
+        variant: 'cinnabar',
         enabled: !s.zuo && eggs.length > 0 && pets.length < s.petSlots,
         onClick: () => {
           const r = PetSystem.hatch(s, 0);
@@ -199,33 +184,32 @@ export class SpiritBeastSubView extends Component {
       const emptyIcon = new Node('EmptyBeastIcon');
       emptyIcon.layer = stage.layer;
       emptyIcon.setPosition(-190, 0, 0);
-      setCustomSprite(emptyIcon, ART_MANIFEST.ui.lingshou, 118, 118);
+      setCustomSprite(emptyIcon, ART_132.portraits.linghu, 152, 200);
       stage.addChild(emptyIcon);
 
       createLabelNode(stage, 'EmptyTitle', '尚未孵化护道灵兽', {
         x: 96,
         y: 54,
-        w: 380,
+        w: 370,
         h: 32,
         fontSize: 22,
-        colorHex: THEME_COLORS.INK_PRIMARY,
+        colorHex: PACK_COLORS.INK,
       });
-      createLabelNode(stage, 'EmptyDesc', '前往「历练」击杀妖兽或在「宗门宝库」兑换镇宗灵兽卵，\n即可在此处孵化强力护道灵兽！', {
+      createLabelNode(stage, 'EmptyDesc', '前往「历练」御剑斩妖或在「宗门宝库」兑换镇宗灵兽卵，\n即可在此处孵化强力护道灵兽！', {
         x: 96,
         y: -6,
-        w: 400,
+        w: 380,
         h: 56,
         fontSize: 15,
-        colorHex: THEME_COLORS.INK_SECONDARY,
+        colorHex: PACK_COLORS.INK_SUB,
       });
       createPillButton(stage, 'BtnFirstHatch', eggs.length > 0 ? `孵化首只灵兽 (${eggs.length}卵)` : '去历练猎妖获卵', {
         x: 96,
         y: -92,
-        w: 228,
+        w: 224,
         h: 48,
-        fontSize: 18,
-        fillHex: eggs.length > 0 ? '#A62D26' : '#2B6E6E',
-        borderHex: '#DFB66E',
+        fontSize: 17,
+        variant: eggs.length > 0 ? 'cinnabar' : 'celadon',
         enabled: !s.zuo,
         onClick: () => {
           if (eggs.length > 0) {
@@ -241,14 +225,13 @@ export class SpiritBeastSubView extends Component {
       });
     }
 
-    // 2. 中部：已出战灵兽列表（点击切换查看/喂养）
     createLabelNode(this.bodyRoot, 'PetListTitle', `已契约灵兽栏（${pets.length}/${s.petSlots}）`, {
       x: -180,
       y: 44,
       w: 300,
       h: 28,
-      fontSize: 18,
-      colorHex: THEME_COLORS.INK_PRIMARY,
+      fontSize: 17,
+      colorHex: PACK_COLORS.INK,
     });
 
     if (pets.length === 0) {
@@ -257,23 +240,17 @@ export class SpiritBeastSubView extends Component {
         w: 580,
         h: 28,
         fontSize: 15,
-        colorHex: THEME_COLORS.INK_MUTE,
+        colorHex: PACK_COLORS.INK_SUB,
       });
     } else {
       pets.slice(0, 4).forEach((p, idx) => {
         const def = BEAST_BY_ID[p.bid];
-        const cx = -246 + idx * 164;
+        const cx = -234 + idx * 156;
         const selected = idx === this.selectedPetIdx;
         const card = new Node(`PetSlot_${idx}`);
         card.layer = this.bodyRoot!.layer;
-        card.addComponent(UITransform).setContentSize(152, 148);
         card.setPosition(cx, -54, 0);
-        drawCardBox(card.addComponent(Graphics), 152, 148, {
-          radius: 13,
-          fillHex: selected ? '#FBF0D9' : '#FFFDF7',
-          borderHex: selected ? '#A62D26' : '#D2C2A6',
-          lineWidth: selected ? 2.2 : 1.3,
-        });
+        setSlicedSprite(card, selected ? ART_132.ui.frameGold : getTierFrameSprite((def?.tier ?? 1) * 2), 146, 146);
         card.addComponent(Button);
         card.on(Button.EventType.CLICK, () => {
           GuqinAudio.playWoodblock();
@@ -286,52 +263,46 @@ export class SpiritBeastSubView extends Component {
         const icon = new Node('Icon');
         icon.layer = card.layer;
         icon.setPosition(0, 22, 0);
-        setCustomSprite(icon, resolveItemSpritePath(p.bid), 76, 76);
+        setCustomSprite(icon, resolveItemSpritePath(p.bid), 72, 72);
         card.addChild(icon);
 
         createLabelNode(card, 'Name', `${def?.name ?? p.bid}`, {
-          y: -32,
-          w: 140,
+          y: -30,
+          w: 132,
           h: 22,
           fontSize: 15,
-          colorHex: THEME_COLORS.INK_PRIMARY,
+          colorHex: PACK_COLORS.INK,
         });
         createLabelNode(card, 'Lv', `Lv.${p.lv}`, {
-          y: -54,
-          w: 140,
+          y: -52,
+          w: 132,
           h: 20,
           fontSize: 13,
-          colorHex: THEME_COLORS.JADE,
+          colorHex: PACK_COLORS.CELADON,
         });
       });
     }
 
-    // 3. 下半区：待孵化灵兽卵列表
     createLabelNode(this.bodyRoot, 'EggListTitle', `灵兽孵化巢（待孵兽卵 ${eggs.length} 枚）`, {
       x: -160,
       y: -164,
       w: 340,
       h: 28,
-      fontSize: 18,
-      colorHex: THEME_COLORS.INK_PRIMARY,
+      fontSize: 17,
+      colorHex: PACK_COLORS.INK,
     });
 
     if (eggs.length === 0) {
       const box = new Node('EmptyEggBox');
       box.layer = this.bodyRoot.layer;
-      box.addComponent(UITransform).setContentSize(674, 118);
       box.setPosition(0, -250, 0);
-      drawCardBox(box.addComponent(Graphics), 674, 118, {
-        radius: 14,
-        fillHex: '#F9F5EB',
-        borderHex: '#D5C5A8',
-      });
+      setSlicedSprite(box, ART_132.ui.bannerScroll, 646, 118);
       this.bodyRoot.addChild(box);
-      createLabelNode(box, 'Hint', '暂无待孵化灵兽卵\n提示：在「宗门 → 宝库」可直接以宗门贡献兑换镇宗灵兽卵，或在「历练」猎妖掉落。', {
-        w: 620,
+      createLabelNode(box, 'Hint', '暂无待孵化灵兽卵\n提示：在「宗门 → 宝库」可兑换镇宗灵兽卵，或在「历练」斩妖掉落。', {
+        w: 600,
         h: 72,
         fontSize: 15,
-        colorHex: THEME_COLORS.INK_SECONDARY,
+        colorHex: PACK_COLORS.INK_SUB,
       });
     } else {
       eggs.slice(0, 3).forEach((eggBid, idx) => {
@@ -339,45 +310,40 @@ export class SpiritBeastSubView extends Component {
         const cy = -224 - idx * 82;
         const row = new Node(`EggRow_${idx}`);
         row.layer = this.bodyRoot!.layer;
-        row.addComponent(UITransform).setContentSize(674, 72);
         row.setPosition(0, cy, 0);
-        drawCardBox(row.addComponent(Graphics), 674, 72, {
-          radius: 12,
-          fillHex: '#FFFDF7',
-          borderHex: '#D5C09A',
-        });
+        setSlicedSprite(row, ART_132.ui.bannerScroll, 646, 72);
         this.bodyRoot!.addChild(row);
 
         const icon = new Node('EggIcon');
         icon.layer = row.layer;
-        icon.setPosition(-292, 0, 0);
-        setCustomSprite(icon, resolveItemSpritePath(eggBid), 52, 52);
+        icon.setPosition(-270, 0, 0);
+        setCustomSprite(icon, ART_132.pillsHerbs.pillLingshou, 50, 50);
         row.addChild(icon);
 
         createLabelNode(row, 'Title', `${def?.name ?? eggBid} · 灵兽卵`, {
-          x: -56,
+          x: -46,
           y: 12,
-          w: 360,
+          w: 350,
           h: 24,
           fontSize: 17,
-          colorHex: THEME_COLORS.INK_PRIMARY,
+          colorHex: PACK_COLORS.INK,
         });
         createLabelNode(row, 'Desc', `${BEAST_TIER_NAME[def?.tier ?? 1] ?? '灵兽'}血脉 · 点击立即孵化契约`, {
-          x: -56,
+          x: -46,
           y: -14,
-          w: 360,
+          w: 350,
           h: 22,
           fontSize: 14,
-          colorHex: THEME_COLORS.INK_MUTE,
+          colorHex: PACK_COLORS.INK_SUB,
         });
 
         createPillButton(row, 'BtnHatchRow', '孵化破壳', {
-          x: 246,
+          x: 230,
           y: 0,
           w: 136,
-          h: 40,
+          h: 42,
           fontSize: 16,
-          fillHex: '#C68B3A',
+          variant: 'cinnabar',
           enabled: !s.zuo && pets.length < s.petSlots,
           onClick: () => {
             const r = PetSystem.hatch(s, idx);

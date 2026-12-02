@@ -1,23 +1,25 @@
-import { _decorator, Component, Graphics, Label, Node, UITransform } from 'cc';
+import { _decorator, Component, Label, Node, UITransform } from 'cc';
 import { RANKS } from '../data/GameConfigs';
 import { GONGS, WU_TREE } from '../data/ProgressionData';
-import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { gongCost, wuCostOf } from '../core/ProgressionMath';
+import { ART_132 } from './ArtRegistry';
 import { GameApp } from './GameApp';
 import { InkMotion } from './InkMotion';
 import {
-  ITEM_ART,
+  PACK_COLORS,
   buildSubPageShell,
   clearChildren,
   createLabelNode,
   createPillButton,
-  drawCardBox,
+  getTierFrameSprite,
   setCustomSprite,
+  setSlicedSprite,
+  setSubOverlayOpen,
 } from './SubViewKit';
 
 const { ccclass } = _decorator;
 
-/** 藏经阁独立可视化子页面（三大镇派功法 + 三大悟道真意全图标卡片）。 */
+/** 藏经阁独立可视化子页面（全部采用新版 132 资产九宫格与竹简神通图标，严禁 Graphics 画框）。 */
 @ccclass('LibrarySubView')
 export class LibrarySubView extends Component {
   private static active: LibrarySubView | null = null;
@@ -30,7 +32,7 @@ export class LibrarySubView extends Component {
   private bodyRoot: Node | null = null;
 
   public static open(parentNode: Node): void {
-    if (typeof UITransform !== 'function' || typeof Graphics !== 'function') return;
+    if (typeof UITransform !== 'function') return;
     if (!this.active || !this.active.isValid) {
       const host = new Node('LibrarySubViewHost');
       host.layer = parentNode.layer;
@@ -39,6 +41,7 @@ export class LibrarySubView extends Component {
     }
     const inst = this.active;
     inst.node.active = true;
+    setSubOverlayOpen('library', true);
     (inst.node as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(
       Math.max(0, (inst.node.parent?.children.length ?? 1) - 1),
     );
@@ -49,6 +52,7 @@ export class LibrarySubView extends Component {
   }
 
   public close(): void {
+    setSubOverlayOpen('library', false);
     this.node.active = false;
   }
 
@@ -81,11 +85,15 @@ export class LibrarySubView extends Component {
       y: 398,
       w: 460,
       h: 28,
-      fontSize: 18,
-      colorHex: THEME_COLORS.INK_PRIMARY,
+      fontSize: 17,
+      colorHex: PACK_COLORS.INK,
     });
 
-    const gongIcons = [ITEM_ART.gong1, ITEM_ART.gong2, ITEM_ART.gong3];
+    const gongIcons = [
+      ART_132.weaponsGear.itemYujian,
+      ART_132.skillsArts.sklTuna,
+      ART_132.skillsArts.sklYuanshen,
+    ];
     GONGS.forEach((g, idx) => {
       const cy = 316 - idx * 114;
       const lv = s[g.id];
@@ -95,28 +103,29 @@ export class LibrarySubView extends Component {
 
       const row = new Node(`GongCard_${g.id}`);
       row.layer = this.bodyRoot!.layer;
-      row.addComponent(UITransform).setContentSize(674, 100);
       row.setPosition(0, cy, 0);
-      drawCardBox(row.addComponent(Graphics), 674, 100, {
-        radius: 14,
-        fillHex: unlocked ? '#FFFDF7' : '#F3EFE6',
-        borderHex: canUp ? '#2B6E6E' : '#D5C09A',
-      });
+      setSlicedSprite(row, ART_132.ui.bannerScroll, 646, 100, unlocked ? '#FFFFFF' : '#DFD8CA');
       this.bodyRoot!.addChild(row);
+
+      const frame = new Node('Frame');
+      frame.layer = row.layer;
+      frame.setPosition(-270, 0, 0);
+      setSlicedSprite(frame, getTierFrameSprite((idx + 1) * 2), 68, 68);
+      row.addChild(frame);
 
       const icon = new Node('Icon');
       icon.layer = row.layer;
-      icon.setPosition(-286, 0, 0);
-      setCustomSprite(icon, gongIcons[idx % gongIcons.length], 58, 58);
+      icon.setPosition(-270, 0, 0);
+      setCustomSprite(icon, gongIcons[idx % gongIcons.length], 52, 52);
       row.addChild(icon);
 
       createLabelNode(row, 'Title', `${g.name}  Lv.${lv}/${g.max}`, {
-        x: -54,
+        x: -44,
         y: 22,
-        w: 380,
+        w: 360,
         h: 28,
-        fontSize: 20,
-        colorHex: THEME_COLORS.INK_PRIMARY,
+        fontSize: 19,
+        colorHex: PACK_COLORS.INK,
       });
       const subText = !unlocked
         ? `需踏入【${RANKS[g.unlock] ?? '更高境界'}】解锁参悟`
@@ -124,21 +133,21 @@ export class LibrarySubView extends Component {
           ? '此卷心法已臻十重圆满！'
           : `每重加速修炼 · 下重需灵石 ${cost}`;
       createLabelNode(row, 'Sub', subText, {
-        x: -54,
+        x: -44,
         y: -16,
-        w: 390,
+        w: 372,
         h: 24,
-        fontSize: 14,
-        colorHex: unlocked ? THEME_COLORS.INK_SECONDARY : THEME_COLORS.CINNABAR,
+        fontSize: 13,
+        colorHex: unlocked ? PACK_COLORS.INK_SUB : PACK_COLORS.CINNABAR,
       });
 
       createPillButton(row, 'BtnUpGong', !unlocked ? '未解锁' : (lv >= g.max ? '已圆满' : '修习升级'), {
-        x: 242,
+        x: 230,
         y: 0,
         w: 146,
         h: 44,
-        fontSize: 17,
-        fillHex: '#2B6E6E',
+        fontSize: 16,
+        variant: 'celadon',
         enabled: canUp,
         onClick: () => {
           this.notice = engine.upgradeGongById(g.id).message;
@@ -152,14 +161,14 @@ export class LibrarySubView extends Component {
       y: -14,
       w: 420,
       h: 28,
-      fontSize: 18,
-      colorHex: THEME_COLORS.INK_PRIMARY,
+      fontSize: 17,
+      colorHex: PACK_COLORS.INK,
     });
 
     const wuMeta: Array<{ id: 'sword' | 'dan' | 'array'; name: string; desc: string; icon: string }> = [
-      { id: 'sword', name: '悟道 · 锋芒剑意', desc: '每重永久提升全战力', icon: ART_MANIFEST.ui.qishi },
-      { id: 'dan', name: '悟道 · 丹道归一', desc: '每重永久提升炼丹与修炼收益', icon: ART_MANIFEST.ui.danfang },
-      { id: 'array', name: '悟道 · 地脉阵纹', desc: '每重永久提升灵石与洞府灵脉产出', icon: ART_MANIFEST.ui.bldSecret },
+      { id: 'sword', name: '悟道 · 锋芒剑意', desc: '每重永久提升全战力', icon: ART_132.skillsArts.sklJianqizhan },
+      { id: 'dan', name: '悟道 · 丹道归一', desc: '每重永久提升炼丹与修炼收益', icon: ART_132.skillsArts.sklDanhuo },
+      { id: 'array', name: '悟道 · 地脉阵纹', desc: '每重永久提升灵石与洞府灵脉产出', icon: ART_132.skillsArts.sklBaguazhen },
     ];
     wuMeta.forEach((w, idx) => {
       const cy = -98 - idx * 114;
@@ -172,45 +181,46 @@ export class LibrarySubView extends Component {
 
       const row = new Node(`WuCard_${w.id}`);
       row.layer = this.bodyRoot!.layer;
-      row.addComponent(UITransform).setContentSize(674, 100);
       row.setPosition(0, cy, 0);
-      drawCardBox(row.addComponent(Graphics), 674, 100, {
-        radius: 14,
-        fillHex: '#FFFDF7',
-        borderHex: canUp ? '#C68B3A' : '#D5C09A',
-      });
+      setSlicedSprite(row, ART_132.ui.bannerScroll, 646, 100);
       this.bodyRoot!.addChild(row);
+
+      const frame = new Node('Frame');
+      frame.layer = row.layer;
+      frame.setPosition(-270, 0, 0);
+      setSlicedSprite(frame, ART_132.ui.frameGold, 68, 68);
+      row.addChild(frame);
 
       const icon = new Node('Icon');
       icon.layer = row.layer;
-      icon.setPosition(-286, 0, 0);
-      setCustomSprite(icon, w.icon, 56, 56);
+      icon.setPosition(-270, 0, 0);
+      setCustomSprite(icon, w.icon, 52, 52);
       row.addChild(icon);
 
       createLabelNode(row, 'Title', `${cfg?.name ?? w.name}  ${stars}`, {
-        x: -54,
+        x: -44,
         y: 22,
-        w: 380,
+        w: 360,
         h: 28,
-        fontSize: 19,
-        colorHex: THEME_COLORS.INK_PRIMARY,
+        fontSize: 18,
+        colorHex: PACK_COLORS.INK,
       });
       createLabelNode(row, 'Sub', `${w.desc}${lv < max ? ` · 参悟需 ${cost} 悟道值` : ' · 已大圆满'}`, {
-        x: -54,
+        x: -44,
         y: -16,
-        w: 390,
+        w: 372,
         h: 24,
-        fontSize: 14,
-        colorHex: THEME_COLORS.INK_SECONDARY,
+        fontSize: 13,
+        colorHex: PACK_COLORS.INK_SUB,
       });
 
       createPillButton(row, 'BtnWu', lv >= max ? '已圆满' : `参悟(${cost})`, {
-        x: 242,
+        x: 230,
         y: 0,
         w: 146,
         h: 44,
-        fontSize: 17,
-        fillHex: '#C68B3A',
+        fontSize: 16,
+        variant: 'cinnabar',
         enabled: canUp,
         onClick: () => {
           this.notice = engine.upgradeWuTree(w.id).message;

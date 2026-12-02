@@ -1,9 +1,6 @@
-import { _decorator, Component, Button, Graphics, Label, Node, Sprite, UITransform, Color } from 'cc';
-import { ART_SCENES } from '../core/ArtRegistry';
-import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
-import { GUIDE_STEPS } from '../data/GameConfigs';
-import { ART_PATHS } from '../data/AssetPaths';
-import { RANKS } from '../data/GameConfigs';
+import { _decorator, Component, Button, Label, Node, Sprite, UITransform, Color } from 'cc';
+import { GUIDE_STEPS, RANKS } from '../data/GameConfigs';
+import { ART_132, sf } from './ArtRegistry';
 import { applySprite } from './AssetLoader';
 import { AlchemySubView } from './AlchemySubView';
 import { BreakthroughVFX } from './BreakthroughVFX';
@@ -11,12 +8,13 @@ import { CaveAuraVFX } from './CaveAuraVFX';
 import { ForgeSubView } from './ForgeSubView';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
-import { applyAiryInkIconStyle, applyIconPillStyle, attachAliveFloat } from './InkButtonSkin';
+import { attachAliveFloat } from './InkButtonSkin';
 import { PaperModalLayer } from './PaperModalLayer';
 import { SpiritBeastSubView } from './SpiritBeastSubView';
 import { SpiritFieldSubView } from './SpiritFieldSubView';
-import { CocosArtLoader } from './CocosArtLoader';
+import { PACK_COLORS, setCustomSprite, setSlicedSprite } from './SubViewKit';
 import { InkMotion } from './InkMotion';
+import { XianxiaFontManager } from './XianxiaFontManager';
 
 const { ccclass, property } = _decorator;
 
@@ -113,55 +111,33 @@ export class CaveView extends Component {
     }
     this.auraVfx?.configure(0, 148, this.heroPortrait?.node ?? null);
 
-    // 3. 隐藏重复储物袋按钮（顶栏已有可点储物图标），五大洞府设施整齐收拢在底部一排小图标，不占左右山水边
+    // 3. 隐藏重复储物袋按钮（顶栏已有可点储物图标），五大洞府设施使用新版水墨建筑图标 + ui_banner_scroll 微底牌
     if (this.bagButton?.node) this.bagButton.node.active = false;
     const dockItems: Array<{ node: Node | null | undefined; x: number; art: string; label?: string }> = [
-      { node: this.refineButton?.node ?? this.node.getChildByName('BtnRefine'), x: -244, art: ART_MANIFEST.ui.danfang, label: '丹房' },
-      { node: this.forgeButton?.node ?? this.node.getChildByName('BtnForge'), x: -122, art: ART_MANIFEST.ui.qishi, label: '器室' },
-      { node: this.fieldButton?.node ?? this.node.getChildByName('BtnField'), x: 0, art: ART_MANIFEST.ui.lingtian, label: '灵田' },
-      { node: this.hatchButton?.node ?? this.node.getChildByName('BtnHatch'), x: 122, art: ART_MANIFEST.ui.lingshou },
-      { node: this.upgradeDanButton?.node ?? this.node.getChildByName('BtnUpgradeDan'), x: 244, art: ART_MANIFEST.ui.tabDongfu, label: '营造' },
+      { node: this.refineButton?.node ?? this.node.getChildByName('BtnRefine'), x: -244, art: ART_132.navBuildings.bldDanfang, label: '丹房' },
+      { node: this.forgeButton?.node ?? this.node.getChildByName('BtnForge'), x: -122, art: ART_132.navBuildings.bldQishi, label: '器室' },
+      { node: this.fieldButton?.node ?? this.node.getChildByName('BtnField'), x: 0, art: ART_132.navBuildings.bldLingtian, label: '灵田' },
+      { node: this.hatchButton?.node ?? this.node.getChildByName('BtnHatch'), x: 122, art: ART_132.navBuildings.bldLingshou, label: '灵兽' },
+      { node: this.upgradeDanButton?.node ?? this.node.getChildByName('BtnUpgradeDan'), x: 244, art: ART_132.navBuildings.navDongfu, label: '营造' },
     ];
     for (const d of dockItems) {
       if (!d.node) continue;
       d.node.setPosition(d.x, -420, 0);
-      applyAiryInkIconStyle(d.node, d.art, { iconSize: 54, labelText: d.label });
+      this.applyPackDockIcon(d.node, d.art, d.label);
     }
 
-    // 4. 破境按钮彻底移除别扭的「铜镜」贴图，改为清雅矢量朱砂/青玉印章 + 吐纳打坐并排于蒲团之上
+    // 4. 破境与吐纳打坐按钮改用新版九宫格朱砂/青玉按钮贴图（ui_btn_cinnabar / ui_btn_celadon）
     if (this.dantianStatusLabel?.node) {
       this.dantianStatusLabel.node.setPosition(0, -108, 0);
       this.dantianStatusLabel.fontSize = 18;
+      XianxiaFontManager.applyToLabel(this.dantianStatusLabel);
     }
     const breakNode = this.breakButton?.node ?? this.node.getChildByName('BtnBreak');
     if (breakNode) {
       breakNode.setPosition(118, -214, 0);
-      breakNode.getComponent(UITransform)?.setContentSize(188, 60);
-      const sp = breakNode.getComponent(Sprite);
-      if (sp) {
-        sp.color = new Color(255, 255, 255, 255);
-        sp.spriteFrame = null;
-        sp.enabled = false;
-      }
-      if (typeof Graphics === 'function') {
-        let sealBg = breakNode.getChildByName('BreakSealBg');
-        if (!sealBg) {
-          sealBg = new Node('BreakSealBg');
-          sealBg.layer = breakNode.layer;
-          sealBg.addComponent(UITransform).setContentSize(188, 60);
-          breakNode.addChild(sealBg);
-          (sealBg as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
-        }
-        const sg = sealBg.getComponent(Graphics) ?? sealBg.addComponent(Graphics);
-        sg.clear();
-        sg.fillColor = new Color(166, 45, 38, 232);
-        sg.roundRect(-94, -30, 188, 60, 30);
-        sg.fill();
-        sg.strokeColor = new Color(224, 188, 118, 220);
-        sg.lineWidth = 1.8;
-        sg.roundRect(-93, -29, 186, 58, 29);
-        sg.stroke();
-      }
+      const oldSeal = breakNode.getChildByName('BreakSealBg');
+      if (oldSeal) oldSeal.active = false;
+      setSlicedSprite(breakNode, ART_132.ui.btnCinnabar, 198, 66);
       const btn = breakNode.getComponent(Button);
       const transEnum = (Button as unknown as { Transition?: { SCALE?: number } }).Transition;
       if (btn && transEnum?.SCALE !== undefined) {
@@ -173,18 +149,71 @@ export class CaveView extends Component {
     const sitNode = this.node.getChildByName('BtnSit');
     if (sitNode) {
       sitNode.setPosition(-118, -214, 0);
-      applyIconPillStyle(sitNode, ART_MANIFEST.ui.sit, {
-        fillHex: '#2B6E6E',
-        borderHex: '#C6A86C',
-        textHex: '#FAF6EC',
-        width: 196,
-        height: 60,
-        iconSize: 38,
-      });
+      for (const old of ['PillBg', 'PillIcon']) {
+        const n = sitNode.getChildByName(old);
+        if (n) n.active = false;
+      }
+      setSlicedSprite(sitNode, ART_132.ui.btnCeladon, 198, 66);
+      const sitLbl = sitNode.getChildByName(`${sitNode.name}Text`)?.getComponent(Label)
+        ?? sitNode.children.find(c => c.getComponent(Label))?.getComponent(Label)
+        ?? sitNode.getComponent(Label);
+      if (sitLbl) {
+        sitLbl.fontSize = 21;
+        sitLbl.color = new Color().fromHEX(PACK_COLORS.WHITE_INK);
+        XianxiaFontManager.applyToLabel(sitLbl);
+        if (sitLbl.node !== sitNode) sitLbl.node.setPosition(0, 0, 0);
+      }
     }
     if (this.feedbackLabel?.node) {
       this.feedbackLabel.node.setPosition(0, -292, 0);
       this.feedbackLabel.fontSize = 17;
+      XianxiaFontManager.applyToLabel(this.feedbackLabel);
+    }
+  }
+
+  private applyPackDockIcon(node: Node, iconPath: string, labelText?: string): void {
+    node.getComponent(UITransform)?.setContentSize(112, 108);
+    const sp = node.getComponent(Sprite);
+    if (sp) {
+      sp.color = new Color(255, 255, 255, 255);
+      sp.spriteFrame = null;
+      sp.enabled = false;
+    }
+    for (const old of ['MedallionArtBg', 'MedallionGlyph', 'AiryLabelPlate']) {
+      const n = node.getChildByName(old);
+      if (n) n.active = false;
+    }
+    let iconNode = node.getChildByName('AiryIconSprite');
+    if (!iconNode) {
+      iconNode = new Node('AiryIconSprite');
+      iconNode.layer = node.layer;
+      node.addChild(iconNode);
+    }
+    iconNode.active = true;
+    iconNode.setPosition(0, 14, 0);
+    setCustomSprite(iconNode, iconPath, 62, 62);
+
+    let plate = node.getChildByName('PackDockPlate');
+    if (!plate) {
+      plate = new Node('PackDockPlate');
+      plate.layer = node.layer;
+      node.addChild(plate);
+    }
+    plate.setPosition(0, -28, 0);
+    setSlicedSprite(plate, ART_132.ui.bannerScroll, 94, 34);
+
+    const lbl = node.getChildByName(`${node.name}Text`)?.getComponent(Label)
+      ?? node.children.find(c => c !== iconNode && c !== plate && c.getComponent(Label))?.getComponent(Label)
+      ?? node.getComponent(Label);
+    if (lbl) {
+      if (labelText) lbl.string = labelText;
+      lbl.fontSize = 17;
+      lbl.color = new Color().fromHEX(PACK_COLORS.INK);
+      XianxiaFontManager.applyToLabel(lbl);
+      if (lbl.node !== node) {
+        lbl.node.setPosition(0, -28, 0);
+        (lbl.node as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(node.children.length - 1);
+      }
     }
   }
 
@@ -274,16 +303,16 @@ export class CaveView extends Component {
     this.breakVfx.play(realmName, major, this.node);
   }
 
-  /** 大境界渡劫天象：短暂将洞府水墨天幕切换为九霄劫云，3.6 秒后云散复原。 */
+  /** 大境界渡劫天象：短暂将洞府水墨天幕切换为断天劫云，3.6 秒后云散复原。 */
   private playTribulationSkyEffect(): void {
     const bgNode = this.node.getChildByName('CaveBg') ?? this.node.children.find(c => c.getComponent(Sprite));
     const bgSprite = bgNode?.getComponent(Sprite) ?? null;
     if (!bgSprite) return;
-    void applySprite(bgSprite, ART_MANIFEST.bg.tribulation);
+    void applySprite(bgSprite, sf(ART_132.scenes.lunhui));
     InkMotion.fadeIn(bgSprite.node, 0.3);
     this.scheduleOnce?.(() => {
       if (!bgSprite.isValid) return;
-      void CocosArtLoader.shared.apply(bgSprite, ART_SCENES.caveCultivation);
+      void applySprite(bgSprite, sf(ART_132.scenes.dongfu));
       InkMotion.fadeIn(bgSprite.node, 0.35);
     }, 3.6);
   }
@@ -334,8 +363,8 @@ export class CaveView extends Component {
     const s = engine.state;
     if (this.heroPortrait && this.portraitSex !== s.sex) {
       this.portraitSex = s.sex;
-      const key = s.sex === 'f' ? ART_PATHS.ROLE_FEMALE : ART_PATHS.ROLE_MALE;
-      void CocosArtLoader.shared.apply(this.heroPortrait, key);
+      const key = s.sex === 'f' ? sf(ART_132.portraits.female) : sf(ART_132.portraits.male);
+      void applySprite(this.heroPortrait, key);
     }
     const ratio = Math.min(1, s.exp / s.need);
     const full = s.exp >= s.need;
@@ -367,23 +396,17 @@ export class CaveView extends Component {
       const canBrk = engine.canBreakthrough();
       const major = engine.isNextMajorTribulation();
       this.breakButton.interactable = canBrk;
-      const sealBg = this.breakButton.node.getChildByName('BreakSealBg')?.getComponent(Graphics);
-      if (sealBg) {
-        sealBg.clear();
-        sealBg.fillColor = canBrk ? new Color(166, 45, 38, 238) : new Color(236, 228, 212, 220);
-        sealBg.roundRect(-94, -30, 188, 60, 30);
-        sealBg.fill();
-        sealBg.strokeColor = canBrk ? new Color(228, 190, 118, 230) : new Color(190, 174, 146, 170);
-        sealBg.lineWidth = 1.8;
-        sealBg.roundRect(-93, -29, 186, 58, 29);
-        sealBg.stroke();
+      const bSp = this.breakButton.node.getComponent(Sprite);
+      if (bSp) {
+        bSp.color = canBrk ? new Color(255, 255, 255, 255) : new Color(200, 194, 182, 210);
       }
       const btnLbl = this.breakButton.node.getComponent(Label)
         ?? this.breakButton.node.getChildByName(`${this.breakButton.node.name}Text`)?.getComponent(Label);
       if (btnLbl) {
         btnLbl.string = canBrk && major ? '渡劫破境' : '破境';
-        btnLbl.fontSize = 24;
-        btnLbl.color = new Color().fromHEX(canBrk ? '#FAF6EC' : THEME_COLORS.INK_MUTE);
+        btnLbl.fontSize = 22;
+        btnLbl.color = new Color().fromHEX(canBrk ? PACK_COLORS.WHITE_INK : '#6D685E');
+        XianxiaFontManager.applyToLabel(btnLbl);
       }
       this.auraVfx?.setAuraState(ratio, canBrk, major);
     }

@@ -1,14 +1,14 @@
-import { _decorator, Button, Color, Graphics, Label, Node, Sprite, UITransform } from 'cc';
-import { ART_PATHS } from '../data/AssetPaths';
-import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
+import { _decorator, Button, Color, Label, Node, Sprite, UITransform } from 'cc';
+import { ART_132, sf } from './ArtRegistry';
 import { applySprite } from './AssetLoader';
 import { GameApp } from './GameApp';
-import { CocosArtLoader } from './CocosArtLoader';
 import { GuqinAudio } from './GuqinAudio';
-import { applyIconPillStyle, attachAliveFloat } from './InkButtonSkin';
+import { attachAliveFloat } from './InkButtonSkin';
 import { InkMotion } from './InkMotion';
 import { PaperModalLayer } from './PaperModalLayer';
 import { RoleView } from './RoleView';
+import { PACK_COLORS, setCustomSprite, setSlicedSprite } from './SubViewKit';
+import { XianxiaFontManager } from './XianxiaFontManager';
 
 const { ccclass, property } = _decorator;
 
@@ -65,8 +65,9 @@ export class CharacterPanel extends RoleView {
       textNode.addComponent(UITransform).setContentSize(144, 40);
       const label = textNode.addComponent(Label);
       label.string = '重开新档';
-      label.fontSize = 18;
-      label.color = new Color().fromHEX(THEME_COLORS.CINNABAR);
+      label.fontSize = 17;
+      label.color = new Color().fromHEX(PACK_COLORS.WHITE_INK);
+      XianxiaFontManager.applyToLabel(label);
       btnNode.addChild(textNode);
       this.node.addChild(btnNode);
     }
@@ -105,155 +106,136 @@ export class CharacterPanel extends RoleView {
       this.bodyLabel.node.setPosition(-112, 314, 0);
       this.bodyLabel.node.getComponent(UITransform)?.setContentSize(360, 140);
       this.bodyLabel.fontSize = 19;
-      this.bodyLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
+      this.bodyLabel.color = new Color().fromHEX(PACK_COLORS.INK);
+      XianxiaFontManager.applyToLabel(this.bodyLabel);
     }
 
-    // 4. 右侧 4 枚可视装备/法宝/服饰槽（对标《一念逍遥》右侧装备纵列，点击直开储物袋换装）
-    if (typeof Graphics === 'function') {
-      let layer = this.node.getChildByName('YinianGearColumn');
-      if (!layer) {
-        layer = new Node('YinianGearColumn');
-        layer.layer = this.node.layer;
-        layer.addComponent(UITransform).setContentSize(750, 1000);
-        this.node.addChild(layer);
-        const bgIdx = this.node.children.findIndex(c => c.name === 'BG');
-        (layer as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(bgIdx >= 0 ? bgIdx + 1 : 1);
+    // 4. 右侧 4 枚可视装备/法宝/服饰槽 + 底部双卡（全部采用新版 132 九宫格贴图，严禁 Graphics）
+    let layer = this.node.getChildByName('YinianGearColumn');
+    if (!layer) {
+      layer = new Node('YinianGearColumn');
+      layer.layer = this.node.layer;
+      layer.addComponent(UITransform).setContentSize(750, 1000);
+      this.node.addChild(layer);
+      const bgIdx = this.node.children.findIndex(c => c.name === 'BG');
+      (layer as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(bgIdx >= 0 ? bgIdx + 1 : 1);
+    }
+    this.gearLayer = layer;
+
+    let heroAura = layer.getChildByName('HeroPedestalAura');
+    if (!heroAura) {
+      heroAura = new Node('HeroPedestalAura');
+      heroAura.layer = layer.layer;
+      layer.addChild(heroAura);
+    }
+    heroAura.setPosition(-122, 86, 0);
+    setCustomSprite(heroAura, ART_132.skillsArts.sklBaguazhen, 260, 260, '#FFFFFF', 145);
+
+    const ensureBottomCard = (name: string, x: number): void => {
+      let card = layer!.getChildByName(name);
+      if (!card) {
+        card = new Node(name);
+        card.layer = layer!.layer;
+        layer!.addChild(card);
       }
-      this.gearLayer = layer;
-      const g = layer.getComponent(Graphics) ?? layer.addComponent(Graphics);
-      g.clear();
-      // 主角脚下极淡青玉光环
-      g.fillColor = new Color(40, 117, 119, 26);
-      g.circle(-122, 86, 136);
-      g.fill();
-      g.strokeColor = new Color(198, 164, 104, 110);
-      g.lineWidth = 1.4;
-      g.circle(-122, 86, 136);
-      g.stroke();
+      card.setPosition(x, -294, 0);
+      setSlicedSprite(card, ART_132.ui.bannerScroll, 326, 146);
+    };
+    ensureBottomCard('AptitudeBannerBg', -175);
+    ensureBottomCard('FateBannerBg', 175);
 
-      // 底部双卡（四维资质 + 先天气运）
-      g.fillColor = new Color(252, 248, 238, 224);
-      g.roundRect(-338, -365, 326, 142, 14);
-      g.fill();
-      g.roundRect(12, -365, 326, 142, 14);
-      g.fill();
-      g.strokeColor = new Color(198, 164, 104, 165);
-      g.lineWidth = 1.4;
-      g.roundRect(-337, -364, 324, 140, 13);
-      g.stroke();
-      g.roundRect(13, -364, 324, 140, 13);
-      g.stroke();
+    const slotDefs: Array<{ id: string; tag: string; icon: string; y: number; frame: string }> = [
+      { id: 'SlotBenming', tag: '本命法宝', icon: ART_132.weaponsGear.fabaoZhenpan, y: 292, frame: ART_132.ui.frameGold },
+      { id: 'SlotWeapon', tag: '神兵武器', icon: ART_132.weaponsGear.wpnFeijian, y: 162, frame: ART_132.ui.frameGold },
+      { id: 'SlotArmor', tag: '护体法宝', icon: ART_132.weaponsGear.gearDaopao, y: 32, frame: ART_132.ui.frameBlue },
+      { id: 'SlotRobe', tag: '仙衣佩饰', icon: ART_132.weaponsGear.gearYupei, y: -98, frame: ART_132.ui.framePurple },
+    ];
+    this.gearLabels = [];
+    slotDefs.forEach((slot, idx) => {
+      let sNode = layer!.getChildByName(slot.id);
+      if (!sNode) {
+        sNode = new Node(slot.id);
+        sNode.layer = layer!.layer;
+        sNode.addComponent(UITransform).setContentSize(210, 112);
+        sNode.addComponent(Button);
+        sNode.on(Button.EventType.CLICK, () => {
+          GuqinAudio.playScroll();
+          PaperModalLayer.showBag();
+        }, this);
+        InkMotion.bindPressScale(sNode);
+        layer!.addChild(sNode);
+      }
+      sNode.setPosition(222, slot.y, 0);
 
-      // 右侧 4 个装备/服饰槽按钮
-      const slotDefs: Array<{ id: string; tag: string; icon: string; y: number; border: string }> = [
-        { id: 'SlotBenming', tag: '本命法宝', icon: ART_MANIFEST.ui.qishi, y: 292, border: '#C68B3A' },
-        { id: 'SlotWeapon', tag: '神兵武器', icon: ART_MANIFEST.ui.icPower, y: 162, border: '#A62D26' },
-        { id: 'SlotArmor', tag: '护体法宝', icon: ART_MANIFEST.ui.tabRenwu, y: 32, border: '#287577' },
-        { id: 'SlotRobe', tag: '仙衣佩饰', icon: ART_MANIFEST.ui.bag, y: -98, border: '#6A4C93' },
-      ];
-      const sizeModeEnum = (Sprite as unknown as { SizeMode?: { CUSTOM?: number } }).SizeMode;
-      this.gearLabels = [];
-      slotDefs.forEach((slot, idx) => {
-        let sNode = layer!.getChildByName(slot.id);
-        if (!sNode) {
-          sNode = new Node(slot.id);
-          sNode.layer = layer!.layer;
-          sNode.addComponent(UITransform).setContentSize(210, 112);
-          sNode.addComponent(Button);
-          sNode.on(Button.EventType.CLICK, () => {
-            GuqinAudio.playScroll();
-            PaperModalLayer.showBag();
-          }, this);
-          InkMotion.bindPressScale(sNode);
-          layer!.addChild(sNode);
-        }
-        sNode.setPosition(222, slot.y, 0);
+      let bg = sNode.getChildByName('SlotBg');
+      if (!bg) {
+        bg = new Node('SlotBg');
+        bg.layer = sNode.layer;
+        sNode.addChild(bg);
+      }
+      setSlicedSprite(bg, slot.frame, 212, 112);
 
-        let bg = sNode.getChildByName('SlotBg');
-        if (!bg) {
-          bg = new Node('SlotBg');
-          bg.layer = sNode.layer;
-          bg.addComponent(UITransform).setContentSize(210, 112);
-          sNode.addChild(bg);
-        }
-        const sg = bg.getComponent(Graphics) ?? bg.addComponent(Graphics);
-        sg.clear();
-        sg.fillColor = new Color(252, 248, 238, 232);
-        sg.roundRect(-105, -56, 210, 112, 14);
-        sg.fill();
-        sg.strokeColor = new Color().fromHEX(slot.border);
-        sg.lineWidth = 1.6;
-        sg.roundRect(-104, -55, 208, 110, 13);
-        sg.stroke();
+      let icNode = sNode.getChildByName('SlotIcon');
+      if (!icNode) {
+        icNode = new Node('SlotIcon');
+        icNode.layer = sNode.layer;
+        sNode.addChild(icNode);
+      }
+      icNode.setPosition(-64, 0, 0);
+      setCustomSprite(icNode, slot.icon, 62, 62);
 
-        // 左侧装备图标
-        let icNode = sNode.getChildByName('SlotIcon');
-        if (!icNode) {
-          icNode = new Node('SlotIcon');
-          icNode.layer = sNode.layer;
-          sNode.addChild(icNode);
-        }
-        (icNode.getComponent(UITransform) ?? icNode.addComponent(UITransform)).setContentSize(62, 62);
-        icNode.setPosition(-64, 0, 0);
-        const icSp = icNode.getComponent(Sprite) ?? icNode.addComponent(Sprite);
-        icSp.type = Sprite.Type.SIMPLE;
-        if (sizeModeEnum?.CUSTOM !== undefined) (icSp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
-        void applySprite(icSp, slot.icon);
+      let tagNode = sNode.getChildByName('SlotTag');
+      if (!tagNode) {
+        tagNode = new Node('SlotTag');
+        tagNode.layer = sNode.layer;
+        sNode.addChild(tagNode);
+      }
+      (tagNode.getComponent(UITransform) ?? tagNode.addComponent(UITransform)).setContentSize(116, 24);
+      tagNode.setPosition(34, 22, 0);
+      const tLbl = tagNode.getComponent(Label) ?? tagNode.addComponent(Label);
+      tLbl.string = slot.tag;
+      tLbl.fontSize = 13;
+      tLbl.color = new Color().fromHEX(PACK_COLORS.INK_SUB);
+      XianxiaFontManager.applyToLabel(tLbl);
 
-        // 右侧槽位分类小字 + 装备名
-        let tagNode = sNode.getChildByName('SlotTag');
-        if (!tagNode) {
-          tagNode = new Node('SlotTag');
-          tagNode.layer = sNode.layer;
-          sNode.addChild(tagNode);
-        }
-        (tagNode.getComponent(UITransform) ?? tagNode.addComponent(UITransform)).setContentSize(116, 24);
-        tagNode.setPosition(34, 22, 0);
-        const tLbl = tagNode.getComponent(Label) ?? tagNode.addComponent(Label);
-        tLbl.string = slot.tag;
-        tLbl.fontSize = 14;
-        tLbl.color = new Color().fromHEX(THEME_COLORS.INK_MUTE);
+      let valNode = sNode.getChildByName('SlotVal');
+      if (!valNode) {
+        valNode = new Node('SlotVal');
+        valNode.layer = sNode.layer;
+        sNode.addChild(valNode);
+      }
+      (valNode.getComponent(UITransform) ?? valNode.addComponent(UITransform)).setContentSize(124, 38);
+      valNode.setPosition(34, -14, 0);
+      const vLbl = valNode.getComponent(Label) ?? valNode.addComponent(Label);
+      vLbl.fontSize = 18;
+      vLbl.color = new Color().fromHEX(PACK_COLORS.INK);
+      XianxiaFontManager.applyToLabel(vLbl);
+      this.gearLabels[idx] = vLbl;
+    });
 
-        let valNode = sNode.getChildByName('SlotVal');
-        if (!valNode) {
-          valNode = new Node('SlotVal');
-          valNode.layer = sNode.layer;
-          sNode.addChild(valNode);
-        }
-        (valNode.getComponent(UITransform) ?? valNode.addComponent(UITransform)).setContentSize(124, 38);
-        valNode.setPosition(34, -14, 0);
-        const vLbl = valNode.getComponent(Label) ?? valNode.addComponent(Label);
-        vLbl.fontSize = 19;
-        vLbl.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
-        this.gearLabels[idx] = vLbl;
-      });
-    }
-
-    // 5. 底部四维资质 & 先天气运双卡排版
     if (this.aptitudeLabel?.node) {
       this.aptitudeLabel.node.setPosition(-175, -294, 0);
-      this.aptitudeLabel.node.getComponent(UITransform)?.setContentSize(300, 124);
-      this.aptitudeLabel.fontSize = 18;
-      this.aptitudeLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
+      this.aptitudeLabel.node.getComponent(UITransform)?.setContentSize(288, 120);
+      this.aptitudeLabel.fontSize = 17;
+      this.aptitudeLabel.color = new Color().fromHEX(PACK_COLORS.INK);
+      XianxiaFontManager.applyToLabel(this.aptitudeLabel);
     }
     if (this.fateLabel?.node) {
       this.fateLabel.node.setPosition(175, -294, 0);
-      this.fateLabel.node.getComponent(UITransform)?.setContentSize(300, 124);
-      this.fateLabel.fontSize = 18;
-      this.fateLabel.color = new Color().fromHEX(THEME_COLORS.GOLD);
+      this.fateLabel.node.getComponent(UITransform)?.setContentSize(288, 120);
+      this.fateLabel.fontSize = 17;
+      this.fateLabel.color = new Color().fromHEX(PACK_COLORS.GOLD);
+      XianxiaFontManager.applyToLabel(this.fateLabel);
     }
 
-    // 6. 左上角精致重开新档小印
     if (this.restartBtnNode) {
       this.restartBtnNode.setPosition(-252, 412, 0);
-      applyIconPillStyle(this.restartBtnNode, ART_MANIFEST.ui.tabXiantu, {
-        fillHex: '#FAF6EC',
-        borderHex: '#A62D26',
-        textHex: '#A62D26',
-        width: 142,
-        height: 38,
-        iconSize: 24,
-      });
+      setSlicedSprite(this.restartBtnNode, ART_132.ui.btnCinnabar, 144, 42);
+      const rLbl = this.restartBtnNode.getChildByName('BtnRestartRoleText')?.getComponent(Label);
+      if (rLbl) {
+        rLbl.color = new Color().fromHEX(PACK_COLORS.WHITE_INK);
+        XianxiaFontManager.applyToLabel(rLbl);
+      }
     }
   }
 
@@ -304,10 +286,10 @@ export class CharacterPanel extends RoleView {
     }
     if (this.heroPortrait) {
       this.heroPortrait.node.active = !inDialog;
-      const key = engine.state.sex === 'f' ? ART_PATHS.ROLE_FEMALE : ART_PATHS.ROLE_MALE;
+      const key = engine.state.sex === 'f' ? sf(ART_132.portraits.female) : sf(ART_132.portraits.male);
       if (this.portraitKey !== key) {
         this.portraitKey = key;
-        void CocosArtLoader.shared.apply(this.heroPortrait, key);
+        void applySprite(this.heroPortrait, key);
         InkMotion.fadeIn(this.heroPortrait.node, 0.26);
       }
     }

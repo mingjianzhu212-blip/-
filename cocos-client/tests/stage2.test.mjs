@@ -183,12 +183,12 @@ test('预览修复：原始 SpriteFrame 占位对象绕过 setter 清理，避�
 test('创角美术：测灵台与透明男女立绘按新舞台路径实时切换', () => {
   const loader = readScript('ui/ArtLoaderController.ts');
   const panel = readScript('ui/CreateRolePanel.ts');
-  assert.match(loader, /\['CreateRoleLayer\/BG', ART_SCENES\.creationClouds\]/);
-  assert.match(loader, /\['CreateRoleLayer\/CharacterStage\/HeroPortrait', ART_PATHS\.ROLE_MALE\]/);
-  assert.match(loader, /\['CreateRoleLayer\/CharacterStage\/Taixu', ART_PATHS\.NPC_TAIXU\]/);
-  assert.match(loader, /\['CreateRoleLayer\/CharacterStage\/MottoSeal', ART_PATHS\.UI_MOTTO_SEAL\]/);
-  assert.match(panel, /this\.logic\.sex === 'f' \? ART_PATHS\.ROLE_FEMALE : ART_PATHS\.ROLE_MALE/);
-  assert.match(panel, /CocosArtLoader\.shared\.apply\(this\.heroSprite, artKey\)/);
+  assert.match(loader, /\['CreateRoleLayer\/BG', ART_132\.scenes\.celingtai\]/);
+  assert.match(loader, /\['CreateRoleLayer\/CharacterStage\/HeroPortrait', ART_132\.portraits\.male\]/);
+  assert.match(loader, /\['CreateRoleLayer\/CharacterStage\/Taixu', ART_132\.portraits\.taixu\]/);
+  assert.match(loader, /\['CreateRoleLayer\/CharacterStage\/MottoSeal', ART_132\.ui\.btnCinnabar\]/);
+  assert.match(panel, /this\.logic\.sex === 'f' \? sf\(ART_132\.portraits\.female\) : sf\(ART_132\.portraits\.male\)/);
+  assert.match(panel, /applySprite\(this\.heroSprite, artKey\)/);
   assert.match(panel, /if \(this\.portraitSex === artKey\) return/);
 });
 
@@ -213,7 +213,7 @@ test('引导场景：两个场景均有墨色遮罩、太虚立绘与真实状�
   assert.match(guide, /barRoot\.active = visible/);
   assert.match(guide, /const visible = view\.visible && mainActive/);
   assert.match(guide, /director\.getScene\(\)\?\.name === 'MainGameScene'/);
-  assert.match(guide, /ART_PATHS\.NPC_TAIXU/);
+  assert.match(guide, /ART_132\.portraits\.taixu/);
   assert.match(guide, /engine\.clickGuideBar\(\)/);
 });
 

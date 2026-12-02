@@ -1,23 +1,21 @@
-import { _decorator, Button, Color, Component, Graphics, Label, Node, Sprite, UITransform } from 'cc';
-import { ART_SCENES } from '../core/ArtRegistry';
+import { _decorator, Button, Component, Label, Node, UITransform } from 'cc';
 import { BEASTS } from '../data/PetData';
 import { ITEMS } from '../data/ItemData';
-import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { InventorySystem } from '../core/InventorySystem';
+import { ART_132 } from './ArtRegistry';
 import { ActionBattleModal } from './ActionBattleModal';
-import { CocosArtLoader } from './CocosArtLoader';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
 import {
-  ITEM_ART,
+  PACK_COLORS,
   buildSubPageShell,
   clearChildren,
   createLabelNode,
   createPillButton,
-  drawCardBox,
   resolveItemSpritePath,
   setCustomSprite,
+  setSlicedSprite,
   setSubOverlayOpen,
 } from './SubViewKit';
 
@@ -40,11 +38,7 @@ interface ChoiceEventDef {
   choices: Array<{ label: string; run: () => string }>;
 }
 
-/**
- * 5×5 云渊秘境自由探索 + 《鬼谷八荒》式奇遇分支抉择：
- * - 点击相邻格子驱散迷雾自由探索：宝箱 / 游荡妖兽（触发实时御剑弹幕战）/ 古修奇遇碑（三选一抉择）/ 灵泉 / 秘境首领
- * - 支持随时重置开启全新随机秘境！
- */
+/** 5×5 云渊秘境自由探索 + 奇遇分支抉择（全部采用新版 132 资产九宫格与实景 bg_04_yunyuan，严禁 Graphics 画框）。 */
 @ccclass('SecretRealmModal')
 export class SecretRealmModal extends Component {
   private static active: SecretRealmModal | null = null;
@@ -65,7 +59,7 @@ export class SecretRealmModal extends Component {
   private bodyRoot: Node | null = null;
 
   public static open(parentNode: Node): void {
-    if (typeof UITransform !== 'function' || typeof Graphics !== 'function') return;
+    if (typeof UITransform !== 'function') return;
     if (!this.active || !this.active.isValid) {
       const host = new Node('SecretRealmModalHost');
       host.layer = parentNode.layer;
@@ -164,7 +158,7 @@ export class SecretRealmModal extends Component {
       return;
     }
     if (this.stepsLeft <= 0) {
-      this.notice = '本次秘境行动力已耗尽，请点击下方「重开秘境」开启新图！';
+      this.notice = '本次秘境行动力已耗尽，请点击下方「重置秘境」开启新图！';
       this.render();
       return;
     }
@@ -222,7 +216,6 @@ export class SecretRealmModal extends Component {
       return;
     }
 
-    // 游荡妖兽或秘境首领 → 立即拉起实时御剑弹幕实战！
     const isBoss = tile.kind === 'boss';
     const beastId = tile.beastId || 'wolf';
     const basePow = Math.max(200, Math.floor(engine.getTotalPower() * (isBoss ? 1.12 : 0.88)));
@@ -294,7 +287,7 @@ export class SecretRealmModal extends Component {
             },
           },
           {
-            label: '【焚香祭拜前辈】结善缘得宗门声望',
+            label: '【焚香祭拜前辈】结善缘得宗门贡献',
             run: () => {
               tile.cleared = true;
               this.clearedCount++;
@@ -361,23 +354,13 @@ export class SecretRealmModal extends Component {
 
     clearChildren(this.bodyRoot);
 
-    // 0. 秘境棋盘底层铺设真实水墨云渊山水画卷，让 5×5 云台格宛如悬浮仙山之上
     const mapBg = new Node('RealmMapSceneBg');
     mapBg.layer = this.bodyRoot.layer;
-    mapBg.addComponent(UITransform).setContentSize(656, 656);
     mapBg.setPosition(0, 26, 0);
-    const bgSp = mapBg.addComponent(Sprite);
-    bgSp.type = Sprite.Type.SIMPLE;
-    const sizeModeEnum = (Sprite as unknown as { SizeMode?: { CUSTOM?: number } }).SizeMode;
-    if (sizeModeEnum?.CUSTOM !== undefined) {
-      (bgSp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
-    }
-    bgSp.color = new Color(245, 240, 228, 175);
-    void CocosArtLoader.shared.apply(bgSp, ART_SCENES.exploreSecretRealm);
+    setCustomSprite(mapBg, ART_132.scenes.yunyuan, 646, 646, '#FFFFFF', 210);
     this.bodyRoot.addChild(mapBg);
 
-    // 1. 渲染 5×5 水墨秘境棋盘
-    const cell = 118;
+    const cell = 114;
     const gap = 10;
     const originX = -((this.gridSize - 1) * (cell + gap)) / 2;
     const originY = 264;
@@ -390,32 +373,27 @@ export class SecretRealmModal extends Component {
 
       const node = new Node(`Tile_${t.x}_${t.y}`);
       node.layer = this.bodyRoot.layer;
-      node.addComponent(UITransform).setContentSize(cell, cell);
       node.setPosition(cx, cy, 0);
 
-      let fill = '#E6DFD0';
-      let border = '#C4B69B';
-      if (isHere) { fill = '#E2F2EE'; border = '#2B6E6E'; }
+      let framePath: string = ART_132.ui.frameGreen;
+      let tintHex = '#FFFFFF';
+      let alpha = t.revealed || isHere ? 248 : 196;
+      if (isHere) { framePath = ART_132.ui.frameGold; }
       else if (t.revealed) {
-        if (t.cleared) { fill = '#F6F2E8'; border = '#D6C8AE'; }
-        else if (t.kind === 'boss') { fill = '#FBECE8'; border = '#A62D26'; }
-        else if (t.kind === 'treasure') { fill = '#FCF5E2'; border = '#C68B3A'; }
-        else if (t.kind === 'event') { fill = '#F2EEF8'; border = '#6A4C93'; }
-        else if (t.kind === 'spring') { fill = '#EAF6F2'; border = '#2B6E6E'; }
-        else { fill = '#FAF5EA'; border = isAdj ? '#8C6E3F' : '#C8B89A'; }
+        if (t.cleared) { framePath = ART_132.ui.frameGreen; tintHex = '#E5DEC9'; alpha = 190; }
+        else if (t.kind === 'boss') { framePath = ART_132.ui.frameGold; tintHex = '#FFE0DC'; }
+        else if (t.kind === 'treasure') { framePath = ART_132.ui.frameGold; }
+        else if (t.kind === 'event') { framePath = ART_132.ui.framePurple; }
+        else if (t.kind === 'spring') { framePath = ART_132.ui.frameBlue; }
+        else { framePath = ART_132.ui.frameGreen; }
       } else if (isAdj) {
-        fill = '#DFD6C3';
-        border = '#8C6E3F';
+        framePath = ART_132.ui.frameBlue;
+        tintHex = '#EDE5D4';
+      } else {
+        tintHex = '#D2C9B6';
       }
 
-      drawCardBox(node.addComponent(Graphics), cell, cell, {
-        radius: 14,
-        fillHex: fill,
-        fillAlpha: t.revealed || isHere ? 236 : 196,
-        borderHex: border,
-        lineWidth: isHere || isAdj ? 2.2 : 1.2,
-      });
-
+      setSlicedSprite(node, framePath, cell, cell, tintHex, alpha);
       node.addComponent(Button);
       node.on(Button.EventType.CLICK, () => this.onClickTile(t));
       InkMotion.bindPressScale(node);
@@ -423,93 +401,82 @@ export class SecretRealmModal extends Component {
 
       if (isHere) {
         const sex = GameApp.instance?.engine?.state.sex;
-        const avatarArt = sex === 'f' ? ART_MANIFEST.ui.avatarFemale : ART_MANIFEST.ui.avatarMale;
+        const avatarArt = sex === 'f' ? ART_132.portraits.female : ART_132.portraits.male;
         const sp = new Node('HereIcon');
         sp.layer = node.layer;
-        sp.setPosition(0, 12, 0);
-        setCustomSprite(sp, avatarArt, 64, 64);
+        sp.setPosition(0, 10, 0);
+        setCustomSprite(sp, avatarArt, 58, 66);
         node.addChild(sp);
-        createLabelNode(node, 'Lbl', '道友在此', { y: -36, w: 108, h: 22, fontSize: 14, colorHex: THEME_COLORS.JADE });
+        createLabelNode(node, 'Lbl', '道友在此', { y: -36, w: 102, h: 22, fontSize: 13, colorHex: PACK_COLORS.CELADON });
       } else if (!t.revealed) {
-        createLabelNode(node, 'Fog', isAdj ? '云深可探' : '云雾缭绕', {
-          w: 100,
+        createLabelNode(node, 'Fog', isAdj ? '云深可探' : '迷雾缭绕', {
+          w: 96,
           h: 36,
-          fontSize: 14,
-          colorHex: isAdj ? '#4E3C24' : '#7C7262',
+          fontSize: 13,
+          colorHex: isAdj ? PACK_COLORS.INK : PACK_COLORS.INK_SUB,
         });
       } else if (t.cleared) {
-        createLabelNode(node, 'Done', '已探', { w: 96, h: 26, fontSize: 15, colorHex: THEME_COLORS.INK_MUTE });
+        createLabelNode(node, 'Done', '已探', { w: 90, h: 26, fontSize: 14, colorHex: PACK_COLORS.INK_SUB });
       } else {
-        let art: string = ITEM_ART.scroll;
+        let art: string = ART_132.beastsEvents.evtCanye;
         let lbl = '奇遇';
-        let col: string = THEME_COLORS.INK_PRIMARY;
-        if (t.kind === 'treasure') { art = ITEM_ART.stone; lbl = '灵脉宝箱'; col = THEME_COLORS.GOLD; }
-        else if (t.kind === 'beast') { art = resolveItemSpritePath(t.beastId || 'wolf'); lbl = '游荡妖兽'; col = THEME_COLORS.CINNABAR; }
-        else if (t.kind === 'boss') { art = resolveItemSpritePath(t.beastId || 'tiger'); lbl = '秘境首领'; col = THEME_COLORS.CINNABAR; }
-        else if (t.kind === 'event') { art = ITEM_ART.scroll; lbl = '奇遇抉择'; col = '#6A4C93'; }
-        else if (t.kind === 'spring') { art = ITEM_ART.herb100; lbl = '回春灵泉'; col = THEME_COLORS.JADE; }
+        let col: string = PACK_COLORS.INK;
+        if (t.kind === 'treasure') { art = ART_132.beastsEvents.evtBaoxiang; lbl = '灵脉宝箱'; col = PACK_COLORS.GOLD; }
+        else if (t.kind === 'beast') { art = resolveItemSpritePath(t.beastId || 'wolf'); lbl = '游荡妖兽'; col = PACK_COLORS.CINNABAR; }
+        else if (t.kind === 'boss') { art = ART_132.portraits.mojiao; lbl = '秘境首领'; col = PACK_COLORS.CINNABAR; }
+        else if (t.kind === 'event') { art = ART_132.beastsEvents.evtShibei; lbl = '奇遇抉择'; col = '#6A4C93'; }
+        else if (t.kind === 'spring') { art = ART_132.beastsEvents.evtLingquan; lbl = '回春灵泉'; col = PACK_COLORS.CELADON; }
         const sp = new Node('TileSprite');
         sp.layer = node.layer;
-        sp.setPosition(0, 12, 0);
-        setCustomSprite(sp, art, 60, 60);
+        sp.setPosition(0, 10, 0);
+        setCustomSprite(sp, art, 58, 58);
         node.addChild(sp);
-        createLabelNode(node, 'Lbl', lbl, { y: -36, w: 110, h: 22, fontSize: 14, colorHex: col });
+        createLabelNode(node, 'Lbl', lbl, { y: -36, w: 104, h: 22, fontSize: 13, colorHex: col });
       }
     }
 
-    // 2. 底部重开秘境按钮
     createPillButton(this.bodyRoot, 'BtnResetRealm', '重置秘境（开启全新随机地图）', {
       y: -368,
       w: 360,
       h: 48,
-      fontSize: 18,
-      fillHex: '#2B6E6E',
-      borderHex: '#C9A462',
+      fontSize: 17,
+      variant: 'celadon',
       onClick: () => {
         this.generateMap();
         this.render();
       },
     });
 
-    // 3. 若当前触发了奇遇分支抉择，叠加渲染《鬼谷八荒》式三选一抉择卷轴
     if (this.activeEvent) {
       const ev = this.activeEvent;
       const modal = new Node('ChoiceEventModal');
       modal.layer = this.bodyRoot.layer;
-      modal.addComponent(UITransform).setContentSize(624, 460);
       modal.setPosition(0, 16, 0);
-      drawCardBox(modal.addComponent(Graphics), 624, 460, {
-        radius: 18,
-        fillHex: '#FCF7EA',
-        fillAlpha: 254,
-        borderHex: '#C9A462',
-        lineWidth: 2.2,
-      });
+      setSlicedSprite(modal, ART_132.ui.panelScroll, 624, 480);
       this.bodyRoot.addChild(modal);
 
       createLabelNode(modal, 'EvTitle', ev.title, {
-        y: 184,
-        w: 560,
+        y: 174,
+        w: 540,
         h: 36,
-        fontSize: 24,
-        colorHex: THEME_COLORS.CINNABAR,
+        fontSize: 23,
+        colorHex: PACK_COLORS.CINNABAR,
       });
       createLabelNode(modal, 'EvDesc', ev.desc, {
-        y: 108,
-        w: 560,
+        y: 100,
+        w: 530,
         h: 82,
-        fontSize: 17,
-        colorHex: THEME_COLORS.INK_PRIMARY,
+        fontSize: 16,
+        colorHex: PACK_COLORS.INK,
       });
 
       ev.choices.forEach((ch, idx) => {
         createPillButton(modal, `EvChoice_${idx}`, ch.label, {
-          y: -4 - idx * 72,
-          w: 540,
+          y: -10 - idx * 72,
+          w: 520,
           h: 54,
-          fontSize: 17,
-          fillHex: idx === 0 ? '#A62D26' : (idx === 1 ? '#2B6E6E' : '#8C5E1F'),
-          borderHex: '#DFBC78',
+          fontSize: 16,
+          variant: idx === 0 ? 'cinnabar' : 'celadon',
           onClick: () => {
             this.notice = ch.run();
             this.activeEvent = null;

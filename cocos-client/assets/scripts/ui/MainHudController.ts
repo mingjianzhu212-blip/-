@@ -1,12 +1,12 @@
-import { _decorator, Component, Button, Graphics, Label, Node, Sprite, UITransform, Color } from 'cc';
+import { _decorator, Component, Button, Label, Node, Sprite, UITransform, Color } from 'cc';
 import { GameEngine } from '../core/GameEngine';
-import { ART_PATHS } from '../data/AssetPaths';
-import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
+import { ART_132, sf } from './ArtRegistry';
 import { applySprite } from './AssetLoader';
-import { CocosArtLoader } from './CocosArtLoader';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { PaperModalLayer } from './PaperModalLayer';
+import { PACK_COLORS, setCustomSprite, setSlicedSprite } from './SubViewKit';
+import { XianxiaFontManager } from './XianxiaFontManager';
 
 const { ccclass, property } = _decorator;
 
@@ -66,11 +66,9 @@ export class MainHudController extends Component {
   }
 
   private setupCompactIconHud(): void {
-    if (this.styled || typeof UITransform !== 'function' || typeof Graphics !== 'function') return;
+    if (this.styled || typeof UITransform !== 'function') return;
     this.styled = true;
 
-    // 关键：MainHudController 挂在 Canvas/根节点，真正的顶栏容器是 nameLabel 的父节点 TopHudBar
-    // 必须把 TopHudBar 提至 TabPages 之上（最后一位 siblingIndex），否则全屏拉伸背景会盖住顶栏！
     const topBar = this.nameLabel?.node?.parent ?? this.node;
     if (topBar !== this.node) {
       topBar.setPosition(0, 588, 0);
@@ -80,7 +78,6 @@ export class MainHudController extends Component {
       }
     }
 
-    // 1. 隐藏旧版臃肿长条贴图（切勿设 color.a=0，防子节点级联透明）
     const oldSp = topBar.getComponent(Sprite);
     if (oldSp) {
       oldSp.color = new Color(255, 255, 255, 255);
@@ -96,70 +93,50 @@ export class MainHudController extends Component {
         n.layer = topBar.layer;
         topBar.addChild(n);
       }
-      const ui = n.getComponent(UITransform) ?? n.addComponent(UITransform);
-      ui.setContentSize(sz, sz);
       n.setPosition(x, y, 0);
-      const sp = n.getComponent(Sprite) ?? n.addComponent(Sprite);
-      sp.type = Sprite.Type.SIMPLE;
-      if (sizeModeEnum?.CUSTOM !== undefined) (sp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
-      sp.color = new Color(255, 255, 255, 255);
-      void applySprite(sp, art);
-      return sp;
+      return setCustomSprite(n, art, sz, sz);
     };
 
-    // 2. 极简清雅宣纸顶栏（去繁复双线框、去 4 个厚重胶囊框，仅留淡宣纸底 + 底部细墨金线）
+    // 2. 新版宣纸横幅底座（ui_banner_scroll 九宫格，严禁 Graphics）
     let hudBg = topBar.getChildByName('HudCompactBg');
     if (!hudBg) {
       hudBg = new Node('HudCompactBg');
       hudBg.layer = topBar.layer;
-      hudBg.addComponent(UITransform).setContentSize(726, 92);
       topBar.addChild(hudBg);
       (hudBg as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(0);
     }
-    const g = hudBg.getComponent(Graphics) ?? hudBg.addComponent(Graphics);
-    g.clear();
-    g.fillColor = new Color(250, 246, 237, 232);
-    g.roundRect(-362, -44, 724, 88, 16);
-    g.fill();
-    g.strokeColor = new Color(202, 186, 154, 145);
-    g.lineWidth = 1.2;
-    g.roundRect(-361.5, -43.5, 723, 87, 15.5);
-    g.stroke();
-    // 左侧头像外细金圆线（不用厚重铜环）
-    g.strokeColor = new Color(192, 160, 102, 195);
-    g.lineWidth = 1.8;
-    g.circle(-310, 0, 32);
-    g.stroke();
-    // 中间一条极淡竖向分隔线，区分身份区与资源区
-    g.strokeColor = new Color(198, 182, 152, 110);
-    g.lineWidth = 1;
-    g.moveTo(-124, -26);
-    g.lineTo(-124, 26);
-    g.stroke();
+    setSlicedSprite(hudBg, ART_132.ui.bannerScroll, 730, 96);
 
-    // 3. 左侧高清近景圆形人物头像（紧裁脸部，清晰精致）
-    const oldRing = topBar.getChildByName('HudAvatarRing');
-    if (oldRing) oldRing.active = false;
+    // 3. 左侧主角立绘头像 + 青铜玉佩头像框（ui_avatar_ring）
     let avaNode = topBar.getChildByName('HudAvatarHero');
     if (!avaNode) {
       avaNode = new Node('HudAvatarHero');
       avaNode.layer = topBar.layer;
       topBar.addChild(avaNode);
     }
-    const avaUi = avaNode.getComponent(UITransform) ?? avaNode.addComponent(UITransform);
-    avaUi.setContentSize(60, 60);
     avaNode.setPosition(-310, 0, 0);
     this.avatarSprite = avaNode.getComponent(Sprite) ?? avaNode.addComponent(Sprite);
+    (avaNode.getComponent(UITransform) ?? avaNode.addComponent(UITransform)).setContentSize(58, 58);
     this.avatarSprite.type = Sprite.Type.SIMPLE;
     if (sizeModeEnum?.CUSTOM !== undefined) {
       (this.avatarSprite as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
     }
 
-    // 4. 四个统一青玉工笔图标 + 极小 13px 清晰微字标注（一眼看懂图标含义又不占空间）
-    makeIcon('HudIconStone', ART_MANIFEST.ui.icStone, -88, 18, 26);
-    makeIcon('HudIconPower', ART_MANIFEST.ui.icPower, 110, 18, 26);
-    makeIcon('HudIconLife', ART_MANIFEST.ui.tabXiantu, -88, -19, 24);
-    makeIcon('HudIconBag', ART_MANIFEST.ui.bag, 110, -19, 25);
+    let ringNode = topBar.getChildByName('HudAvatarRing');
+    if (!ringNode) {
+      ringNode = new Node('HudAvatarRing');
+      ringNode.layer = topBar.layer;
+      topBar.addChild(ringNode);
+    }
+    ringNode.active = true;
+    ringNode.setPosition(-310, 0, 0);
+    setCustomSprite(ringNode, ART_132.ui.avatarRing, 76, 76);
+
+    // 4. 四大资源/属性使用新版 132 资产图集图标
+    makeIcon('HudIconStone', ART_132.pillsHerbs.matLingshi, -88, 18, 28);
+    makeIcon('HudIconPower', ART_132.skillsArts.sklJianqizhan, 110, 18, 28);
+    makeIcon('HudIconLife', ART_132.ui.statLifespan, -88, -19, 26);
+    makeIcon('HudIconBag', ART_132.navBuildings.sysBag, 110, -19, 28);
 
     const makeMicroTag = (name: string, text: string, x: number, y: number): void => {
       let n = topBar.getChildByName(name);
@@ -173,25 +150,27 @@ export class MainHudController extends Component {
       const lbl = n.getComponent(Label) ?? n.addComponent(Label);
       lbl.string = text;
       lbl.fontSize = 13;
-      lbl.color = new Color().fromHEX(THEME_COLORS.INK_MUTE);
+      lbl.color = new Color().fromHEX(PACK_COLORS.INK_SUB);
+      XianxiaFontManager.applyToLabel(lbl);
     };
     makeMicroTag('HudTagStone', '灵石', -52, 18);
     makeMicroTag('HudTagPower', '战力', 146, 18);
     makeMicroTag('HudTagLife', '寿元', -52, -19);
     makeMicroTag('HudTagBag', '储物', 146, -19);
 
-    // 5. 舒展排布：道号 + 淡朱砂境界，右侧图标 + 13px 微字 + 纯数字
     if (this.nameLabel?.node) {
       this.nameLabel.node.setPosition(-202, 16, 0);
       this.nameLabel.node.getComponent(UITransform)?.setContentSize(136, 30);
-      this.nameLabel.fontSize = 22;
-      this.nameLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
+      this.nameLabel.fontSize = 21;
+      this.nameLabel.color = new Color().fromHEX(PACK_COLORS.INK);
+      XianxiaFontManager.applyToLabel(this.nameLabel);
     }
     if (this.rankLabel?.node) {
       this.rankLabel.node.setPosition(-202, -18, 0);
       this.rankLabel.node.getComponent(UITransform)?.setContentSize(136, 26);
-      this.rankLabel.fontSize = 17;
-      this.rankLabel.color = new Color().fromHEX(THEME_COLORS.CINNABAR);
+      this.rankLabel.fontSize = 16;
+      this.rankLabel.color = new Color().fromHEX(PACK_COLORS.CINNABAR);
+      XianxiaFontManager.applyToLabel(this.rankLabel);
     }
     if (this.stoneLabel?.node) {
       this.stoneLabel.node.setPosition(24, 18, 0);
@@ -238,27 +217,27 @@ export class MainHudController extends Component {
     const s = engine.state;
     if (this.avatarSprite && this.avatarSex !== s.sex) {
       this.avatarSex = s.sex;
-      void applySprite(this.avatarSprite, s.sex === 'f' ? ART_MANIFEST.ui.avatarFemale : ART_MANIFEST.ui.avatarMale);
+      void applySprite(this.avatarSprite, s.sex === 'f' ? sf(ART_132.portraits.female) : sf(ART_132.portraits.male));
     }
     if (this.nameLabel) this.nameLabel.string = s.name;
     if (this.rankLabel) this.rankLabel.string = engine.getRankName();
     if (this.stoneLabel) {
       this.stoneLabel.string = GameEngine.formatNumber(s.stone);
-      this.stoneLabel.color = new Color().fromHEX(THEME_COLORS.GOLD);
+      this.stoneLabel.color = new Color().fromHEX(PACK_COLORS.GOLD);
     }
     if (this.powerLabel) {
       this.powerLabel.string = GameEngine.formatNumber(engine.getTotalPower());
-      this.powerLabel.color = new Color().fromHEX(THEME_COLORS.JADE);
+      this.powerLabel.color = new Color().fromHEX(PACK_COLORS.CELADON);
     }
     if (this.lifeLabel) {
       this.lifeLabel.string = Number.isFinite(s.lifeLeft) ? `${Math.floor(s.lifeLeft)}年` : '无尽';
       this.lifeLabel.color = new Color().fromHEX(
-        engine.isLifeWarning() ? THEME_COLORS.CINNABAR : THEME_COLORS.INK_PRIMARY
+        engine.isLifeWarning() ? PACK_COLORS.CINNABAR : PACK_COLORS.INK
       );
     }
     if (this.bagLabel) {
       this.bagLabel.string = `${s.bag.length}/${engine.getBagCapacity()}`;
-      this.bagLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
+      this.bagLabel.color = new Color().fromHEX(PACK_COLORS.INK);
     }
     if (this.bagButton) this.bagButton.interactable = !s.zuo;
 

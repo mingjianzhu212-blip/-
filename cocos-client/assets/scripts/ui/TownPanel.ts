@@ -1,6 +1,6 @@
 import { _decorator, Component, Sprite } from 'cc';
-import { ART_PATHS } from '../data/AssetPaths';
-import { CocosArtLoader } from './CocosArtLoader';
+import { ART_132, sf } from './ArtRegistry';
+import { applySprite } from './AssetLoader';
 import { TownView } from './TownView';
 
 const { ccclass, property } = _decorator;
@@ -15,7 +15,7 @@ export class TownPanel extends TownView {
     super.refresh();
     if (this.cuiJiuPortrait && !this.portraitLoaded) {
       this.portraitLoaded = true;
-      void CocosArtLoader.shared.apply(this.cuiJiuPortrait, ART_PATHS.NPC_CUIJIU);
+      void applySprite(this.cuiJiuPortrait, sf(ART_132.portraits.cuijiu));
     }
   }
 }

@@ -1,9 +1,11 @@
-import { _decorator, Button, Color, Component, director, EditBox, Label, Node, ProgressBar, Sprite } from 'cc';
+import { _decorator, Button, Color, Component, director, EditBox, Label, Node, ProgressBar, Sprite, UITransform } from 'cc';
 import { CreationLogic } from '../core/CreationLogic';
 import { createInitialState } from '../core/GameState';
 import { PathId, SexId } from '../data/GameConfig';
-import { ART_MANIFEST, QUALITY_COLORS, STARTER_THEME_COLORS } from '../data/ThemeTokens';
+import { QUALITY_COLORS, STARTER_THEME_COLORS } from '../data/ThemeTokens';
+import { ART_132, sf } from './ArtRegistry';
 import { applySprite } from './AssetLoader';
+import { setSlicedSprite } from './SubViewKit';
 import { CreationStageVFX } from './CreationStageVFX';
 import { GameApp } from './GameApp';
 import { GameRoot } from './GameRoot';
@@ -58,7 +60,9 @@ export class CreationSceneController extends Component {
       this.logic.rollRandomName();
       this.initialized = true;
     }
-    void applySprite(this.bgSprite, ART_MANIFEST.bg.creation);
+    void applySprite(this.bgSprite, sf(ART_132.scenes.celingtai));
+    const diceSp = this.findDescendantByName(this.node, 'BtnDice')?.getComponent(Sprite);
+    if (diceSp) void applySprite(diceSp, sf(ART_132.ui.iconDice));
     InkMotion.fadeIn(this.node, 0.25);
     this.refreshUI();
     this.syncNameInput();
@@ -253,7 +257,7 @@ export class CreationSceneController extends Component {
     this.refreshSelectionStates();
 
     const targetPortrait =
-      this.logic.sex === 'f' ? ART_MANIFEST.portraits.female : ART_MANIFEST.portraits.male;
+      this.logic.sex === 'f' ? sf(ART_132.portraits.female) : sf(ART_132.portraits.male);
     if (this.portraitKey !== targetPortrait) {
       this.portraitKey = targetPortrait;
       void applySprite(this.portraitSprite, targetPortrait);
@@ -289,24 +293,19 @@ export class CreationSceneController extends Component {
 
   private setButtonVisual(button: Button | null, selected: boolean, selectedBg: string): void {
     if (!button) return;
-    const baseHex = selected ? selectedBg : STARTER_THEME_COLORS.paperBg;
-    const baseColor = new Color().fromHEX(baseHex);
+    const isCinnabar = selected && selectedBg.toUpperCase() === STARTER_THEME_COLORS.cinnabarRed.toUpperCase();
+    const texPath = isCinnabar ? ART_132.ui.btnCinnabar : ART_132.ui.btnCeladon;
     const sprite = button.node.getComponent(Sprite);
-    if (sprite) sprite.color = baseColor.clone();
+    if (sprite) {
+      const ui = button.node.getComponent(UITransform);
+      setSlicedSprite(button.node, texPath, ui?.width || 132, ui?.height || 48);
+      sprite.color = selected ? new Color(255, 255, 255, 255) : new Color(242, 236, 224, 235);
+    }
+    const baseColor = selected ? new Color(255, 255, 255, 255) : new Color(242, 236, 224, 235);
     button.normalColor = baseColor.clone();
-    button.hoverColor = new Color(
-      Math.min(255, Math.round(baseColor.r * 1.06)),
-      Math.min(255, Math.round(baseColor.g * 1.06)),
-      Math.min(255, Math.round(baseColor.b * 1.06)),
-      baseColor.a,
-    );
-    button.pressedColor = new Color(
-      Math.max(0, Math.round(baseColor.r * 0.88)),
-      Math.max(0, Math.round(baseColor.g * 0.88)),
-      Math.max(0, Math.round(baseColor.b * 0.88)),
-      baseColor.a,
-    );
-    button.disabledColor = new Color(baseColor.r, baseColor.g, baseColor.b, 140);
+    button.hoverColor = new Color(255, 255, 255, 255);
+    button.pressedColor = new Color(224, 218, 206, 255);
+    button.disabledColor = new Color(200, 194, 182, 160);
     const label = this.findLabel(button.node);
     if (label) {
       label.color = new Color().fromHEX(

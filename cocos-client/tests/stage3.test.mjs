@@ -121,7 +121,7 @@ test('五页签：洞府/城镇/历练/仙途/人物映射完整，点击统一�
   const source = readScript('ui/TabBarController.ts');
   for (const id of ['cave', 'town', 'explore', 'story', 'role']) assert.ok(source.includes(`id: '${id}'`));
   assert.match(source, /panel\.active = item\.id === current/);
-  assert.match(source, /CocosArtLoader\.shared\.apply\(background, item\.art\)/);
+  assert.match(source, /applySprite\(background, item\.art/);
   const scene = readScene('MainGameScene');
   const controller = findComponent(scene, 'tabButtons');
   const tabMeta = JSON.parse(fs.readFileSync(path.join(SCRIPTS_ROOT, 'ui/TabBarController.ts.meta'), 'utf8'));
@@ -254,7 +254,7 @@ test('回创角：先弹宣纸风二次确认，取消不删档，确认才清�
   assert.equal(buttonText(cancel), '取消');
   assert.equal(buttonText(confirm), '确认重开');
   assert.match(readScript('ui/PaperModalLayer.ts'), /addChild\(labelNode\)/);
-  assert.match(readScript('ui/PaperModalLayer.ts'), /sprite\.spriteFrame = template\.spriteFrame/);
+  assert.match(readScript('ui/PaperModalLayer.ts'), /applyPackSprite\(sprite, texPath, true\)/);
   assert.equal(modal.closeButton.node.active, false, '确认模式只保留两个选择按钮');
   cancel.click();
   assert.equal(modal.modalRoot.active, false);
@@ -287,7 +287,7 @@ test('人物：四维资质复用 AptitudeSystem，命格与三位识人录状�
   assert.match(view.npcText, /沈碑/);
   assert.match(view.npcText, /崔九/);
   const panel = readScript('ui/CharacterPanel.ts');
-  assert.match(panel, /ART_PATHS\.ROLE_FEMALE : ART_PATHS\.ROLE_MALE/);
+  assert.match(panel, /sf\(ART_132\.portraits\.female\) : sf\(ART_132\.portraits\.male\)/);
   assert.match(panel, /view\.aptitudeText/);
   assert.match(panel, /view\.fateText/);
 });
@@ -309,9 +309,9 @@ test('场景与美术：五个阶段三面板、新增节点、资源路径与 m
   const requiredNodes = ['BreakChanceLabel', 'CuiJiuPortrait', 'FortuneLabel', 'AdventureLogLabel', 'RankProgress', 'HistoryLabel', 'BtnBackToCreation', 'AptitudeLabel', 'FateLabel'];
   for (const name of requiredNodes) assert.ok(scene.some(item => item?._name === name), `${name} 必须存在`);
   const loader = readScript('ui/ArtLoaderController.ts');
-  assert.match(loader, /TownPane\/CuiJiuPortrait', ART_PATHS\.NPC_CUIJIU/);
-  assert.match(loader, /RolePane\/HeroPortrait', ART_PATHS\.ROLE_MALE/);
-  assert.match(readScript('ui/TabBarController.ts'), /ART_SCENES\.qingxuTown/);
+  assert.match(loader, /TownPane\/CuiJiuPortrait', ART_132\.portraits\.cuijiu/);
+  assert.match(loader, /RolePane\/HeroPortrait', ART_132\.portraits\.male/);
+  assert.match(readScript('ui/TabBarController.ts'), /ART_132\.scenes\.qingxuzhen/);
   assert.match(readScript('ui/DaoPathPanel.ts'), /returnToCreation\(\)/);
 });
 

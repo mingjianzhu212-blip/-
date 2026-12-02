@@ -1,24 +1,26 @@
-import { _decorator, Component, Button, Graphics, Label, Node, ProgressBar, UITransform, Color } from 'cc';
+import { _decorator, Component, Button, Label, Node, ProgressBar, Sprite, UITransform, Color } from 'cc';
 import { BEASTS, BEAST_TIER_NAME, BeastDefinition } from '../data/PetData';
 import { ITEMS } from '../data/ItemData';
 import { GameEngine } from '../core/GameEngine';
 import { InventorySystem } from '../core/InventorySystem';
-import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
+import { ART_132 } from './ArtRegistry';
 import { ActionBattleModal } from './ActionBattleModal';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { HuntBattleStage } from './HuntBattleStage';
-import { applyAiryInkIconStyle, applyIconPillStyle } from './InkButtonSkin';
 import { InkMotion } from './InkMotion';
 import { SecretRealmModal } from './SecretRealmModal';
 import {
+  PACK_COLORS,
   clearChildren,
   createLabelNode,
   createPillButton,
-  drawCardBox,
+  getTierFrameSprite,
   resolveItemSpritePath,
   setCustomSprite,
+  setSlicedSprite,
 } from './SubViewKit';
+import { XianxiaFontManager } from './XianxiaFontManager';
 
 const { ccclass, property } = _decorator;
 
@@ -170,7 +172,8 @@ export class ExploreView extends Component {
         nNode.setPosition(0, -334, 0);
         const lbl = nNode.addComponent(Label);
         lbl.fontSize = 16;
-        lbl.color = new Color().fromHEX(THEME_COLORS.JADE);
+        lbl.color = new Color().fromHEX(PACK_COLORS.CELADON);
+        XianxiaFontManager.applyToLabel(lbl);
         this.node.addChild(nNode);
       }
       this.noticeLabel = nNode.getComponent(Label);
@@ -193,35 +196,63 @@ export class ExploreView extends Component {
     if (this.huntLabel?.node) {
       this.huntLabel.node.setPosition(0, -48, 0);
       this.huntLabel.fontSize = 18;
-      this.huntLabel.color = new Color().fromHEX(THEME_COLORS.INK_PRIMARY);
+      this.huntLabel.color = new Color().fromHEX(PACK_COLORS.INK);
+      XianxiaFontManager.applyToLabel(this.huntLabel);
     }
     if (this.huntProgress?.node) {
       this.huntProgress.node.setPosition(0, -80, 0);
     }
     if (this.stopHuntButton?.node) {
       this.stopHuntButton.node.setPosition(0, -148, 0);
-      applyIconPillStyle(this.stopHuntButton.node, ART_MANIFEST.ui.qishi, {
-        fillHex: '#A62D26',
-        borderHex: '#DFB66E',
-        textHex: '#FAF6EC',
-        width: 224,
-        height: 54,
-        iconSize: 34,
-      });
+      setSlicedSprite(this.stopHuntButton.node, ART_132.ui.btnCinnabar, 224, 58);
       const lbl = this.stopHuntButton.node.getChildByName(`${this.stopHuntButton.node.name}Text`)?.getComponent(Label)
         ?? this.stopHuntButton.node.getComponent(Label);
-      if (lbl) lbl.string = '收剑返回';
+      if (lbl) {
+        lbl.string = '收剑返回';
+        lbl.color = new Color().fromHEX(PACK_COLORS.WHITE_INK);
+        XianxiaFontManager.applyToLabel(lbl);
+      }
     }
 
-    // 底部两枚清爽小圆辅助图标（秘境探索 / 垫刀）
-    if (this.encounterButton?.node) {
-      this.encounterButton.node.setPosition(-120, -412, 0);
-      applyAiryInkIconStyle(this.encounterButton.node, ART_MANIFEST.ui.bldSecret, { iconSize: 56, labelText: '秘境探索' });
-    }
-    if (this.padButton?.node) {
-      this.padButton.node.setPosition(120, -412, 0);
-      applyAiryInkIconStyle(this.padButton.node, ART_MANIFEST.ui.tabXiantu, { iconSize: 56, labelText: '垫刀' });
-    }
+    const styleSubIcon = (btnNode: Node | null | undefined, iconPath: string, labelText: string, x: number): void => {
+      if (!btnNode) return;
+      btnNode.setPosition(x, -412, 0);
+      btnNode.getComponent(UITransform)?.setContentSize(114, 102);
+      const sp = btnNode.getComponent(Sprite);
+      if (sp) { sp.color = new Color(255, 255, 255, 255); sp.spriteFrame = null; sp.enabled = false; }
+      for (const old of ['AiryIconSprite', 'AiryLabelPlate', 'MedallionArtBg', 'MedallionGlyph']) {
+        const n = btnNode.getChildByName(old);
+        if (n) n.active = false;
+      }
+      let ring = btnNode.getChildByName('PackSubRing');
+      if (!ring) { ring = new Node('PackSubRing'); ring.layer = btnNode.layer; btnNode.addChild(ring); }
+      ring.setPosition(0, 14, 0);
+      setCustomSprite(ring, ART_132.ui.avatarRing, 72, 72);
+      let ic = btnNode.getChildByName('PackSubIcon');
+      if (!ic) { ic = new Node('PackSubIcon'); ic.layer = btnNode.layer; btnNode.addChild(ic); }
+      ic.setPosition(0, 14, 0);
+      setCustomSprite(ic, iconPath, 50, 50);
+      let plate = btnNode.getChildByName('PackSubPlate');
+      if (!plate) { plate = new Node('PackSubPlate'); plate.layer = btnNode.layer; btnNode.addChild(plate); }
+      plate.setPosition(0, -28, 0);
+      setSlicedSprite(plate, ART_132.ui.bannerScroll, 110, 32);
+      const lbl = btnNode.getChildByName(`${btnNode.name}Text`)?.getComponent(Label)
+        ?? btnNode.children.find(c => c !== ring && c !== ic && c !== plate && c.getComponent(Label))?.getComponent(Label)
+        ?? btnNode.getComponent(Label);
+      if (lbl) {
+        lbl.string = labelText;
+        lbl.fontSize = 16;
+        lbl.color = new Color().fromHEX(PACK_COLORS.INK);
+        XianxiaFontManager.applyToLabel(lbl);
+        if (lbl.node !== btnNode) {
+          lbl.node.setPosition(0, -28, 0);
+          (lbl.node as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(btnNode.children.length - 1);
+        }
+      }
+    };
+
+    styleSubIcon(this.encounterButton?.node, ART_132.beastsEvents.evtBaoxiang, '秘境探索', -120);
+    styleSubIcon(this.padButton?.node, ART_132.beastsEvents.evtLeijie, '垫刀', 120);
   }
 
   onClickHunt(): void { GameApp.instance?.engine.huntBeast(); }
@@ -302,11 +333,9 @@ export class ExploreView extends Component {
         x: tx,
         y: 382,
         w: 122,
-        h: 42,
+        h: 44,
         fontSize: 17,
-        fillHex: active ? '#2B6E6E' : '#FAF5E8',
-        borderHex: active ? '#D6B06C' : '#D0BEA0',
-        textHex: active ? '#FAF6EC' : THEME_COLORS.INK_PRIMARY,
+        variant: active ? 'celadon' : 'banner',
         onClick: () => {
           GuqinAudio.playGuqin(idx);
           this.selectedTier = t.tier;
@@ -329,30 +358,26 @@ export class ExploreView extends Component {
       w: 440,
       h: 28,
       fontSize: 17,
-      colorHex: THEME_COLORS.INK_PRIMARY,
+      colorHex: PACK_COLORS.INK,
     });
     if (totalPages > 1) {
       createPillButton(this.listLayer, 'BtnBeastPrev', '上页', {
         x: 204,
         y: 326,
-        w: 76,
-        h: 32,
+        w: 78,
+        h: 34,
         fontSize: 15,
-        fillHex: '#F3EBD8',
-        borderHex: '#C6A468',
-        textHex: THEME_COLORS.INK_PRIMARY,
+        variant: 'banner',
         enabled: this.page > 0,
         onClick: () => { this.page--; this.renderBeastList(); },
       });
       createPillButton(this.listLayer, 'BtnBeastNext', '下页', {
         x: 292,
         y: 326,
-        w: 76,
-        h: 32,
+        w: 78,
+        h: 34,
         fontSize: 15,
-        fillHex: '#F3EBD8',
-        borderHex: '#C6A468',
-        textHex: THEME_COLORS.INK_PRIMARY,
+        variant: 'banner',
         enabled: this.page < totalPages - 1,
         onClick: () => { this.page++; this.renderBeastList(); },
       });
@@ -367,36 +392,20 @@ export class ExploreView extends Component {
 
       const card = new Node(`BeastCard_${beast.id}`);
       card.layer = this.listLayer!.layer;
-      card.addComponent(UITransform).setContentSize(684, 130);
       card.setPosition(0, cy, 0);
-      drawCardBox(card.addComponent(Graphics), 684, 130, {
-        radius: 15,
-        fillHex: beast.boss ? '#FDF6E7' : '#FFFDF7',
-        fillAlpha: 244,
-        borderHex: beast.boss ? '#C68B3A' : (canBeat ? '#B5CFC5' : '#D5C5AA'),
-        lineWidth: beast.boss ? 2.0 : 1.4,
-      });
+      setSlicedSprite(card, ART_132.ui.bannerScroll, 684, 130);
       this.listLayer!.addChild(card);
 
-      // 左侧真实水墨妖兽立绘圆框
       const frame = new Node('BeastFrame');
       frame.layer = card.layer;
-      frame.addComponent(UITransform).setContentSize(102, 102);
       frame.setPosition(-276, 0, 0);
-      const fg = frame.addComponent(Graphics);
-      fg.fillColor = new Color(244, 238, 224, 235);
-      fg.circle(0, 0, 48);
-      fg.fill();
-      fg.strokeColor = beast.boss ? new Color(198, 139, 58, 225) : new Color(192, 174, 140, 185);
-      fg.lineWidth = 1.6;
-      fg.circle(0, 0, 48);
-      fg.stroke();
+      setSlicedSprite(frame, getTierFrameSprite(beast.boss ? 6 : beast.tier * 2), 100, 100);
       card.addChild(frame);
 
       const portrait = new Node('BeastSprite');
       portrait.layer = card.layer;
       portrait.setPosition(-276, 0, 0);
-      setCustomSprite(portrait, resolveItemSpritePath(beast.id), 92, 92);
+      setCustomSprite(portrait, resolveItemSpritePath(beast.id), 82, 82);
       card.addChild(portrait);
 
       createLabelNode(card, 'Name', `${beast.name}${beast.boss ? '  [首领]' : ''}`, {
@@ -405,7 +414,7 @@ export class ExploreView extends Component {
         w: 360,
         h: 30,
         fontSize: 21,
-        colorHex: beast.boss ? THEME_COLORS.CINNABAR : THEME_COLORS.INK_PRIMARY,
+        colorHex: beast.boss ? PACK_COLORS.CINNABAR : PACK_COLORS.INK,
       });
       createLabelNode(card, 'Pow', `需求战力：${GameEngine.formatNumber(beast.power)}（${canBeat ? '可斩杀' : '战力不足'}）`, {
         x: -34,
@@ -413,7 +422,7 @@ export class ExploreView extends Component {
         w: 360,
         h: 24,
         fontSize: 15,
-        colorHex: canBeat ? THEME_COLORS.JADE : THEME_COLORS.CINNABAR,
+        colorHex: canBeat ? PACK_COLORS.CELADON : PACK_COLORS.CINNABAR,
       });
       createLabelNode(card, 'Drop', `掉落：${dropName} · 妖兽卵${bossExtra}`, {
         x: -34,
@@ -421,17 +430,16 @@ export class ExploreView extends Component {
         w: 370,
         h: 24,
         fontSize: 14,
-        colorHex: THEME_COLORS.INK_SECONDARY,
+        colorHex: PACK_COLORS.INK_SUB,
       });
 
       createPillButton(card, 'BtnFight', canBeat ? '御剑斩妖' : (canUnderdog ? '越级挑战' : '战力不足'), {
         x: 248,
         y: 0,
-        w: 146,
+        w: 148,
         h: 48,
         fontSize: 18,
-        fillHex: beast.boss ? '#A62D26' : (canBeat ? '#2B6E6E' : '#8C5E1F'),
-        borderHex: '#DFB66E',
+        variant: beast.boss || !canBeat ? 'cinnabar' : 'celadon',
         enabled: canUnderdog && !engine.state.zuo,
         onClick: () => this.startFightBeast(beast),
       });

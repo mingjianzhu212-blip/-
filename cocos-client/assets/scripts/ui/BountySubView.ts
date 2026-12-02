@@ -1,21 +1,23 @@
-import { _decorator, Component, Graphics, Label, Node, UITransform } from 'cc';
+import { _decorator, Component, Label, Node, UITransform } from 'cc';
 import { TOWN_BOUNTIES } from '../data/GameConfigs';
-import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
+import { ART_132 } from './ArtRegistry';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
 import {
+  PACK_COLORS,
   buildSubPageShell,
   clearChildren,
   createLabelNode,
   createPillButton,
-  drawCardBox,
   setCustomSprite,
+  setSlicedSprite,
+  setSubOverlayOpen,
 } from './SubViewKit';
 
 const { ccclass } = _decorator;
 
-/** 除妖悬赏榜与松风茶肆可视化子页面。 */
+/** 除妖悬赏榜与松风茶肆可视化子页面（全部采用新版 132 资产九宫格与图标，严禁 Graphics 画框）。 */
 @ccclass('BountySubView')
 export class BountySubView extends Component {
   private static active: BountySubView | null = null;
@@ -28,7 +30,7 @@ export class BountySubView extends Component {
   private bodyRoot: Node | null = null;
 
   public static open(parentNode: Node): void {
-    if (typeof UITransform !== 'function' || typeof Graphics !== 'function') return;
+    if (typeof UITransform !== 'function') return;
     if (!this.active || !this.active.isValid) {
       const host = new Node('BountySubViewHost');
       host.layer = parentNode.layer;
@@ -37,6 +39,7 @@ export class BountySubView extends Component {
     }
     const inst = this.active;
     inst.node.active = true;
+    setSubOverlayOpen('bounty', true);
     (inst.node as unknown as { setSiblingIndex?: (i: number) => void }).setSiblingIndex?.(
       Math.max(0, (inst.node.parent?.children.length ?? 1) - 1),
     );
@@ -47,6 +50,7 @@ export class BountySubView extends Component {
   }
 
   public close(): void {
+    setSubOverlayOpen('bounty', false);
     this.node.active = false;
   }
 
@@ -81,46 +85,40 @@ export class BountySubView extends Component {
       const cy = 286 - idx * 144;
       const card = new Node(`BountyCard_${idx}`);
       card.layer = this.bodyRoot!.layer;
-      card.addComponent(UITransform).setContentSize(674, 124);
       card.setPosition(0, cy, 0);
-      drawCardBox(card.addComponent(Graphics), 674, 124, {
-        radius: 15,
-        fillHex: done ? '#EFF7F4' : '#FFFDF7',
-        borderHex: done ? '#2B6E6E' : '#C6A468',
-      });
+      setSlicedSprite(card, done ? ART_132.ui.frameBlue : ART_132.ui.bannerScroll, 646, 124);
       this.bodyRoot!.addChild(card);
 
       const icon = new Node('Icon');
       icon.layer = card.layer;
-      icon.setPosition(-282, 0, 0);
-      setCustomSprite(icon, ART_MANIFEST.ui.bldArena, 64, 64);
+      icon.setPosition(-268, 0, 0);
+      setCustomSprite(icon, ART_132.beastsEvents.evtShibei, 62, 62);
       card.addChild(icon);
 
       createLabelNode(card, 'Title', b.title, {
-        x: -44,
+        x: -36,
         y: 26,
-        w: 380,
+        w: 360,
         h: 30,
-        fontSize: 21,
-        colorHex: THEME_COLORS.INK_PRIMARY,
+        fontSize: 20,
+        colorHex: PACK_COLORS.INK,
       });
       createLabelNode(card, 'Reward', `赏格：灵石 +${b.stone}  ·  青灵草 +${b.herb}`, {
-        x: -44,
+        x: -36,
         y: -18,
-        w: 380,
+        w: 360,
         h: 26,
         fontSize: 15,
-        colorHex: THEME_COLORS.GOLD,
+        colorHex: PACK_COLORS.GOLD,
       });
 
       createPillButton(card, 'BtnClaimBounty', done ? '已领赏' : '揭榜领赏', {
-        x: 242,
+        x: 230,
         y: 0,
-        w: 148,
+        w: 144,
         h: 48,
-        fontSize: 18,
-        fillHex: '#A62D26',
-        borderHex: '#DFB66E',
+        fontSize: 17,
+        variant: 'cinnabar',
         enabled: !s.zuo && !done,
         onClick: () => {
           const r = engine.claimBounty(idx);
@@ -133,44 +131,39 @@ export class BountySubView extends Component {
 
     const teaCard = new Node('TeaBonusCard');
     teaCard.layer = this.bodyRoot.layer;
-    teaCard.addComponent(UITransform).setContentSize(674, 134);
     teaCard.setPosition(0, -184, 0);
-    drawCardBox(teaCard.addComponent(Graphics), 674, 134, {
-      radius: 15,
-      fillHex: '#F9F3E4',
-      borderHex: '#C6A468',
-    });
+    setSlicedSprite(teaCard, ART_132.ui.bannerScroll, 646, 134);
     this.bodyRoot.addChild(teaCard);
 
     const teaIcon = new Node('TeaIcon');
     teaIcon.layer = teaCard.layer;
-    teaIcon.setPosition(-282, 0, 0);
-    setCustomSprite(teaIcon, ART_MANIFEST.ui.bldVault, 66, 66);
+    teaIcon.setPosition(-268, 0, 0);
+    setCustomSprite(teaIcon, ART_132.pillsHerbs.itemLinglu, 64, 64);
     teaCard.addChild(teaIcon);
 
     createLabelNode(teaCard, 'TeaTitle', '松风茶肆 · 每日清茶悟道', {
-      x: -44,
+      x: -36,
       y: 26,
-      w: 380,
+      w: 360,
       h: 30,
-      fontSize: 20,
-      colorHex: THEME_COLORS.INK_PRIMARY,
+      fontSize: 19,
+      colorHex: PACK_COLORS.INK,
     });
     createLabelNode(teaCard, 'TeaDesc', s.townTeaDrank ? '今日已饮松风清茶，道心澄明' : '免费饮一盏山泉灵茶，增进修为与道心悟性', {
-      x: -44,
+      x: -36,
       y: -18,
-      w: 390,
+      w: 370,
       h: 26,
-      fontSize: 15,
-      colorHex: THEME_COLORS.JADE,
+      fontSize: 14,
+      colorHex: PACK_COLORS.CELADON,
     });
     createPillButton(teaCard, 'BtnDrinkTea', s.townTeaDrank ? '已品茗' : '品茗悟道', {
-      x: 242,
+      x: 230,
       y: 0,
-      w: 148,
+      w: 144,
       h: 48,
-      fontSize: 18,
-      fillHex: '#2B6E6E',
+      fontSize: 17,
+      variant: 'celadon',
       enabled: !s.zuo && !s.townTeaDrank,
       onClick: () => {
         this.notice = engine.drinkTea().message;

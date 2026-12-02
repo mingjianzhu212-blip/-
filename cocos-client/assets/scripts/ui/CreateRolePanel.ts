@@ -1,10 +1,10 @@
 import { _decorator, Component, EditBox, Label, Node, ProgressBar, Sprite, Button, Color } from 'cc';
 import { CreationLogic } from '../core/CreationLogic';
-import { ART_PATHS } from '../data/AssetPaths';
 import { PathId, SexId } from '../data/GameConfigs';
 import { QUALITY_COLORS } from '../data/ThemeTokens';
+import { ART_132, sf } from './ArtRegistry';
+import { applySprite } from './AssetLoader';
 import { GameApp } from './GameApp';
-import { CocosArtLoader } from './CocosArtLoader';
 
 const { ccclass, property } = _decorator;
 const CREATE_COLORS = {
@@ -178,10 +178,10 @@ export class CreateRolePanel extends Component {
 
     this.refreshSelectionStates();
 
-    const artKey = this.logic.sex === 'f' ? ART_PATHS.ROLE_FEMALE : ART_PATHS.ROLE_MALE;
+    const artKey = this.logic.sex === 'f' ? sf(ART_132.portraits.female) : sf(ART_132.portraits.male);
     if (this.portraitSex === artKey) return;
     this.portraitSex = artKey;
-    if (this.heroSprite) void CocosArtLoader.shared.apply(this.heroSprite, artKey);
+    if (this.heroSprite) void applySprite(this.heroSprite, artKey);
   }
 
   private syncNameInput(): void {
