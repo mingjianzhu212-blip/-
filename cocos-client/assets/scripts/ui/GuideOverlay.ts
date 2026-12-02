@@ -37,12 +37,25 @@ export class GuideOverlay extends Component {
     }
     const skip = this.sceneRoot?.getChildByPath('GuideOverlayLayer/GuideBarRoot/SkipButton');
     if (skip) {
+      skip.active = false;
       const skipHandler = () => this.onClickSkip();
       skip.on(Button.EventType.CLICK, skipHandler, this);
       this.boundHandlers.push({ node: skip, handler: skipHandler });
     }
     const engine = GameApp.instance?.engine;
-    if (!engine) return;
+    if (!engine) {
+      if (this.barRoot) this.barRoot.active = false;
+      if (this.shadeBackdrop) this.shadeBackdrop.active = false;
+      if (this.highlightFrame) this.highlightFrame.active = false;
+      this.scheduleOnce?.(() => {
+        const delayed = GameApp.instance?.engine;
+        if (delayed && !this.unsub) {
+          this.unsub = delayed.bus.on('state:changed', () => this.refresh());
+          this.refresh();
+        }
+      }, 0.15);
+      return;
+    }
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
     this.refresh();
   }
@@ -61,11 +74,23 @@ export class GuideOverlay extends Component {
   }
 
   onClickBar(): void {
-    GameApp.instance?.engine.clickGuideBar();
+    const engine = GameApp.instance?.engine;
+    if (!engine) {
+      if (this.barRoot) this.barRoot.active = false;
+      if (this.shadeBackdrop) this.shadeBackdrop.active = false;
+      return;
+    }
+    engine.clickGuideBar();
   }
 
   onClickSkip(): void {
-    GameApp.instance?.engine.skipGuide();
+    const engine = GameApp.instance?.engine;
+    if (!engine) {
+      if (this.barRoot) this.barRoot.active = false;
+      if (this.shadeBackdrop) this.shadeBackdrop.active = false;
+      return;
+    }
+    engine.skipGuide();
   }
 
   update(dt: number): void {

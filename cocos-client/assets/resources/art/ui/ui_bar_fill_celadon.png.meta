@@ -1,11 +1,11 @@
 {
   "ver": "1.0.27",
   "importer": "image",
-  "imported": false,
+  "imported": true,
   "uuid": "0afe39db-ba3d-46bb-ba7f-191d6fe49b97",
   "files": [
-    ".png",
-    ".json"
+    ".json",
+    ".png"
   ],
   "subMetas": {
     "6c48a": {
@@ -26,7 +26,7 @@
         "visible": false
       },
       "ver": "1.0.22",
-      "imported": false,
+      "imported": true,
       "files": [
         ".json"
       ],
@@ -60,27 +60,65 @@
         "pivotY": 0.5,
         "meshType": 0,
         "vertices": {
-          "rawPosition": [],
-          "indexes": [],
-          "uv": [],
-          "nuv": [],
-          "minPos": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "maxPos": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
+          "rawPosition": [
+            -64,
+            -12,
+            0,
+            64,
+            -12,
+            0,
+            -64,
+            12,
+            0,
+            64,
+            12,
+            0
+          ],
+          "indexes": [
+            0,
+            1,
+            2,
+            2,
+            1,
+            3
+          ],
+          "uv": [
+            0,
+            24,
+            128,
+            24,
+            0,
+            0,
+            128,
+            0
+          ],
+          "nuv": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          "minPos": [
+            -64,
+            -12,
+            0
+          ],
+          "maxPos": [
+            64,
+            12,
+            0
+          ]
         },
         "isUuid": true,
         "imageUuidOrDatabaseUri": "0afe39db-ba3d-46bb-ba7f-191d6fe49b97@6c48a",
         "atlasUuid": ""
       },
       "ver": "1.0.12",
-      "imported": false,
+      "imported": true,
       "files": [
         ".json"
       ],
@@ -91,6 +129,6 @@
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": true,
-    "redirect": "0afe39db-ba3d-46bb-ba7f-191d6fe49b97@f9941"
+    "redirect": "0afe39db-ba3d-46bb-ba7f-191d6fe49b97@6c48a"
   }
 }

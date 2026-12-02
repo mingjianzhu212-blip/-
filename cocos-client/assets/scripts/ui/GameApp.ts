@@ -201,6 +201,8 @@ export class GameApp extends Component {
   }
 
   startNewCharacter(payload: { sex: SexId; name: string; path: PathId; fateIds: [string, string, string] }): void {
+    if (!this.saveManager) this.saveManager = GameRoot.current?.saveManager ?? new SaveManager(sys.localStorage);
+    if (!this.engine) this.engine = GameRoot.current?.engine ?? new GameEngine(createInitialState(payload));
     this.engine.state = createInitialState(payload);
     this.saveManager.save(this.engine.state);
     this.engine.bus.emit('state:changed', this.engine.state);

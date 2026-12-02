@@ -1,11 +1,11 @@
 {
   "ver": "1.0.27",
   "importer": "image",
-  "imported": false,
+  "imported": true,
   "uuid": "08cf33ec-d2d3-46c4-88d0-6f7d946db399",
   "files": [
-    ".png",
-    ".json"
+    ".json",
+    ".png"
   ],
   "subMetas": {
     "6c48a": {
@@ -26,7 +26,7 @@
         "visible": false
       },
       "ver": "1.0.22",
-      "imported": false,
+      "imported": true,
       "files": [
         ".json"
       ],
@@ -43,11 +43,11 @@
         "trimThreshold": 1,
         "rotated": false,
         "offsetX": 0,
-        "offsetY": 0,
-        "trimX": 0,
-        "trimY": 0,
-        "width": 96,
-        "height": 96,
+        "offsetY": -2,
+        "trimX": 23,
+        "trimY": 11,
+        "width": 50,
+        "height": 78,
         "rawWidth": 96,
         "rawHeight": 96,
         "borderTop": 0,
@@ -60,27 +60,65 @@
         "pivotY": 0.5,
         "meshType": 0,
         "vertices": {
-          "rawPosition": [],
-          "indexes": [],
-          "uv": [],
-          "nuv": [],
-          "minPos": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          },
-          "maxPos": {
-            "x": 0,
-            "y": 0,
-            "z": 0
-          }
+          "rawPosition": [
+            -25,
+            -39,
+            0,
+            25,
+            -39,
+            0,
+            -25,
+            39,
+            0,
+            25,
+            39,
+            0
+          ],
+          "indexes": [
+            0,
+            1,
+            2,
+            2,
+            1,
+            3
+          ],
+          "uv": [
+            23,
+            85,
+            73,
+            85,
+            23,
+            7,
+            73,
+            7
+          ],
+          "nuv": [
+            0.23958333333333334,
+            0.07291666666666667,
+            0.7604166666666666,
+            0.07291666666666667,
+            0.23958333333333334,
+            0.8854166666666666,
+            0.7604166666666666,
+            0.8854166666666666
+          ],
+          "minPos": [
+            -25,
+            -39,
+            0
+          ],
+          "maxPos": [
+            25,
+            39,
+            0
+          ]
         },
         "isUuid": true,
         "imageUuidOrDatabaseUri": "08cf33ec-d2d3-46c4-88d0-6f7d946db399@6c48a",
         "atlasUuid": ""
       },
       "ver": "1.0.12",
-      "imported": false,
+      "imported": true,
       "files": [
         ".json"
       ],
@@ -91,6 +129,6 @@
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": true,
-    "redirect": "08cf33ec-d2d3-46c4-88d0-6f7d946db399@f9941"
+    "redirect": "08cf33ec-d2d3-46c4-88d0-6f7d946db399@6c48a"
   }
 }
