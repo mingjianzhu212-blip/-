@@ -34,11 +34,11 @@ function resolveBeastArt132Path(beastId: string): string {
   const def = BEAST_BY_ID[beastId] ?? BEASTS[0];
   if (def?.boss) return ART_132.portraits.mojiao;
   const tier = Number(def?.tier ?? 1);
-  if (tier >= 5) return ART_132.portraits.linghu;
-  if (tier >= 4) return ART_132.beastsEvents.mobMojiao;
-  if (tier === 3) return ART_132.beastsEvents.mobXinmo;
-  if (tier === 2) return ART_132.beastsEvents.mobShikuilei;
-  return ART_132.beastsEvents.mobYaolang;
+  if (tier >= 5) return ART_132.portraits.mojiao;
+  if (tier >= 4) return ART_132.portraits.xinmo;
+  if (tier === 3) return ART_132.portraits.jianling;
+  if (tier === 2) return ART_132.portraits.shikuilei;
+  return ART_132.portraits.yaolang;
 }
 
 /**
@@ -123,8 +123,8 @@ export class HuntBattleStage extends Component {
     this.beastNameLabel.color = new Color().fromHEX(PACK_COLORS.INK);
     this.node.addChild(nameNode);
 
-    this.beastHpFillNode = this.createHpBar('BeastHpBar', 175, 68, 186, 16, ART_132.ui.btnCinnabar);
-    this.heroHpFillNode = this.createHpBar('HeroHpBar', -175, 86, 170, 16, ART_132.ui.btnCeladon);
+    this.beastHpFillNode = this.createHpBar('BeastHpBar', 175, 68, 186, 16, ART_132.ui.barFillCinnabar);
+    this.heroHpFillNode = this.createHpBar('HeroHpBar', -175, 86, 170, 16, ART_132.ui.barFillCeladon);
 
     // 5. 中央「斗法 / 对峙」横幅
     const vsBg = new Node('BattleVsBanner');
@@ -241,12 +241,11 @@ export class HuntBattleStage extends Component {
     if (!this.fxLayer?.isValid) return;
     const node = new Node(fromBeast ? 'BeastFx' : 'SwordFx');
     node.layer = this.fxLayer.layer;
-    const size = crit ? 66 : 52;
+    const w = crit ? 128 : 96;
+    const h = crit ? 64 : 48;
     node.setPosition(startX, yOff, 0);
-    const tex = fromBeast
-      ? ART_132.skillsArts.sklLihuo
-      : (crit ? ART_132.skillsArts.sklWanjian : ART_132.skillsArts.sklJianqizhan);
-    setCustomSprite(node, tex, size, size);
+    const tex = fromBeast ? ART_132.vfx.demonClaw : ART_132.vfx.swordSlash;
+    setCustomSprite(node, tex, w, h);
     node.addComponent(UIOpacity).opacity = 240;
     this.fxLayer.addChild(node);
     this.slashes.push({ node, t: 0, dur: 0.34, startX, endX, yOff, crit, fromBeast });
@@ -256,9 +255,9 @@ export class HuntBattleStage extends Component {
     if (!this.fxLayer?.isValid) return;
     const node = new Node('HitSparkFx');
     node.layer = this.fxLayer.layer;
-    const size = crit ? 74 : 54;
+    const size = crit ? 104 : 74;
     node.setPosition(x, y, 0);
-    setCustomSprite(node, crit ? ART_132.beastsEvents.evtLeijie : ART_132.skillsArts.sklBaguazhen, size, size);
+    setCustomSprite(node, crit ? ART_132.vfx.lightningBolt : ART_132.vfx.hitSpark, size, crit ? 156 : size);
     node.addComponent(UIOpacity).opacity = 235;
     this.fxLayer.addChild(node);
     this.sparks.push({ node, t: 0, dur: 0.34, crit });

@@ -102,7 +102,7 @@ export class ForgeSubView extends Component {
   private buildOnce(): void {
     if (this.built) return;
     this.built = true;
-    const shell = buildSubPageShell(this.node, '百炼器室 · 铸剑炉', '', () => this.close());
+    const shell = buildSubPageShell(this.node, '百炼器室 · 铸剑炉', '', () => this.close(), ART_132.scenes.qishi);
     this.titleLabel = shell.titleLabel;
     this.subLabel = shell.subLabel;
     this.noticeLabel = shell.noticeLabel;
@@ -264,19 +264,24 @@ export class ForgeSubView extends Component {
     const stage = new Node('ForgeAnvilStage');
     stage.layer = this.bodyRoot.layer;
     stage.setPosition(0, 224, 0);
-    setSlicedSprite(stage, ART_132.ui.bannerScroll, 646, 300);
+    setSlicedSprite(stage, ART_132.ui.cardPaper, 646, 300);
     this.bodyRoot.addChild(stage);
 
     const forgeBg = new Node('ForgeSceneBg');
     forgeBg.layer = stage.layer;
     forgeBg.setPosition(-196, 34, 0);
-    setCustomSprite(forgeBg, ART_132.scenes.danfang, 196, 178, '#FFFFFF', 220);
+    setCustomSprite(forgeBg, ART_132.scenes.qishi, 196, 178, '#FFFFFF', 220);
     stage.addChild(forgeBg);
 
     const forgeFrame = new Node('ForgeStageRing');
     forgeFrame.layer = stage.layer;
     forgeFrame.setPosition(-196, 34, 0);
-    setSlicedSprite(forgeFrame, ART_132.ui.frameGold, 166, 166);
+    setCustomSprite(forgeFrame, ART_132.ui.furnaceForgeBig, 152, 152);
+    const fireNode = new Node('ForgeFireVfx');
+    fireNode.layer = forgeFrame.layer;
+    fireNode.setPosition(0, -46, 0);
+    setCustomSprite(fireNode, ART_132.vfx.furnaceFire, 96, 96, '#FFFFFF', 220);
+    forgeFrame.addChild(fireNode);
     stage.addChild(forgeFrame);
 
     const selArtPath = sel
@@ -363,7 +368,7 @@ export class ForgeSubView extends Component {
         const sweetZone = new Node('HammerSweetZone');
         sweetZone.layer = stage.layer;
         sweetZone.setPosition(104, -26, 0);
-        setSlicedSprite(sweetZone, ART_132.ui.btnCeladon, 102, 22);
+        setSlicedSprite(sweetZone, ART_132.ui.barFillGold, 102, 22);
         stage.addChild(sweetZone);
 
         this.hammerCursorNode = new Node('HammerCursor');

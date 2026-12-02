@@ -16,7 +16,7 @@ export const TAB_BAR_ITEMS: ReadonlyArray<{ id: TabId; name: string; art: string
   { id: 'cave', name: '洞府', art: sf(ART_132.scenes.dongfu), icon: sf(ART_132.navBuildings.navDongfu) },
   { id: 'town', name: '城镇', art: sf(ART_132.scenes.qingxuzhen), icon: sf(ART_132.navBuildings.navChengzhen) },
   { id: 'explore', name: '历练', art: sf(ART_132.scenes.yunyuan), icon: sf(ART_132.navBuildings.navLilian) },
-  { id: 'story', name: '宗门', art: sf(ART_132.scenes.cangjingge), icon: sf(ART_132.navBuildings.bldZongmen) },
+  { id: 'story', name: '宗门', art: sf(ART_132.scenes.zongmen), icon: sf(ART_132.navBuildings.bldZongmen) },
   { id: 'role', name: '人物', art: sf(ART_132.scenes.lunhui), icon: sf(ART_132.navBuildings.navRenwu) },
 ];
 

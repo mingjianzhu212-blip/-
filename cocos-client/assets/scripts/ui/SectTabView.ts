@@ -167,7 +167,7 @@ export class SectTabView extends Component {
     this.hallBarFill = new Node('HallBarFill');
     this.hallBarFill.layer = header.layer;
     this.hallBarFill.setPosition(42, -56, 0);
-    setSlicedSprite(this.hallBarFill, ART_132.ui.btnCeladon, 200, 14);
+    setSlicedSprite(this.hallBarFill, ART_132.ui.barFillGold, 200, 14);
     header.addChild(this.hallBarFill);
 
     // 2. 六枚宗门子页签容器
@@ -527,7 +527,7 @@ export class SectTabView extends Component {
     const row = new Node('SectCardRow');
     row.layer = this.contentRoot.layer;
     row.setPosition(0, cy, 0);
-    setSlicedSprite(row, ART_132.ui.bannerScroll, 680, h);
+    setSlicedSprite(row, ART_132.ui.cardPaper, 680, h);
     this.contentRoot.addChild(row);
 
     const iconBg = new Node('IconFrame');

@@ -375,25 +375,26 @@ export class SecretRealmModal extends Component {
       node.layer = this.bodyRoot.layer;
       node.setPosition(cx, cy, 0);
 
-      let framePath: string = ART_132.ui.frameGreen;
+      let tileArt: string = ART_132.ui.tileFog;
       let tintHex = '#FFFFFF';
-      let alpha = t.revealed || isHere ? 248 : 196;
-      if (isHere) { framePath = ART_132.ui.frameGold; }
-      else if (t.revealed) {
-        if (t.cleared) { framePath = ART_132.ui.frameGreen; tintHex = '#E5DEC9'; alpha = 190; }
-        else if (t.kind === 'boss') { framePath = ART_132.ui.frameGold; tintHex = '#FFE0DC'; }
-        else if (t.kind === 'treasure') { framePath = ART_132.ui.frameGold; }
-        else if (t.kind === 'event') { framePath = ART_132.ui.framePurple; }
-        else if (t.kind === 'spring') { framePath = ART_132.ui.frameBlue; }
-        else { framePath = ART_132.ui.frameGreen; }
-      } else if (isAdj) {
-        framePath = ART_132.ui.frameBlue;
-        tintHex = '#EDE5D4';
+      let alpha = 255;
+      if (!t.revealed && !isHere) {
+        tileArt = ART_132.ui.tileFog;
+        tintHex = isAdj ? '#FFFFFF' : '#D4CCBE';
+      } else if (t.cleared) {
+        tileArt = ART_132.ui.tileEmpty;
+        alpha = 225;
+      } else if (t.kind === 'boss') {
+        tileArt = ART_132.ui.tileBoss;
+      } else if (t.kind === 'treasure') {
+        tileArt = ART_132.ui.tileTreasure;
+      } else if (t.kind === 'spring' || t.kind === 'event') {
+        tileArt = ART_132.ui.tileExit;
       } else {
-        tintHex = '#D2C9B6';
+        tileArt = ART_132.ui.tileEmpty;
       }
 
-      setSlicedSprite(node, framePath, cell, cell, tintHex, alpha);
+      setCustomSprite(node, tileArt, cell, cell, tintHex, alpha);
       node.addComponent(Button);
       node.on(Button.EventType.CLICK, () => this.onClickTile(t));
       InkMotion.bindPressScale(node);

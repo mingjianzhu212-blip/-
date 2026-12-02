@@ -58,7 +58,7 @@ export class MarketSubView extends Component {
   private buildOnce(): void {
     if (this.built) return;
     this.built = true;
-    const shell = buildSubPageShell(this.node, '清虚坊市 · 灵宝商行', '', () => this.close());
+    const shell = buildSubPageShell(this.node, '清虚坊市 · 灵宝商行', '', () => this.close(), ART_132.scenes.fangshi);
     this.titleLabel = shell.titleLabel;
     this.subLabel = shell.subLabel;
     this.noticeLabel = shell.noticeLabel;
@@ -113,7 +113,7 @@ export class MarketSubView extends Component {
       const card = new Node(`MktRow_${row.id}`);
       card.layer = this.bodyRoot!.layer;
       card.setPosition(0, cy, 0);
-      setSlicedSprite(card, ART_132.ui.bannerScroll, 646, 110, row.unlocked ? '#FFFFFF' : '#E2DBD0');
+      setSlicedSprite(card, ART_132.ui.cardPaper, 646, 110, row.unlocked ? '#FFFFFF' : '#E2DBD0');
       this.bodyRoot!.addChild(card);
 
       const frame = new Node('Frame');

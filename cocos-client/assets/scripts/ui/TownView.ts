@@ -132,10 +132,10 @@ export class TownView extends Component {
 
     const seals: SealSpec[] = [
       { key: 'tower', node: this.node.getChildByName('BtnTower'), x: 186, y: 120, icon: ART_132.navBuildings.bldZhenyaota, label: '镇妖塔' },
-      { key: 'sect', node: this.sectButton?.node ?? this.node.getChildByName('BtnSect'), x: -16, y: 138, icon: ART_132.navBuildings.bldZongmen, label: '宗门' },
-      { key: 'tea', node: this.node.getChildByName('BtnTea'), x: -112, y: -12, icon: ART_132.pillsHerbs.itemLinglu, label: '松风茶肆' },
+      { key: 'sect', node: this.sectButton?.node ?? this.node.getChildByName('BtnSect'), x: -16, y: 138, icon: ART_132.navBuildings.bldYishitang, label: '宗门' },
+      { key: 'tea', node: this.node.getChildByName('BtnTea'), x: -112, y: -12, icon: ART_132.navBuildings.bldChasi, label: '松风茶肆' },
       { key: 'gong', node: this.node.getChildByName('BtnGong'), x: -268, y: -74, icon: ART_132.navBuildings.bldCangjingge, label: '藏经阁' },
-      { key: 'bounty', node: this.bountyButton?.node ?? this.node.getChildByName('BtnBounty'), x: 222, y: -102, icon: ART_132.beastsEvents.evtShibei, label: '除妖悬赏' },
+      { key: 'bounty', node: this.bountyButton?.node ?? this.node.getChildByName('BtnBounty'), x: 222, y: -102, icon: ART_132.navBuildings.bldXuanshang, label: '除妖悬赏' },
       { key: 'market', node: this.marketButton?.node ?? this.node.getChildByName('BtnMarket'), x: 162, y: -292, icon: ART_132.navBuildings.bldFangshi, label: '清虚坊市' },
       { key: 'stele', node: this.steleButton?.node ?? this.node.getChildByName('BtnStele'), x: -158, y: -278, icon: ART_132.navBuildings.sysShirenlu, label: '问道碑' },
     ];

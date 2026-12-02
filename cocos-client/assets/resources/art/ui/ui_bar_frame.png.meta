@@ -1,11 +1,11 @@
 {
   "ver": "1.0.27",
   "importer": "image",
-  "imported": false,
+  "imported": true,
   "uuid": "e00af52f-eec3-4f96-af5d-cb2ec8e2018b",
   "files": [
-    ".png",
-    ".json"
+    ".json",
+    ".png"
   ],
   "subMetas": {
     "6c48a": {
@@ -26,7 +26,7 @@
         "visible": false
       },
       "ver": "1.0.22",
-      "imported": false,
+      "imported": true,
       "files": [
         ".json"
       ],
@@ -44,10 +44,10 @@
         "rotated": false,
         "offsetX": 0,
         "offsetY": 0,
-        "trimX": 0,
-        "trimY": 0,
-        "width": 266,
-        "height": 68,
+        "trimX": 8,
+        "trimY": 8,
+        "width": 250,
+        "height": 52,
         "rawWidth": 266,
         "rawHeight": 68,
         "borderTop": 14,
@@ -63,17 +63,17 @@
         "imageUuidOrDatabaseUri": "e00af52f-eec3-4f96-af5d-cb2ec8e2018b@6c48a",
         "vertices": {
           "rawPosition": [
-            -133.0,
-            -34.0,
+            -125,
+            -26,
             0,
-            133.0,
-            -34.0,
+            125,
+            -26,
             0,
-            -133.0,
-            34.0,
+            -125,
+            26,
             0,
-            133.0,
-            34.0,
+            125,
+            26,
             0
           ],
           "indexes": [
@@ -85,40 +85,40 @@
             3
           ],
           "uv": [
-            0,
-            68,
-            266,
-            68,
-            0,
-            0,
-            266,
-            0
+            8,
+            60,
+            258,
+            60,
+            8,
+            8,
+            258,
+            8
           ],
           "nuv": [
-            0,
-            0,
-            1,
-            0,
-            0,
-            1,
-            1,
-            1
+            0.03007518796992481,
+            0.11764705882352941,
+            0.9699248120300752,
+            0.11764705882352941,
+            0.03007518796992481,
+            0.8823529411764706,
+            0.9699248120300752,
+            0.8823529411764706
           ],
           "minPos": [
-            -133.0,
-            -34.0,
+            -125,
+            -26,
             0
           ],
           "maxPos": [
-            133.0,
-            34.0,
+            125,
+            26,
             0
           ]
         },
         "atlasUuid": ""
       },
       "ver": "1.0.12",
-      "imported": false,
+      "imported": true,
       "files": [
         ".json"
       ],

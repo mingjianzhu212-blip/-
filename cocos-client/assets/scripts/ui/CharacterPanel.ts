@@ -129,7 +129,7 @@ export class CharacterPanel extends RoleView {
       layer.addChild(heroAura);
     }
     heroAura.setPosition(-122, 86, 0);
-    setCustomSprite(heroAura, ART_132.skillsArts.sklBaguazhen, 260, 260, '#FFFFFF', 145);
+    setCustomSprite(heroAura, ART_132.vfx.taijiArray, 280, 280, '#FFFFFF', 155);
 
     const ensureBottomCard = (name: string, x: number): void => {
       let card = layer!.getChildByName(name);
@@ -139,16 +139,16 @@ export class CharacterPanel extends RoleView {
         layer!.addChild(card);
       }
       card.setPosition(x, -294, 0);
-      setSlicedSprite(card, ART_132.ui.bannerScroll, 326, 146);
+      setSlicedSprite(card, ART_132.ui.cardPaper, 326, 146);
     };
     ensureBottomCard('AptitudeBannerBg', -175);
     ensureBottomCard('FateBannerBg', 175);
 
     const slotDefs: Array<{ id: string; tag: string; icon: string; y: number; frame: string }> = [
-      { id: 'SlotBenming', tag: '本命法宝', icon: ART_132.weaponsGear.fabaoZhenpan, y: 292, frame: ART_132.ui.frameGold },
-      { id: 'SlotWeapon', tag: '神兵武器', icon: ART_132.weaponsGear.wpnFeijian, y: 162, frame: ART_132.ui.frameGold },
-      { id: 'SlotArmor', tag: '护体法宝', icon: ART_132.weaponsGear.gearDaopao, y: 32, frame: ART_132.ui.frameBlue },
-      { id: 'SlotRobe', tag: '仙衣佩饰', icon: ART_132.weaponsGear.gearYupei, y: -98, frame: ART_132.ui.framePurple },
+      { id: 'SlotBenming', tag: '本命法宝', icon: ART_132.ui.slotFabao, y: 292, frame: ART_132.ui.frameGold },
+      { id: 'SlotWeapon', tag: '神兵武器', icon: ART_132.ui.slotWeapon, y: 162, frame: ART_132.ui.frameGold },
+      { id: 'SlotArmor', tag: '护体法宝', icon: ART_132.ui.slotArmor, y: 32, frame: ART_132.ui.frameBlue },
+      { id: 'SlotRobe', tag: '仙衣佩饰', icon: ART_132.ui.slotAccessory, y: -98, frame: ART_132.ui.framePurple },
     ];
     this.gearLabels = [];
     slotDefs.forEach((slot, idx) => {

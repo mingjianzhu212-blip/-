@@ -59,7 +59,7 @@ export class LibrarySubView extends Component {
   private buildOnce(): void {
     if (this.built) return;
     this.built = true;
-    const shell = buildSubPageShell(this.node, '清虚藏经阁 · 功法悟道', '', () => this.close());
+    const shell = buildSubPageShell(this.node, '清虚藏经阁 · 功法悟道', '', () => this.close(), ART_132.scenes.cangjingge);
     this.titleLabel = shell.titleLabel;
     this.subLabel = shell.subLabel;
     this.noticeLabel = shell.noticeLabel;
@@ -104,7 +104,7 @@ export class LibrarySubView extends Component {
       const row = new Node(`GongCard_${g.id}`);
       row.layer = this.bodyRoot!.layer;
       row.setPosition(0, cy, 0);
-      setSlicedSprite(row, ART_132.ui.bannerScroll, 646, 100, unlocked ? '#FFFFFF' : '#DFD8CA');
+      setSlicedSprite(row, ART_132.ui.cardPaper, 646, 100, unlocked ? '#FFFFFF' : '#DFD8CA');
       this.bodyRoot!.addChild(row);
 
       const frame = new Node('Frame');
@@ -182,7 +182,7 @@ export class LibrarySubView extends Component {
       const row = new Node(`WuCard_${w.id}`);
       row.layer = this.bodyRoot!.layer;
       row.setPosition(0, cy, 0);
-      setSlicedSprite(row, ART_132.ui.bannerScroll, 646, 100);
+      setSlicedSprite(row, ART_132.ui.cardPaper, 646, 100);
       this.bodyRoot!.addChild(row);
 
       const frame = new Node('Frame');

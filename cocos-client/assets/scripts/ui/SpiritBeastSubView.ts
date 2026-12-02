@@ -61,7 +61,7 @@ export class SpiritBeastSubView extends Component {
   private buildOnce(): void {
     if (this.built) return;
     this.built = true;
-    const shell = buildSubPageShell(this.node, '御兽灵苑 · 护道灵兽', '', () => this.close());
+    const shell = buildSubPageShell(this.node, '御兽灵苑 · 护道灵兽', '', () => this.close(), ART_132.scenes.lingshou);
     this.titleLabel = shell.titleLabel;
     this.subLabel = shell.subLabel;
     this.noticeLabel = shell.noticeLabel;
@@ -89,7 +89,7 @@ export class SpiritBeastSubView extends Component {
     const stage = new Node('BeastMainStage');
     stage.layer = this.bodyRoot.layer;
     stage.setPosition(0, 248, 0);
-    setSlicedSprite(stage, ART_132.ui.bannerScroll, 646, 332);
+    setSlicedSprite(stage, ART_132.ui.cardPaper, 646, 332);
     this.bodyRoot.addChild(stage);
 
     const curPet = pets[this.selectedPetIdx];
@@ -108,7 +108,14 @@ export class SpiritBeastSubView extends Component {
       const spriteNode = new Node('PetPortrait');
       spriteNode.layer = stage.layer;
       spriteNode.setPosition(-194, 12, 0);
-      const art = curPet.bid.includes('fox') ? ART_132.portraits.linghu : resolveItemSpritePath(curPet.bid);
+      const bid = curPet.bid.toLowerCase();
+      const art = (bid.includes('tortoise') || bid.includes('xuangui') || bid.includes('turtle'))
+        ? ART_132.portraits.xuangui
+        : (bid.includes('crane') || bid.includes('phoenix') || bid.includes('qingluan') || bid.includes('bird') || bid.includes('eagle'))
+          ? ART_132.portraits.qingluan
+          : (bid.includes('tiger') || bid.includes('baihu') || bid.includes('lion') || bid.includes('wolf') || bid.includes('leopard'))
+            ? ART_132.portraits.baihu
+            : ART_132.portraits.linghu;
       setCustomSprite(spriteNode, art, 162, 184);
       stage.addChild(spriteNode);
 
@@ -296,7 +303,7 @@ export class SpiritBeastSubView extends Component {
       const box = new Node('EmptyEggBox');
       box.layer = this.bodyRoot.layer;
       box.setPosition(0, -250, 0);
-      setSlicedSprite(box, ART_132.ui.bannerScroll, 646, 118);
+      setSlicedSprite(box, ART_132.ui.cardPaper, 646, 118);
       this.bodyRoot.addChild(box);
       createLabelNode(box, 'Hint', '暂无待孵化灵兽卵\n提示：在「宗门 → 宝库」可兑换镇宗灵兽卵，或在「历练」斩妖掉落。', {
         w: 600,
@@ -311,7 +318,7 @@ export class SpiritBeastSubView extends Component {
         const row = new Node(`EggRow_${idx}`);
         row.layer = this.bodyRoot!.layer;
         row.setPosition(0, cy, 0);
-        setSlicedSprite(row, ART_132.ui.bannerScroll, 646, 72);
+        setSlicedSprite(row, ART_132.ui.cardPaper, 646, 72);
         this.bodyRoot!.addChild(row);
 
         const icon = new Node('EggIcon');

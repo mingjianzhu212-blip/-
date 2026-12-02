@@ -103,7 +103,7 @@ export class AlchemySubView extends Component {
   private buildOnce(): void {
     if (this.built) return;
     this.built = true;
-    const shell = buildSubPageShell(this.node, '清虚丹房 · 炼丹炉', '', () => this.close());
+    const shell = buildSubPageShell(this.node, '清虚丹房 · 炼丹炉', '', () => this.close(), ART_132.scenes.danfang);
     this.titleLabel = shell.titleLabel;
     this.subLabel = shell.subLabel;
     this.noticeLabel = shell.noticeLabel;
@@ -245,7 +245,7 @@ export class AlchemySubView extends Component {
     const stage = new Node('AlchemyFurnaceStage');
     stage.layer = this.bodyRoot.layer;
     stage.setPosition(0, 224, 0);
-    setSlicedSprite(stage, ART_132.ui.bannerScroll, 646, 300);
+    setSlicedSprite(stage, ART_132.ui.cardPaper, 646, 300);
     this.bodyRoot.addChild(stage);
 
     const danBg = new Node('DanStageSceneBg');
@@ -263,7 +263,12 @@ export class AlchemySubView extends Component {
     this.furnaceNode = new Node('FurnaceSprite');
     this.furnaceNode.layer = this.bodyRoot.layer;
     this.furnaceNode.setPosition(-196, 260, 0);
-    setCustomSprite(this.furnaceNode, ART_132.weaponsGear.fabaoDanlu, 118, 118);
+    setCustomSprite(this.furnaceNode, ART_132.ui.furnaceAlchemyBig, 152, 152);
+    const fireNode = new Node('FurnaceFireVfx');
+    fireNode.layer = this.furnaceNode.layer;
+    fireNode.setPosition(0, -46, 0);
+    setCustomSprite(fireNode, ART_132.vfx.furnaceFire, 96, 96, '#FFFFFF', 220);
+    this.furnaceNode.addChild(fireNode);
     this.bodyRoot.addChild(this.furnaceNode);
 
     if (sel) {
@@ -350,13 +355,13 @@ export class AlchemySubView extends Component {
         const sweetZone = new Node('SweetZoneMarker');
         sweetZone.layer = stage.layer;
         sweetZone.setPosition(104 + 360 * 0.05, -26, 0);
-        setSlicedSprite(sweetZone, ART_132.ui.btnCeladon, 122, 22);
+        setSlicedSprite(sweetZone, ART_132.ui.barFillCeladon, 122, 22);
         stage.addChild(sweetZone);
 
         this.miniCursorNode = new Node('MiniFireCursor');
         this.miniCursorNode.layer = stage.layer;
         this.miniCursorNode.setPosition(104, -26, 0);
-        setCustomSprite(this.miniCursorNode, ART_132.skillsArts.sklDanhuo, 36, 36);
+        setCustomSprite(this.miniCursorNode, ART_132.vfx.furnaceFire, 42, 42);
         stage.addChild(this.miniCursorNode);
         this.updateMiniCursor();
 

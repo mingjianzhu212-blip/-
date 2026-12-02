@@ -186,7 +186,7 @@ export class CaveView extends Component {
       this.node.addChild(node);
       node.addComponent(Button);
     }
-    this.applyPackDockIcon(node, ART_132.beastsEvents.evtShibei, '日课·道途');
+    this.applyPackDockIcon(node, ART_132.navBuildings.bldRikao, '日课·道途');
     let badge = node.getChildByName('DailyBadge');
     if (!badge) {
       badge = new Node('DailyBadge');
@@ -401,20 +401,29 @@ export class CaveView extends Component {
     const s = engine.state;
     if (this.heroPortrait && this.portraitSex !== s.sex) {
       this.portraitSex = s.sex;
-      const key = s.sex === 'f' ? sf(ART_132.portraits.female) : sf(ART_132.portraits.male);
+      const key = s.sex === 'f' ? sf(ART_132.portraits.femaleSit) : sf(ART_132.portraits.maleSit);
       void applySprite(this.heroPortrait, key);
     }
     const ratio = Math.min(1, s.exp / s.need);
     const full = s.exp >= s.need;
 
     if (this.dantianRingFill) {
-      // 保留数据同步兼容单测，同时隐藏旧版裁边粗环贴图，由 CaveAuraVFX 精致矢量圆弧呈现
+      if (!this.dantianRingFill.spriteFrame) {
+        void applySprite(this.dantianRingFill, sf(ART_132.ui.dantianFill));
+      }
+      this.dantianRingFill.node.setPosition(0, 148, 0);
+      this.dantianRingFill.node.getComponent(UITransform)?.setContentSize(304, 304);
       this.dantianRingFill.type = Sprite.Type.FILLED;
       this.dantianRingFill.fillType = Sprite.FillType.RADIAL;
       this.dantianRingFill.fillRange = ratio;
-      this.dantianRingFill.color = new Color(255, 255, 255, 0);
+      this.dantianRingFill.color = new Color(255, 255, 255, 235);
       const ringBg = this.node.getChildByName('DantianRingBg')?.getComponent(Sprite);
-      if (ringBg) ringBg.color = new Color(255, 255, 255, 0);
+      if (ringBg) {
+        if (!ringBg.spriteFrame) void applySprite(ringBg, sf(ART_132.ui.dantianRing));
+        ringBg.node.setPosition(0, 148, 0);
+        ringBg.node.getComponent(UITransform)?.setContentSize(304, 304);
+        ringBg.color = new Color(255, 255, 255, 210);
+      }
     }
     if (this.dantianStatusLabel) {
       const pct = Math.floor(ratio * 100);

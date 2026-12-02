@@ -57,7 +57,7 @@ export class SpiritFieldSubView extends Component {
   private buildOnce(): void {
     if (this.built) return;
     this.built = true;
-    const shell = buildSubPageShell(this.node, '百草灵园 · 灵田药圃', '', () => this.close());
+    const shell = buildSubPageShell(this.node, '百草灵园 · 灵田药圃', '', () => this.close(), ART_132.scenes.lingtian);
     this.titleLabel = shell.titleLabel;
     this.subLabel = shell.subLabel;
     this.noticeLabel = shell.noticeLabel;
@@ -84,7 +84,7 @@ export class SpiritFieldSubView extends Component {
     const topBanner = new Node('FieldTopBanner');
     topBanner.layer = this.bodyRoot.layer;
     topBanner.setPosition(0, 366, 0);
-    setSlicedSprite(topBanner, ART_132.ui.bannerScroll, 646, 92);
+    setSlicedSprite(topBanner, ART_132.ui.cardPaper, 646, 92);
     this.bodyRoot.addChild(topBanner);
 
     const iconTop = new Node('FieldTopIcon');
@@ -144,7 +144,7 @@ export class SpiritFieldSubView extends Component {
       const card = new Node(`PlotCard_${i}`);
       card.layer = this.bodyRoot.layer;
       card.setPosition(px, 144, 0);
-      setSlicedSprite(card, stateVal === 1 ? ART_132.ui.frameBlue : ART_132.ui.frameGreen, 204, 310);
+      setSlicedSprite(card, ART_132.ui.cardPaper, 204, 310);
       card.addComponent(Button);
       card.on(Button.EventType.CLICK, () => {
         GuqinAudio.playWoodblock();
@@ -157,7 +157,14 @@ export class SpiritFieldSubView extends Component {
       const bgImg = new Node('FieldBg');
       bgImg.layer = card.layer;
       bgImg.setPosition(0, 24, 0);
-      setCustomSprite(bgImg, ART_132.scenes.lingtian, 144, 134, '#FFFFFF', 180);
+      const plotArt = stateVal < 0
+        ? ART_132.ui.plotLocked
+        : stateVal === 0
+          ? ART_132.ui.plotEmpty
+          : stateVal === 1
+            ? ART_132.ui.plotReady
+            : ART_132.ui.plotGrowing;
+      setCustomSprite(bgImg, plotArt, 176, 114);
       card.addChild(bgImg);
 
       createLabelNode(card, 'PlotTitle', plotNames[i], {
@@ -171,7 +178,8 @@ export class SpiritFieldSubView extends Component {
       const herbIcon = new Node('PlotSprite');
       herbIcon.layer = card.layer;
       herbIcon.setPosition(0, 26, 0);
-      setCustomSprite(herbIcon, stateVal === 1 ? ART_132.pillsHerbs.herbLingzhi : ART_132.navBuildings.bldLingtian, 82, 82);
+      herbIcon.active = stateVal === 1;
+      setCustomSprite(herbIcon, ART_132.pillsHerbs.herbLingzhi, 54, 54);
       card.addChild(herbIcon);
 
       createLabelNode(card, 'PlotState', stateVal === 1 ? '青灵草已成熟（+2）' : '灵土闲置 · 可播种', {
@@ -206,7 +214,7 @@ export class SpiritFieldSubView extends Component {
       const row = new Node(`FacRow_${f.id}`);
       row.layer = this.bodyRoot!.layer;
       row.setPosition(0, cy, 0);
-      setSlicedSprite(row, ART_132.ui.bannerScroll, 646, 102);
+      setSlicedSprite(row, ART_132.ui.cardPaper, 646, 102);
       this.bodyRoot!.addChild(row);
 
       const icon = new Node('Icon');

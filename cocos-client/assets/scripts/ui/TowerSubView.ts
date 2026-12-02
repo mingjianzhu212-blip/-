@@ -70,7 +70,7 @@ export class TowerSubView extends Component {
   private buildOnce(): void {
     if (this.built) return;
     this.built = true;
-    const shell = buildSubPageShell(this.node, '九霄镇妖塔', '', () => this.close());
+    const shell = buildSubPageShell(this.node, '九霄镇妖塔', '', () => this.close(), ART_132.scenes.zhenyaota);
     this.titleLabel = shell.titleLabel;
     this.subLabel = shell.subLabel;
     this.noticeLabel = shell.noticeLabel;
@@ -100,7 +100,7 @@ export class TowerSubView extends Component {
     const card = new Node('TowerPreviewCard');
     card.layer = this.bodyRoot.layer;
     card.setPosition(0, 264, 0);
-    setSlicedSprite(card, ART_132.ui.bannerScroll, 646, 300);
+    setSlicedSprite(card, ART_132.ui.cardPaper, 646, 300);
     this.bodyRoot.addChild(card);
 
     const towerScene = new Node('TowerSceneThumb');
@@ -118,7 +118,15 @@ export class TowerSubView extends Component {
     const guardianSp = new Node('GuardianSprite');
     guardianSp.layer = card.layer;
     guardianSp.setPosition(-196, 12, 0);
-    const guardianArt = nextFloor % 10 === 0 ? ART_132.portraits.mojiao : resolveItemSpritePath(guardian.id);
+    const guardianArt = nextFloor % 10 === 0
+      ? ART_132.portraits.mojiao
+      : nextFloor % 5 === 0
+        ? ART_132.portraits.xinmo
+        : nextFloor % 3 === 0
+          ? ART_132.portraits.jianling
+          : nextFloor % 2 === 0
+            ? ART_132.portraits.shikuilei
+            : ART_132.portraits.yaolang;
     setCustomSprite(guardianSp, guardianArt, 142, 148);
     card.addChild(guardianSp);
 

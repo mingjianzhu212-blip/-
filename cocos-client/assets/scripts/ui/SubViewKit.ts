@@ -40,8 +40,8 @@ export function resolveItemSpritePath(itemIdOrKey: string): string {
   if (key === 'dan1' || key === 'dan_juqi') return sf(ART_132.pillsHerbs.pillJuling);
   if (key === 'dan2' || key === 'dan2_core' || key === 'dan2_alt') return sf(ART_132.pillsHerbs.pillZhuji);
   if (key === 'dan3' || key === 'dan3_alt') return sf(ART_132.pillsHerbs.pillPojing);
-  if (key === 'dan4' || key === 'dan4_alt') return sf(ART_132.pillsHerbs.pillNingshen);
-  if (key === 'dan5' || key === 'dan5_alt' || key === 'dan_jindan' || key === 'dan_kunpeng') return sf(ART_132.pillsHerbs.pillJiuzhuan);
+  if (key === 'dan4' || key === 'dan4_alt') return sf(ART_132.pillsHerbs.pillHuashen);
+  if (key === 'dan5' || key === 'dan5_alt' || key === 'dan_jindan' || key === 'dan_kunpeng') return sf(ART_132.pillsHerbs.pillDujie);
   if (key.startsWith('jl')) return sf(ART_132.pillsHerbs.pillJuling);
   if (key.startsWith('ct')) return sf(ART_132.pillsHerbs.pillHuichun);
   if (key.startsWith('fc')) return sf(ART_132.pillsHerbs.pillNingshen);
@@ -49,16 +49,16 @@ export function resolveItemSpritePath(itemIdOrKey: string): string {
 
   if (key === 'herb') return sf(ART_132.pillsHerbs.herbLingzhi);
   if (key === 'herb100') return sf(ART_132.pillsHerbs.herbXuanshen);
-  if (key === 'herb10000') return sf(ART_132.pillsHerbs.herbXuelian);
+  if (key === 'herb10000') return sf(ART_132.pillsHerbs.herbWudaocha);
   if (key === 'stone') return sf(ART_132.pillsHerbs.matLingshi);
   if (key === 'ore') return sf(ART_132.pillsHerbs.matXianyu);
-  if (key === 'insight_dew') return sf(ART_132.pillsHerbs.itemLinglu);
-  if (key === 'mat_core' || key === 'boss_core') return sf(ART_132.pillsHerbs.pillLingshou);
+  if (key === 'insight_dew') return sf(ART_132.pillsHerbs.herbWudaocha);
+  if (key === 'mat_core' || key === 'boss_core' || key === 'boss_heart') return sf(ART_132.pillsHerbs.matYaodan);
   if (key === 'mat_bone' || key === 'mat_feather' || key === 'boss_feather') return sf(ART_132.pillsHerbs.herbZhuguo);
   if (key === 'mat_eye' || key === 'boss_pearl') return sf(ART_132.pillsHerbs.herbQinglian);
-  if (key === 'boss_heart' || key === 'mat_marrow') return sf(ART_132.pillsHerbs.itemYaoping);
+  if (key === 'mat_marrow') return sf(ART_132.pillsHerbs.itemYaoping);
 
-  // 2. 法宝与装备（16 张）
+  // 2. 法宝与装备（18 张）
   if (key === 'eq_qingfeng' || key === 'wp1') return sf(ART_132.weaponsGear.wpnQingfeng);
   if (key === 'eq_chixiao' || key === 'wp2' || key === 'eq_jiaoji') return sf(ART_132.weaponsGear.wpnFeijian);
   if (key === 'wp3' || key === 'wp4' || key === 'eq_yinglong') return sf(ART_132.weaponsGear.wpnZhongjian);
@@ -68,8 +68,8 @@ export function resolveItemSpritePath(itemIdOrKey: string): string {
   if (key === 'eq_lingzhu') return sf(ART_132.weaponsGear.fabaoZhenpan);
   if (key.startsWith('lq')) return sf(ART_132.weaponsGear.wpnFeijian);
   if (key.startsWith('bg')) return sf(ART_132.weaponsGear.wpnZhongjian);
-  if (key.startsWith('brk')) return sf(ART_132.weaponsGear.fabaoFayin);
-  if (key.startsWith('cai')) return sf(ART_132.weaponsGear.fabaoGuqin);
+  if (key.startsWith('brk')) return sf(ART_132.weaponsGear.fabaoFantianyin);
+  if (key.startsWith('cai')) return sf(ART_132.weaponsGear.fabaoHulu);
   if (key.startsWith('soul_')) return sf(ART_132.weaponsGear.fabaoLingfan);
   if (key.startsWith('eq_') || key.startsWith('wp')) return sf(ART_132.weaponsGear.wpnQingfeng);
 
@@ -231,13 +231,14 @@ export function buildSubPageShell(
   title: string,
   subtitle: string,
   onClose: () => void,
+  backdropScene: string = ART_132.scenes.yunyuan,
 ): { panel: Node; titleLabel: Label; subLabel: Label; noticeLabel: Label; bodyRoot: Node } {
   const rootUi = host.getComponent(UITransform) ?? host.addComponent(UITransform);
   rootUi.setContentSize(750, 1334);
 
   const mask = new Node('SubMask');
   mask.layer = host.layer;
-  setCustomSprite(mask, ART_132.scenes.yunyuan, 750, 1500, '#2A2F36', 215);
+  setCustomSprite(mask, backdropScene, 750, 1500, '#44484E', 225);
   mask.addComponent(Button);
   host.addChild(mask);
 
@@ -249,12 +250,12 @@ export function buildSubPageShell(
 
   const headerBand = new Node('HeaderBand');
   headerBand.layer = panel.layer;
-  headerBand.setPosition(-42, 470, 0);
-  setSlicedSprite(headerBand, ART_132.ui.headerCloud, 520, 96);
+  headerBand.setPosition(-28, 470, 0);
+  setSlicedSprite(headerBand, ART_132.ui.headerCloud, 532, 96);
   panel.addChild(headerBand);
 
   const titleLabel = createLabelNode(panel, 'TitleLabel', title, {
-    x: -42,
+    x: -28,
     y: 486,
     w: 470,
     h: 36,
@@ -262,7 +263,7 @@ export function buildSubPageShell(
     colorHex: PACK_COLORS.WHITE_INK,
   });
   const subLabel = createLabelNode(panel, 'SubLabel', subtitle, {
-    x: -42,
+    x: -28,
     y: 448,
     w: 490,
     h: 24,
@@ -270,18 +271,17 @@ export function buildSubPageShell(
     colorHex: '#E6D6B8',
   });
 
-  createPillButton(panel, 'BtnSubBack', '返回', {
-    x: 274,
-    y: 470,
-    w: 110,
-    h: 48,
-    fontSize: 18,
-    variant: 'cinnabar',
-    onClick: () => {
-      GuqinAudio.playScroll();
-      onClose();
-    },
+  const closeNode = new Node('BtnSubBack');
+  closeNode.layer = panel.layer;
+  closeNode.setPosition(286, 470, 0);
+  setCustomSprite(closeNode, ART_132.ui.btnClose, 64, 64);
+  closeNode.addComponent(Button);
+  closeNode.on(Button.EventType.CLICK, () => {
+    GuqinAudio.playScroll();
+    onClose();
   });
+  InkMotion.bindPressScale(closeNode);
+  panel.addChild(closeNode);
 
   const bodyRoot = new Node('SubBodyRoot');
   bodyRoot.layer = panel.layer;

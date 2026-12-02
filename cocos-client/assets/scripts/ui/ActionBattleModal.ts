@@ -243,7 +243,7 @@ export class ActionBattleModal extends Component {
     this.bossHpFill = new Node('BossHpFill');
     this.bossHpFill.layer = topBar.layer;
     this.bossHpFill.setPosition(-74, -12, 0);
-    setSlicedSprite(this.bossHpFill, ART_132.ui.btnCinnabar, 404, 14);
+    setSlicedSprite(this.bossHpFill, ART_132.ui.barFillCinnabar, 404, 14);
     topBar.addChild(this.bossHpFill);
 
     this.bossHpText = createLabelNode(topBar, 'BossHpText', '100%', {
@@ -311,7 +311,7 @@ export class ActionBattleModal extends Component {
     this.heroAuraNode = new Node('HeroAura');
     this.heroAuraNode.layer = arena.layer;
     this.heroAuraNode.setPosition(0, -210, 0);
-    setCustomSprite(this.heroAuraNode, ART_132.skillsArts.sklBaguazhen, 96, 96, '#FFFFFF', 180);
+    setCustomSprite(this.heroAuraNode, ART_132.vfx.taijiArray, 118, 118, '#FFFFFF', 190);
     arena.addChild(this.heroAuraNode);
 
     this.heroNode = new Node('HeroActor');
@@ -354,7 +354,7 @@ export class ActionBattleModal extends Component {
     this.heroHpFill = new Node('HeroHpFill');
     this.heroHpFill.layer = ctrl.layer;
     this.heroHpFill.setPosition(-182, 22, 0);
-    setSlicedSprite(this.heroHpFill, ART_132.ui.btnCeladon, 268, 12);
+    setSlicedSprite(this.heroHpFill, ART_132.ui.barFillCeladon, 268, 12);
     ctrl.addChild(this.heroHpFill);
 
     this.heroHpText = createLabelNode(ctrl, 'HeroHpTxt', '气血 100%', {
@@ -375,7 +375,7 @@ export class ActionBattleModal extends Component {
     this.intentFill = new Node('IntentFill');
     this.intentFill.layer = ctrl.layer;
     this.intentFill.setPosition(-182, -38, 0);
-    setSlicedSprite(this.intentFill, ART_132.ui.btnCinnabar, 100, 10);
+    setSlicedSprite(this.intentFill, ART_132.ui.barFillGold, 100, 10);
     ctrl.addChild(this.intentFill);
 
     createLabelNode(ctrl, 'IntentLabel', '剑意槽（满 100% 可清屏万剑归宗）', {
@@ -490,7 +490,11 @@ export class ActionBattleModal extends Component {
     if (this.resultOverlay) this.resultOverlay.active = false;
 
     if (this.arenaBgNode) {
-      const bgKey = req.title.includes('镇妖塔') ? ART_132.scenes.zhenyaota : ART_132.scenes.yunyuan;
+      const bgKey = req.title.includes('镇妖塔')
+      ? ART_132.scenes.zhenyaota
+      : (req.title.includes('心魔') || req.title.includes('渡劫') || req.title.includes('天劫'))
+        ? ART_132.scenes.dujie
+        : ART_132.scenes.yunyuan;
       setCustomSprite(this.arenaBgNode, bgKey, this.arenaW - 8, this.arenaH - 8);
     }
 
@@ -499,7 +503,19 @@ export class ActionBattleModal extends Component {
       this.titleLabel.string = `${req.title} · ${beast.name}（战力 ${GameEngine.formatNumber(foePow)}）`;
     }
     if (this.bossNode) {
-      const bArt = beast.boss ? ART_132.portraits.mojiao : resolveItemSpritePath(beast.id);
+      const bArt = beast.boss
+      ? ART_132.portraits.mojiao
+      : req.title.includes('心魔')
+        ? ART_132.portraits.xinmo
+        : req.title.includes('镇妖塔')
+          ? ART_132.portraits.jianling
+          : Number(beast.tier ?? 1) >= 4
+            ? ART_132.portraits.xinmo
+            : Number(beast.tier ?? 1) === 3
+              ? ART_132.portraits.jianling
+              : Number(beast.tier ?? 1) === 2
+                ? ART_132.portraits.shikuilei
+                : ART_132.portraits.yaolang;
       setCustomSprite(this.bossNode, bArt, 148, 148);
     }
     if (this.heroNode) {
@@ -612,7 +628,7 @@ export class ActionBattleModal extends Component {
         vy: (dy / dist) * 620,
         fromPlayer: true,
         damage: 10,
-        art: ART_132.skillsArts.sklWanjian,
+        art: ART_132.vfx.swordSlash,
         size: 44,
         life: 1.6,
       });
@@ -697,7 +713,7 @@ export class ActionBattleModal extends Component {
           vy: Math.sin(a) * 560,
           fromPlayer: true,
           damage: 7,
-          art: ART_132.skillsArts.sklJianqizhan,
+          art: ART_132.vfx.swordSlash,
           size: 36,
           life: 1.5,
         });
@@ -725,7 +741,7 @@ export class ActionBattleModal extends Component {
             vy: Math.sin(a) * 235,
             fromPlayer: false,
             damage: 13,
-            art: ART_132.skillsArts.sklLihuo,
+            art: ART_132.vfx.demonClaw,
             size: 36,
             life: 3.4,
           });
@@ -740,7 +756,7 @@ export class ActionBattleModal extends Component {
             vy: Math.sin(a) * 195,
             fromPlayer: false,
             damage: 11,
-            art: ART_132.skillsArts.sklBingfeng,
+            art: ART_132.vfx.demonClaw,
             size: 34,
             life: 3.6,
           });
@@ -749,7 +765,7 @@ export class ActionBattleModal extends Component {
         const wNode = new Node('WarnZone');
         wNode.layer = this.fxLayer.layer;
         wNode.setPosition(this.heroX, this.heroY, 0);
-        setCustomSprite(wNode, ART_132.beastsEvents.evtLeijie, 128, 128, '#FFFFFF', 210);
+        setCustomSprite(wNode, ART_132.vfx.lightningBolt, 128, 220, '#FFFFFF', 225);
         this.fxLayer.addChild(wNode);
         this.warns.push({
           node: wNode,

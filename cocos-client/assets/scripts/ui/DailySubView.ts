@@ -77,6 +77,7 @@ export class DailySubView extends Component {
       '每日日课 · 断天道途',
       '卯辰交替刷新日课，每一步修行皆有天道回响',
       () => this.close(),
+      ART_132.scenes.zongmen,
     );
     this.noticeLbl = shell.noticeLabel;
     this.bodyNode = shell.bodyRoot;
@@ -114,7 +115,7 @@ export class DailySubView extends Component {
 
     for (const tb of this.tabBtns) {
       const active = tb.id === this.tab;
-      setSlicedSprite(tb.node, active ? ART_132.ui.btnCinnabar : ART_132.ui.btnCeladon, 210, 44);
+      setSlicedSprite(tb.node, active ? ART_132.ui.tabActive : ART_132.ui.tabNormal, 210, 46);
     }
 
     clearChildren(this.bodyNode);
@@ -139,7 +140,7 @@ export class DailySubView extends Component {
       const card = new Node(`DailyCard_${t.id}`);
       card.layer = this.bodyNode!.layer;
       card.setPosition(0, y, 0);
-      setSlicedSprite(card, t.done ? ART_132.ui.frameGold : ART_132.ui.frameBlue, 636, 126);
+      setSlicedSprite(card, ART_132.ui.cardPaper, 636, 126);
       this.bodyNode!.addChild(card);
 
       const iconNode = new Node('Icon');
@@ -169,7 +170,7 @@ export class DailySubView extends Component {
       const barFill = new Node('BarFill');
       barFill.layer = card.layer;
       barFill.setPosition(-(286 - 278 * ratio) / 2, 0, 0);
-      setSlicedSprite(barFill, t.done ? ART_132.ui.btnCinnabar : ART_132.ui.btnCeladon, Math.round(278 * ratio), 8);
+      setSlicedSprite(barFill, t.done ? ART_132.ui.barFillGold : ART_132.ui.barFillCeladon, Math.round(278 * ratio), 8);
       barFrame.addChild(barFill);
 
       const btnLabel = t.claimed ? '已领取' : t.done ? '领取赏赐' : '未完成';

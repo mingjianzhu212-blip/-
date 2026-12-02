@@ -57,7 +57,7 @@ export class BountySubView extends Component {
   private buildOnce(): void {
     if (this.built) return;
     this.built = true;
-    const shell = buildSubPageShell(this.node, '清虚悬赏榜 · 除妖济世', '', () => this.close());
+    const shell = buildSubPageShell(this.node, '清虚悬赏榜 · 除妖济世', '', () => this.close(), ART_132.scenes.qingxuzhen);
     this.titleLabel = shell.titleLabel;
     this.subLabel = shell.subLabel;
     this.noticeLabel = shell.noticeLabel;
@@ -86,7 +86,7 @@ export class BountySubView extends Component {
       const card = new Node(`BountyCard_${idx}`);
       card.layer = this.bodyRoot!.layer;
       card.setPosition(0, cy, 0);
-      setSlicedSprite(card, done ? ART_132.ui.frameBlue : ART_132.ui.bannerScroll, 646, 124);
+      setSlicedSprite(card, ART_132.ui.cardPaper, 646, 124);
       this.bodyRoot!.addChild(card);
 
       const icon = new Node('Icon');
@@ -132,7 +132,7 @@ export class BountySubView extends Component {
     const teaCard = new Node('TeaBonusCard');
     teaCard.layer = this.bodyRoot.layer;
     teaCard.setPosition(0, -184, 0);
-    setSlicedSprite(teaCard, ART_132.ui.bannerScroll, 646, 134);
+    setSlicedSprite(teaCard, ART_132.ui.cardPaper, 646, 134);
     this.bodyRoot.addChild(teaCard);
 
     const teaIcon = new Node('TeaIcon');

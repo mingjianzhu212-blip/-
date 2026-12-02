@@ -1,7 +1,7 @@
 {
   "ver": "1.0.27",
   "importer": "image",
-  "imported": false,
+  "imported": true,
   "uuid": "8f18c0c9-12b5-4eef-96ee-8bf81d6915c2",
   "files": [
     ".jpg",
@@ -26,7 +26,7 @@
         "visible": false
       },
       "ver": "1.0.22",
-      "imported": false,
+      "imported": true,
       "files": [
         ".json"
       ],
@@ -63,17 +63,17 @@
         "imageUuidOrDatabaseUri": "8f18c0c9-12b5-4eef-96ee-8bf81d6915c2@6c48a",
         "vertices": {
           "rawPosition": [
-            -688.0,
-            -384.0,
+            -688,
+            -384,
             0,
-            688.0,
-            -384.0,
+            688,
+            -384,
             0,
-            -688.0,
-            384.0,
+            -688,
+            384,
             0,
-            688.0,
-            384.0,
+            688,
+            384,
             0
           ],
           "indexes": [
@@ -105,20 +105,20 @@
             1
           ],
           "minPos": [
-            -688.0,
-            -384.0,
+            -688,
+            -384,
             0
           ],
           "maxPos": [
-            688.0,
-            384.0,
+            688,
+            384,
             0
           ]
         },
         "atlasUuid": ""
       },
       "ver": "1.0.12",
-      "imported": false,
+      "imported": true,
       "files": [
         ".json"
       ],
