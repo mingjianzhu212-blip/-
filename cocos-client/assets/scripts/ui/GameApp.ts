@@ -8,6 +8,7 @@ import { ArtLoaderController } from './ArtLoaderController';
 import { GameRoot } from './GameRoot';
 import { PaperModalLayer } from './PaperModalLayer';
 import { SafeAreaController } from './SafeAreaController';
+import { XianxiaFontManager } from './XianxiaFontManager';
 
 const { ccclass, property } = _decorator;
 
@@ -33,7 +34,13 @@ export class GameApp extends Component {
   onLoad(): void {
     GameApp.instance = this;
     this.hideProfiler();
+    const curScene = director.getScene();
+    if (curScene) XianxiaFontManager.preloadAndApply(curScene);
     [0.5, 1.5, 3].forEach(delay => this.scheduleOnce?.(() => this.refreshSpriteRenderers(), delay));
+    [0.5, 1.5, 3].forEach(delay => this.scheduleOnce?.(() => {
+      const s = director.getScene();
+      if (s) XianxiaFontManager.applyTree(s);
+    }, delay));
     [0.5, 1.5, 3].forEach(delay => this.scheduleOnce?.(() => this.hideProfiler(), delay));
     if (!this.node.getComponent(ArtLoaderController)) this.node.addComponent(ArtLoaderController);
     if (!this.node.getComponent(SafeAreaController)) this.node.addComponent(SafeAreaController);

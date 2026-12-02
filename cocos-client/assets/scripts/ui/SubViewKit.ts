@@ -6,6 +6,7 @@ import { THEME_COLORS } from '../data/ThemeTokens';
 import { applySprite } from './AssetLoader';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
+import { XianxiaFontManager } from './XianxiaFontManager';
 
 /** 39 张原汁原味手绘水墨透明 PNG（位于 resources/art/items/）。 */
 export const ITEM_ART = {
@@ -227,6 +228,7 @@ export function createLabelNode(
   lbl.fontSize = opts.fontSize ?? 18;
   (lbl as unknown as { lineHeight?: number }).lineHeight = opts.lineHeight ?? Math.round((opts.fontSize ?? 18) * 1.28);
   lbl.color = new Color().fromHEX(opts.colorHex ?? THEME_COLORS.INK_PRIMARY);
+  XianxiaFontManager.applyToLabel(lbl);
   parent.addChild(node);
   return lbl;
 }

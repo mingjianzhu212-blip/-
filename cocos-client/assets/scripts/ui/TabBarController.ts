@@ -9,6 +9,7 @@ import { CocosArtLoader } from './CocosArtLoader';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
 import { SectTabView } from './SectTabView';
+import { XianxiaFontManager } from './XianxiaFontManager';
 
 const { ccclass, property } = _decorator;
 
@@ -180,6 +181,7 @@ export class TabBarController extends Component {
       const panel = this.tabPanels[index];
       if (panel) {
         panel.active = item.id === current;
+        if (item.id === current) XianxiaFontManager.applyTree(panel);
         if (switched && item.id === current) InkMotion.fadeIn(panel, 0.2, 6);
       }
       const label = this.tabLabels[index];
