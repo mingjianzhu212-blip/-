@@ -2,7 +2,7 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "85e8dde3-5ba5-4c63-af82-a6a4a401960c",
+  "uuid": "73371856-6ec4-42b6-a6ed-fe63aff69167",
   "files": [
     ".json",
     ".png"
@@ -10,7 +10,7 @@
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "85e8dde3-5ba5-4c63-af82-a6a4a401960c@6c48a",
+      "uuid": "73371856-6ec4-42b6-a6ed-fe63aff69167@6c48a",
       "displayName": "portrait_m_sword",
       "id": "6c48a",
       "name": "texture",
@@ -22,7 +22,7 @@
         "mipfilter": "none",
         "anisotropy": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "85e8dde3-5ba5-4c63-af82-a6a4a401960c",
+        "imageUuidOrDatabaseUri": "73371856-6ec4-42b6-a6ed-fe63aff69167",
         "visible": false
       },
       "ver": "1.0.22",
@@ -34,7 +34,7 @@
     },
     "f9941": {
       "importer": "sprite-frame",
-      "uuid": "85e8dde3-5ba5-4c63-af82-a6a4a401960c@f9941",
+      "uuid": "73371856-6ec4-42b6-a6ed-fe63aff69167@f9941",
       "displayName": "portrait_m_sword",
       "id": "f9941",
       "name": "spriteFrame",
@@ -114,7 +114,7 @@
           ]
         },
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "85e8dde3-5ba5-4c63-af82-a6a4a401960c@6c48a",
+        "imageUuidOrDatabaseUri": "73371856-6ec4-42b6-a6ed-fe63aff69167@6c48a",
         "atlasUuid": ""
       },
       "ver": "1.0.12",
@@ -129,6 +129,6 @@
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": true,
-    "redirect": "85e8dde3-5ba5-4c63-af82-a6a4a401960c@6c48a"
+    "redirect": "73371856-6ec4-42b6-a6ed-fe63aff69167@6c48a"
   }
 }

@@ -2,8 +2,14 @@
   "ver": "1.2.0",
   "importer": "directory",
   "imported": true,
-  "uuid": "fa402346-1b7d-4309-9ca3-c7db90df89a2",
+  "uuid": "65aaf27c-0e5f-4857-96dd-80a788c0bf57",
   "files": [],
   "subMetas": {},
-  "userData": {}
+  "userData": {
+    "isBundle": false,
+    "priority": 1,
+    "bundleName": "",
+    "compressionType": {},
+    "isRemoteBundle": {}
+  }
 }

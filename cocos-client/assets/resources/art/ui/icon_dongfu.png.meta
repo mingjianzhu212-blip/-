@@ -2,7 +2,7 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "86cb6ce7-6252-4c11-ba3e-b29e2f960302",
+  "uuid": "3d2e34b0-0e10-4966-9989-7f17c902965c",
   "files": [
     ".json",
     ".png"
@@ -10,7 +10,7 @@
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "86cb6ce7-6252-4c11-ba3e-b29e2f960302@6c48a",
+      "uuid": "3d2e34b0-0e10-4966-9989-7f17c902965c@6c48a",
       "displayName": "icon_dongfu",
       "id": "6c48a",
       "name": "texture",
@@ -22,7 +22,7 @@
         "mipfilter": "none",
         "anisotropy": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "86cb6ce7-6252-4c11-ba3e-b29e2f960302",
+        "imageUuidOrDatabaseUri": "3d2e34b0-0e10-4966-9989-7f17c902965c",
         "visible": false
       },
       "ver": "1.0.22",
@@ -34,7 +34,7 @@
     },
     "f9941": {
       "importer": "sprite-frame",
-      "uuid": "86cb6ce7-6252-4c11-ba3e-b29e2f960302@f9941",
+      "uuid": "3d2e34b0-0e10-4966-9989-7f17c902965c@f9941",
       "displayName": "icon_dongfu",
       "id": "f9941",
       "name": "spriteFrame",
@@ -114,7 +114,7 @@
           ]
         },
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "86cb6ce7-6252-4c11-ba3e-b29e2f960302@6c48a",
+        "imageUuidOrDatabaseUri": "3d2e34b0-0e10-4966-9989-7f17c902965c@6c48a",
         "atlasUuid": ""
       },
       "ver": "1.0.12",
@@ -129,6 +129,6 @@
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": true,
-    "redirect": "86cb6ce7-6252-4c11-ba3e-b29e2f960302@6c48a"
+    "redirect": "3d2e34b0-0e10-4966-9989-7f17c902965c@6c48a"
   }
 }

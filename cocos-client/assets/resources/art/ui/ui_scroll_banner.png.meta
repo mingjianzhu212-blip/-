@@ -2,7 +2,7 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "01ca6f3d-d7e8-451f-91bf-d088fc20ca0d",
+  "uuid": "9710381c-0a39-48e7-b20d-af2cc0a9d2ec",
   "files": [
     ".json",
     ".png"
@@ -10,7 +10,7 @@
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "01ca6f3d-d7e8-451f-91bf-d088fc20ca0d@6c48a",
+      "uuid": "9710381c-0a39-48e7-b20d-af2cc0a9d2ec@6c48a",
       "displayName": "ui_scroll_banner",
       "id": "6c48a",
       "name": "texture",
@@ -22,7 +22,7 @@
         "mipfilter": "none",
         "anisotropy": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "01ca6f3d-d7e8-451f-91bf-d088fc20ca0d",
+        "imageUuidOrDatabaseUri": "9710381c-0a39-48e7-b20d-af2cc0a9d2ec",
         "visible": false
       },
       "ver": "1.0.22",
@@ -34,7 +34,7 @@
     },
     "f9941": {
       "importer": "sprite-frame",
-      "uuid": "01ca6f3d-d7e8-451f-91bf-d088fc20ca0d@f9941",
+      "uuid": "9710381c-0a39-48e7-b20d-af2cc0a9d2ec@f9941",
       "displayName": "ui_scroll_banner",
       "id": "f9941",
       "name": "spriteFrame",
@@ -50,10 +50,10 @@
         "height": 242,
         "rawWidth": 560,
         "rawHeight": 243,
-        "borderTop": 0,
-        "borderBottom": 0,
-        "borderLeft": 0,
-        "borderRight": 0,
+        "borderTop": 24,
+        "borderBottom": 24,
+        "borderLeft": 44,
+        "borderRight": 44,
         "packable": false,
         "pixelsToUnit": 100,
         "pivotX": 0.5,
@@ -114,7 +114,7 @@
           ]
         },
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "01ca6f3d-d7e8-451f-91bf-d088fc20ca0d@6c48a",
+        "imageUuidOrDatabaseUri": "9710381c-0a39-48e7-b20d-af2cc0a9d2ec@6c48a",
         "atlasUuid": ""
       },
       "ver": "1.0.12",
@@ -129,6 +129,6 @@
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": true,
-    "redirect": "01ca6f3d-d7e8-451f-91bf-d088fc20ca0d@6c48a"
+    "redirect": "9710381c-0a39-48e7-b20d-af2cc0a9d2ec@6c48a"
   }
 }

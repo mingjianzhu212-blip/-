@@ -1,5 +1,5 @@
 import { _decorator, Button, Component, Label, Node, ProgressBar, Sprite } from 'cc';
-import { ART_ICONS, ART_PORTRAITS, ART_UI } from '../data/AssetPaths';
+import { ASSET_PATHS } from '../data/AssetPaths';
 import {
   attemptBreakthrough,
   calcBreakChance,
@@ -46,13 +46,9 @@ export class CavePanel extends Component {
 
   private skinAndBindControls(): void {
     const skins: Array<[string, string]> = [
-      ['BtnBreakSeal', ART_UI.jadeMedallion],
-      ['BtnSit', ART_UI.facilityLingtian],
-      ['BtnPlot0', ART_UI.facilityLingtian],
-      ['BtnPlot1', ART_UI.facilityLingtian],
-      ['BtnPlot2', ART_UI.facilityLingtian],
-      ['BtnRefinePill', ART_UI.facilityDanfang],
-      ['BtnEatPill', ART_ICONS.bag],
+      ['BtnBreakSeal', ASSET_PATHS.ui_btn_cinnabar],
+      ['BtnSit', ASSET_PATHS.ui_btn_celadon],
+      ['BtnEatPill', ASSET_PATHS.icon_bag],
     ];
     for (const [bName, art] of skins) {
       const sp = this.findNode(this.node, bName)?.getComponent(Sprite);
@@ -66,10 +62,6 @@ export class CavePanel extends Component {
     };
     bind('BtnBreakSeal', () => this.onClickBreak(true));
     bind('BtnSit', () => this.onClickSit());
-    bind('BtnPlot0', () => this.onClickPlot(0));
-    bind('BtnPlot1', () => this.onClickPlot(1));
-    bind('BtnPlot2', () => this.onClickPlot(2));
-    bind('BtnRefinePill', () => this.onClickRefinePill());
     bind('BtnEatPill', () => this.onClickEatPill());
   }
 
@@ -123,7 +115,7 @@ export class CavePanel extends Component {
 
   private refresh(): void {
     const s = this.store.state;
-    const key = s.sex === 'm' ? ART_PORTRAITS.m_meditate : ART_PORTRAITS.f_meditate;
+    const key = s.sex === 'm' ? ASSET_PATHS.portrait_m_meditate : ASSET_PATHS.portrait_f_meditate;
     void ArtLoader.applySprite(this.meditateSprite, key);
     if (this.expBar) this.expBar.progress = Math.min(1, s.exp / Math.max(1, s.need));
     if (this.expLabel) this.expLabel.string = `丹田 ${Math.floor(s.exp)} / ${s.need}`;

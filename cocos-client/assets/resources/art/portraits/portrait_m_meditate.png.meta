@@ -2,7 +2,7 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "ce81b0e4-9fe8-416d-b0a3-637636be0f9c",
+  "uuid": "3e5c7808-3b8a-4dd6-9cdd-d2c089324216",
   "files": [
     ".json",
     ".png"
@@ -10,7 +10,7 @@
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "ce81b0e4-9fe8-416d-b0a3-637636be0f9c@6c48a",
+      "uuid": "3e5c7808-3b8a-4dd6-9cdd-d2c089324216@6c48a",
       "displayName": "portrait_m_meditate",
       "id": "6c48a",
       "name": "texture",
@@ -22,7 +22,7 @@
         "mipfilter": "none",
         "anisotropy": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "ce81b0e4-9fe8-416d-b0a3-637636be0f9c",
+        "imageUuidOrDatabaseUri": "3e5c7808-3b8a-4dd6-9cdd-d2c089324216",
         "visible": false
       },
       "ver": "1.0.22",
@@ -34,7 +34,7 @@
     },
     "f9941": {
       "importer": "sprite-frame",
-      "uuid": "ce81b0e4-9fe8-416d-b0a3-637636be0f9c@f9941",
+      "uuid": "3e5c7808-3b8a-4dd6-9cdd-d2c089324216@f9941",
       "displayName": "portrait_m_meditate",
       "id": "f9941",
       "name": "spriteFrame",
@@ -114,7 +114,7 @@
           ]
         },
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "ce81b0e4-9fe8-416d-b0a3-637636be0f9c@6c48a",
+        "imageUuidOrDatabaseUri": "3e5c7808-3b8a-4dd6-9cdd-d2c089324216@6c48a",
         "atlasUuid": ""
       },
       "ver": "1.0.12",
@@ -129,6 +129,6 @@
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": true,
-    "redirect": "ce81b0e4-9fe8-416d-b0a3-637636be0f9c@6c48a"
+    "redirect": "3e5c7808-3b8a-4dd6-9cdd-d2c089324216@6c48a"
   }
 }

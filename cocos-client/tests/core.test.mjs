@@ -8,23 +8,27 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const COCOS_ROOT = path.resolve(__dirname, '..');
 const MANIFEST_PATH = path.resolve(COCOS_ROOT, '..', 'ASSET_MANIFEST.json');
 
-test('全部 48 张美术资产文件存在且与 AssetPaths.ts 一一对应', () => {
+test('全部 69 张新版透明美术资产文件存在、禁用动态合图且与 AssetPaths.ts 一一对应', () => {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
   const assetPathsTs = fs.readFileSync(path.join(COCOS_ROOT, 'assets/scripts/data/AssetPaths.ts'), 'utf8');
-  let total = 0;
-  for (const [cat, items] of Object.entries(manifest.categories)) {
-    for (const item of items) {
-      total += 1;
-      const diskPath = path.join(COCOS_ROOT, item.file);
-      assert.ok(fs.existsSync(diskPath), `Missing file on disk: ${item.file}`);
-      assert.ok(fs.statSync(diskPath).size > 1000, `Suspiciously small image: ${item.file}`);
-      assert.ok(
-        assetPathsTs.includes(`'${item.resourcePath}'`),
-        `AssetPaths.ts missing resourcePath for ${cat}/${item.key}: ${item.resourcePath}`,
-      );
+  assert.equal(manifest.assets.length, 69, `Expected 69 assets, got ${manifest.assets.length}`);
+  for (const item of manifest.assets) {
+    const diskPath = path.join(COCOS_ROOT, 'assets/resources', item.path);
+    assert.ok(fs.existsSync(diskPath), `Missing file on disk: ${item.path}`);
+    assert.ok(fs.statSync(diskPath).size > 1000, `Suspiciously small image: ${item.path}`);
+    assert.ok(
+      assetPathsTs.includes(`'${item.path.replace(/\.(png|jpg)$/i, '')}/spriteFrame'`),
+      `AssetPaths.ts missing resourcePath for ${item.path}`,
+    );
+    const meta = JSON.parse(fs.readFileSync(`${diskPath}.meta`, 'utf8'));
+    assert.equal(meta.userData?.type, 'sprite-frame', `${item.path} must be sprite-frame`);
+    if (item.path.endsWith('.png')) {
+      assert.equal(meta.subMetas?.f9941?.userData?.packable, false, `${item.path} must disable dynamic atlas (packable: false)`);
     }
   }
-  assert.equal(total, 48, `Expected 48 assets, got ${total}`);
+  const iconsDir = path.join(COCOS_ROOT, 'assets/resources/art/icons');
+  const jpgIcons = fs.readdirSync(iconsDir).filter((f) => f.endsWith('.jpg'));
+  assert.equal(jpgIcons.length, 0, `art/icons/ must have zero .jpg files, found: ${jpgIcons.join(', ')}`);
 });
 
 test('核心数值公式与配置完整性（26 境界 / 4 道途 / 9 气运 / 8 步引导 / 24 剧情节点）', () => {

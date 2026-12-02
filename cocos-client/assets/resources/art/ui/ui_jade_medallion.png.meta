@@ -2,7 +2,7 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "372c9b9d-bbb3-4ce1-8a86-ca370a4ee898",
+  "uuid": "537ab24b-be8e-47ea-a41f-66152a90ca9b",
   "files": [
     ".json",
     ".png"
@@ -10,7 +10,7 @@
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "372c9b9d-bbb3-4ce1-8a86-ca370a4ee898@6c48a",
+      "uuid": "537ab24b-be8e-47ea-a41f-66152a90ca9b@6c48a",
       "displayName": "ui_jade_medallion",
       "id": "6c48a",
       "name": "texture",
@@ -22,7 +22,7 @@
         "mipfilter": "none",
         "anisotropy": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "372c9b9d-bbb3-4ce1-8a86-ca370a4ee898",
+        "imageUuidOrDatabaseUri": "537ab24b-be8e-47ea-a41f-66152a90ca9b",
         "visible": false
       },
       "ver": "1.0.22",
@@ -34,7 +34,7 @@
     },
     "f9941": {
       "importer": "sprite-frame",
-      "uuid": "372c9b9d-bbb3-4ce1-8a86-ca370a4ee898@f9941",
+      "uuid": "537ab24b-be8e-47ea-a41f-66152a90ca9b@f9941",
       "displayName": "ui_jade_medallion",
       "id": "f9941",
       "name": "spriteFrame",
@@ -114,7 +114,7 @@
           ]
         },
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "372c9b9d-bbb3-4ce1-8a86-ca370a4ee898@6c48a",
+        "imageUuidOrDatabaseUri": "537ab24b-be8e-47ea-a41f-66152a90ca9b@6c48a",
         "atlasUuid": ""
       },
       "ver": "1.0.12",
@@ -129,6 +129,6 @@
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": true,
-    "redirect": "372c9b9d-bbb3-4ce1-8a86-ca370a4ee898@6c48a"
+    "redirect": "537ab24b-be8e-47ea-a41f-66152a90ca9b@6c48a"
   }
 }

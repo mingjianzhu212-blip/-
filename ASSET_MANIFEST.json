@@ -1,449 +1,627 @@
 {
-  "version": "1.0.0",
-  "designResolution": {
-    "width": 750,
-    "height": 1334
-  },
-  "categories": {
-    "bg": [
-      {
-        "key": "bg_creation_cloud",
-        "file": "assets/resources/art/bg/bg_creation_cloud.jpg",
-        "resourcePath": "art/bg/bg_creation_cloud/spriteFrame",
-        "width": 1376,
-        "height": 768,
-        "mode": "RGB",
-        "bytes": 132498
-      },
-      {
-        "key": "bg_cave_cultivation",
-        "file": "assets/resources/art/bg/bg_cave_cultivation.jpg",
-        "resourcePath": "art/bg/bg_cave_cultivation/spriteFrame",
-        "width": 768,
-        "height": 1376,
-        "mode": "RGB",
-        "bytes": 153099
-      },
-      {
-        "key": "bg_town_qingxu",
-        "file": "assets/resources/art/bg/bg_town_qingxu.jpg",
-        "resourcePath": "art/bg/bg_town_qingxu/spriteFrame",
-        "width": 768,
-        "height": 1376,
-        "mode": "RGB",
-        "bytes": 197361
-      },
-      {
-        "key": "bg_explore_yunyuan",
-        "file": "assets/resources/art/bg/bg_explore_yunyuan.jpg",
-        "resourcePath": "art/bg/bg_explore_yunyuan/spriteFrame",
-        "width": 768,
-        "height": 1376,
-        "mode": "RGB",
-        "bytes": 136467
-      },
-      {
-        "key": "bg_story_reincarnation",
-        "file": "assets/resources/art/bg/bg_story_reincarnation.jpg",
-        "resourcePath": "art/bg/bg_story_reincarnation/spriteFrame",
-        "width": 768,
-        "height": 1376,
-        "mode": "RGB",
-        "bytes": 118873
-      },
-      {
-        "key": "bg_role_profile",
-        "file": "assets/resources/art/bg/bg_role_profile.jpg",
-        "resourcePath": "art/bg/bg_role_profile/spriteFrame",
-        "width": 768,
-        "height": 1376,
-        "mode": "RGB",
-        "bytes": 181047
-      },
-      {
-        "key": "bg_tribulation",
-        "file": "assets/resources/art/bg/bg_tribulation.jpg",
-        "resourcePath": "art/bg/bg_tribulation/spriteFrame",
-        "width": 768,
-        "height": 1376,
-        "mode": "RGB",
-        "bytes": 204003
-      },
-      {
-        "key": "bg_tower_battle",
-        "file": "assets/resources/art/bg/bg_tower_battle.jpg",
-        "resourcePath": "art/bg/bg_tower_battle/spriteFrame",
-        "width": 768,
-        "height": 1376,
-        "mode": "RGB",
-        "bytes": 189840
-      },
-      {
-        "key": "bg_sect_hall",
-        "file": "assets/resources/art/bg/bg_sect_hall.jpg",
-        "resourcePath": "art/bg/bg_sect_hall/spriteFrame",
-        "width": 768,
-        "height": 1376,
-        "mode": "RGB",
-        "bytes": 160243
-      }
-    ],
-    "portraits": [
-      {
-        "key": "portrait_m_sword",
-        "file": "assets/resources/art/portraits/portrait_m_sword.png",
-        "resourcePath": "art/portraits/portrait_m_sword/spriteFrame",
-        "width": 442,
-        "height": 696,
-        "mode": "RGBA",
-        "bytes": 546303
-      },
-      {
-        "key": "portrait_m_body",
-        "file": "assets/resources/art/portraits/portrait_m_body.png",
-        "resourcePath": "art/portraits/portrait_m_body/spriteFrame",
-        "width": 514,
-        "height": 702,
-        "mode": "RGBA",
-        "bytes": 600654
-      },
-      {
-        "key": "portrait_m_dan",
-        "file": "assets/resources/art/portraits/portrait_m_dan.png",
-        "resourcePath": "art/portraits/portrait_m_dan/spriteFrame",
-        "width": 368,
-        "height": 678,
-        "mode": "RGBA",
-        "bytes": 412706
-      },
-      {
-        "key": "portrait_m_array",
-        "file": "assets/resources/art/portraits/portrait_m_array.png",
-        "resourcePath": "art/portraits/portrait_m_array/spriteFrame",
-        "width": 374,
-        "height": 669,
-        "mode": "RGBA",
-        "bytes": 422393
-      },
-      {
-        "key": "portrait_f_sword",
-        "file": "assets/resources/art/portraits/portrait_f_sword.png",
-        "resourcePath": "art/portraits/portrait_f_sword/spriteFrame",
-        "width": 464,
-        "height": 654,
-        "mode": "RGBA",
-        "bytes": 524357
-      },
-      {
-        "key": "portrait_f_body",
-        "file": "assets/resources/art/portraits/portrait_f_body.png",
-        "resourcePath": "art/portraits/portrait_f_body/spriteFrame",
-        "width": 460,
-        "height": 700,
-        "mode": "RGBA",
-        "bytes": 508769
-      },
-      {
-        "key": "portrait_f_dan",
-        "file": "assets/resources/art/portraits/portrait_f_dan.png",
-        "resourcePath": "art/portraits/portrait_f_dan/spriteFrame",
-        "width": 390,
-        "height": 664,
-        "mode": "RGBA",
-        "bytes": 426739
-      },
-      {
-        "key": "portrait_f_array",
-        "file": "assets/resources/art/portraits/portrait_f_array.png",
-        "resourcePath": "art/portraits/portrait_f_array/spriteFrame",
-        "width": 440,
-        "height": 667,
-        "mode": "RGBA",
-        "bytes": 531464
-      },
-      {
-        "key": "portrait_m_meditate",
-        "file": "assets/resources/art/portraits/portrait_m_meditate.png",
-        "resourcePath": "art/portraits/portrait_m_meditate/spriteFrame",
-        "width": 602,
-        "height": 680,
-        "mode": "RGBA",
-        "bytes": 417886
-      },
-      {
-        "key": "portrait_f_meditate",
-        "file": "assets/resources/art/portraits/portrait_f_meditate.png",
-        "resourcePath": "art/portraits/portrait_f_meditate/spriteFrame",
-        "width": 577,
-        "height": 680,
-        "mode": "RGBA",
-        "bytes": 392995
-      },
-      {
-        "key": "portrait_npc_taixu",
-        "file": "assets/resources/art/portraits/portrait_npc_taixu.png",
-        "resourcePath": "art/portraits/portrait_npc_taixu/spriteFrame",
-        "width": 600,
-        "height": 800,
-        "mode": "RGBA",
-        "bytes": 550419
-      },
-      {
-        "key": "portrait_npc_shenbei",
-        "file": "assets/resources/art/portraits/portrait_npc_shenbei.png",
-        "resourcePath": "art/portraits/portrait_npc_shenbei/spriteFrame",
-        "width": 600,
-        "height": 800,
-        "mode": "RGBA",
-        "bytes": 592133
-      },
-      {
-        "key": "portrait_npc_cuijiu",
-        "file": "assets/resources/art/portraits/portrait_npc_cuijiu.png",
-        "resourcePath": "art/portraits/portrait_npc_cuijiu/spriteFrame",
-        "width": 600,
-        "height": 800,
-        "mode": "RGBA",
-        "bytes": 686701
-      }
-    ],
-    "icons": [
-      {
-        "key": "icon_demon",
-        "file": "assets/resources/art/icons/icon_demon.jpg",
-        "resourcePath": "art/icons/icon_demon/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 41813
-      },
-      {
-        "key": "icon_phoenix",
-        "file": "assets/resources/art/icons/icon_phoenix.jpg",
-        "resourcePath": "art/icons/icon_phoenix/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 23759
-      },
-      {
-        "key": "icon_sword",
-        "file": "assets/resources/art/icons/icon_sword.jpg",
-        "resourcePath": "art/icons/icon_sword/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 28425
-      },
-      {
-        "key": "icon_mirror",
-        "file": "assets/resources/art/icons/icon_mirror.jpg",
-        "resourcePath": "art/icons/icon_mirror/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 41380
-      },
-      {
-        "key": "icon_pill",
-        "file": "assets/resources/art/icons/icon_pill.jpg",
-        "resourcePath": "art/icons/icon_pill/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 22136
-      },
-      {
-        "key": "icon_herb",
-        "file": "assets/resources/art/icons/icon_herb.jpg",
-        "resourcePath": "art/icons/icon_herb/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 22679
-      },
-      {
-        "key": "icon_egg",
-        "file": "assets/resources/art/icons/icon_egg.jpg",
-        "resourcePath": "art/icons/icon_egg/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 27289
-      },
-      {
-        "key": "icon_array",
-        "file": "assets/resources/art/icons/icon_array.jpg",
-        "resourcePath": "art/icons/icon_array/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 58376
-      },
-      {
-        "key": "icon_scroll",
-        "file": "assets/resources/art/icons/icon_scroll.jpg",
-        "resourcePath": "art/icons/icon_scroll/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 36864
-      },
-      {
-        "key": "icon_furnace",
-        "file": "assets/resources/art/icons/icon_furnace.jpg",
-        "resourcePath": "art/icons/icon_furnace/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 45427
-      },
-      {
-        "key": "icon_bag",
-        "file": "assets/resources/art/icons/icon_bag.jpg",
-        "resourcePath": "art/icons/icon_bag/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 34802
-      },
-      {
-        "key": "icon_stone",
-        "file": "assets/resources/art/icons/icon_stone.jpg",
-        "resourcePath": "art/icons/icon_stone/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 28565
-      },
-      {
-        "key": "icon_tower",
-        "file": "assets/resources/art/icons/icon_tower.jpg",
-        "resourcePath": "art/icons/icon_tower/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 29173
-      },
-      {
-        "key": "icon_fox",
-        "file": "assets/resources/art/icons/icon_fox.jpg",
-        "resourcePath": "art/icons/icon_fox/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 30516
-      },
-      {
-        "key": "icon_boss",
-        "file": "assets/resources/art/icons/icon_boss.jpg",
-        "resourcePath": "art/icons/icon_boss/spriteFrame",
-        "width": 512,
-        "height": 512,
-        "mode": "RGB",
-        "bytes": 55704
-      }
-    ],
-    "ui": [
-      {
-        "key": "icon_chengzhen",
-        "file": "assets/resources/art/ui/icon_chengzhen.png",
-        "resourcePath": "art/ui/icon_chengzhen/spriteFrame",
-        "width": 160,
-        "height": 145,
-        "mode": "RGBA",
-        "bytes": 39865
-      },
-      {
-        "key": "icon_danfang",
-        "file": "assets/resources/art/ui/icon_danfang.png",
-        "resourcePath": "art/ui/icon_danfang/spriteFrame",
-        "width": 135,
-        "height": 160,
-        "mode": "RGBA",
-        "bytes": 39729
-      },
-      {
-        "key": "icon_dongfu",
-        "file": "assets/resources/art/ui/icon_dongfu.png",
-        "resourcePath": "art/ui/icon_dongfu/spriteFrame",
-        "width": 160,
-        "height": 147,
-        "mode": "RGBA",
-        "bytes": 37345
-      },
-      {
-        "key": "icon_lilian",
-        "file": "assets/resources/art/ui/icon_lilian.png",
-        "resourcePath": "art/ui/icon_lilian/spriteFrame",
-        "width": 160,
-        "height": 141,
-        "mode": "RGBA",
-        "bytes": 39445
-      },
-      {
-        "key": "icon_lingshou",
-        "file": "assets/resources/art/ui/icon_lingshou.png",
-        "resourcePath": "art/ui/icon_lingshou/spriteFrame",
-        "width": 152,
-        "height": 160,
-        "mode": "RGBA",
-        "bytes": 41060
-      },
-      {
-        "key": "icon_lingtian",
-        "file": "assets/resources/art/ui/icon_lingtian.png",
-        "resourcePath": "art/ui/icon_lingtian/spriteFrame",
-        "width": 106,
-        "height": 160,
-        "mode": "RGBA",
-        "bytes": 30112
-      },
-      {
-        "key": "icon_qishi",
-        "file": "assets/resources/art/ui/icon_qishi.png",
-        "resourcePath": "art/ui/icon_qishi/spriteFrame",
-        "width": 145,
-        "height": 160,
-        "mode": "RGBA",
-        "bytes": 29952
-      },
-      {
-        "key": "icon_xiantu",
-        "file": "assets/resources/art/ui/icon_xiantu.png",
-        "resourcePath": "art/ui/icon_xiantu/spriteFrame",
-        "width": 160,
-        "height": 160,
-        "mode": "RGBA",
-        "bytes": 58933
-      },
-      {
-        "key": "ui_jade_medallion",
-        "file": "assets/resources/art/ui/ui_jade_medallion.png",
-        "resourcePath": "art/ui/ui_jade_medallion/spriteFrame",
-        "width": 260,
-        "height": 260,
-        "mode": "RGBA",
-        "bytes": 134652
-      },
-      {
-        "key": "ui_nav_dock",
-        "file": "assets/resources/art/ui/ui_nav_dock.png",
-        "resourcePath": "art/ui/ui_nav_dock/spriteFrame",
-        "width": 560,
-        "height": 180,
-        "mode": "RGBA",
-        "bytes": 160938
-      },
-      {
-        "key": "ui_scroll_banner",
-        "file": "assets/resources/art/ui/ui_scroll_banner.png",
-        "resourcePath": "art/ui/ui_scroll_banner/spriteFrame",
-        "width": 560,
-        "height": 243,
-        "mode": "RGBA",
-        "bytes": 171736
-      }
-    ]
-  }
+  "version": "2.0-clean-transparent",
+  "total": 69,
+  "assets": [
+    {
+      "path": "art/bg/bg_cave_cultivation.jpg",
+      "file": "bg_cave_cultivation.jpg",
+      "category": "bg",
+      "width": 768,
+      "height": 1376,
+      "mode": "RGB",
+      "kb": 164.5
+    },
+    {
+      "path": "art/bg/bg_creation_cloud.jpg",
+      "file": "bg_creation_cloud.jpg",
+      "category": "bg",
+      "width": 1376,
+      "height": 768,
+      "mode": "RGB",
+      "kb": 147.0
+    },
+    {
+      "path": "art/bg/bg_explore_yunyuan.jpg",
+      "file": "bg_explore_yunyuan.jpg",
+      "category": "bg",
+      "width": 768,
+      "height": 1376,
+      "mode": "RGB",
+      "kb": 149.8
+    },
+    {
+      "path": "art/bg/bg_role_profile.jpg",
+      "file": "bg_role_profile.jpg",
+      "category": "bg",
+      "width": 768,
+      "height": 1376,
+      "mode": "RGB",
+      "kb": 197.1
+    },
+    {
+      "path": "art/bg/bg_sect_hall.jpg",
+      "file": "bg_sect_hall.jpg",
+      "category": "bg",
+      "width": 768,
+      "height": 1376,
+      "mode": "RGB",
+      "kb": 168.1
+    },
+    {
+      "path": "art/bg/bg_story_reincarnation.jpg",
+      "file": "bg_story_reincarnation.jpg",
+      "category": "bg",
+      "width": 768,
+      "height": 1376,
+      "mode": "RGB",
+      "kb": 130.2
+    },
+    {
+      "path": "art/bg/bg_tower_battle.jpg",
+      "file": "bg_tower_battle.jpg",
+      "category": "bg",
+      "width": 768,
+      "height": 1376,
+      "mode": "RGB",
+      "kb": 199.5
+    },
+    {
+      "path": "art/bg/bg_town_qingxu.jpg",
+      "file": "bg_town_qingxu.jpg",
+      "category": "bg",
+      "width": 768,
+      "height": 1376,
+      "mode": "RGB",
+      "kb": 215.9
+    },
+    {
+      "path": "art/bg/bg_tribulation.jpg",
+      "file": "bg_tribulation.jpg",
+      "category": "bg",
+      "width": 768,
+      "height": 1376,
+      "mode": "RGB",
+      "kb": 224.2
+    },
+    {
+      "path": "art/portraits/portrait_f_array.png",
+      "file": "portrait_f_array.png",
+      "category": "portraits",
+      "width": 440,
+      "height": 667,
+      "mode": "RGBA",
+      "kb": 519.0
+    },
+    {
+      "path": "art/portraits/portrait_f_body.png",
+      "file": "portrait_f_body.png",
+      "category": "portraits",
+      "width": 460,
+      "height": 700,
+      "mode": "RGBA",
+      "kb": 496.8
+    },
+    {
+      "path": "art/portraits/portrait_f_dan.png",
+      "file": "portrait_f_dan.png",
+      "category": "portraits",
+      "width": 390,
+      "height": 664,
+      "mode": "RGBA",
+      "kb": 416.7
+    },
+    {
+      "path": "art/portraits/portrait_f_meditate.png",
+      "file": "portrait_f_meditate.png",
+      "category": "portraits",
+      "width": 577,
+      "height": 680,
+      "mode": "RGBA",
+      "kb": 383.8
+    },
+    {
+      "path": "art/portraits/portrait_f_sword.png",
+      "file": "portrait_f_sword.png",
+      "category": "portraits",
+      "width": 464,
+      "height": 654,
+      "mode": "RGBA",
+      "kb": 512.1
+    },
+    {
+      "path": "art/portraits/portrait_m_array.png",
+      "file": "portrait_m_array.png",
+      "category": "portraits",
+      "width": 374,
+      "height": 669,
+      "mode": "RGBA",
+      "kb": 412.5
+    },
+    {
+      "path": "art/portraits/portrait_m_body.png",
+      "file": "portrait_m_body.png",
+      "category": "portraits",
+      "width": 514,
+      "height": 702,
+      "mode": "RGBA",
+      "kb": 586.6
+    },
+    {
+      "path": "art/portraits/portrait_m_dan.png",
+      "file": "portrait_m_dan.png",
+      "category": "portraits",
+      "width": 368,
+      "height": 678,
+      "mode": "RGBA",
+      "kb": 403.0
+    },
+    {
+      "path": "art/portraits/portrait_m_meditate.png",
+      "file": "portrait_m_meditate.png",
+      "category": "portraits",
+      "width": 602,
+      "height": 680,
+      "mode": "RGBA",
+      "kb": 408.1
+    },
+    {
+      "path": "art/portraits/portrait_m_sword.png",
+      "file": "portrait_m_sword.png",
+      "category": "portraits",
+      "width": 442,
+      "height": 696,
+      "mode": "RGBA",
+      "kb": 533.5
+    },
+    {
+      "path": "art/portraits/portrait_npc_cuijiu.png",
+      "file": "portrait_npc_cuijiu.png",
+      "category": "portraits",
+      "width": 343,
+      "height": 744,
+      "mode": "RGBA",
+      "kb": 321.0
+    },
+    {
+      "path": "art/portraits/portrait_npc_shenbei.png",
+      "file": "portrait_npc_shenbei.png",
+      "category": "portraits",
+      "width": 286,
+      "height": 744,
+      "mode": "RGBA",
+      "kb": 284.0
+    },
+    {
+      "path": "art/portraits/portrait_npc_taixu.png",
+      "file": "portrait_npc_taixu.png",
+      "category": "portraits",
+      "width": 402,
+      "height": 744,
+      "mode": "RGBA",
+      "kb": 346.0
+    },
+    {
+      "path": "art/ui/icon_chengzhen.png",
+      "file": "icon_chengzhen.png",
+      "category": "ui",
+      "width": 160,
+      "height": 145,
+      "mode": "RGBA",
+      "kb": 38.9
+    },
+    {
+      "path": "art/ui/icon_dongfu.png",
+      "file": "icon_dongfu.png",
+      "category": "ui",
+      "width": 160,
+      "height": 147,
+      "mode": "RGBA",
+      "kb": 36.5
+    },
+    {
+      "path": "art/ui/icon_lilian.png",
+      "file": "icon_lilian.png",
+      "category": "ui",
+      "width": 160,
+      "height": 141,
+      "mode": "RGBA",
+      "kb": 38.5
+    },
+    {
+      "path": "art/ui/icon_renwu.png",
+      "file": "icon_renwu.png",
+      "category": "ui",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 66.5
+    },
+    {
+      "path": "art/ui/icon_xiantu.png",
+      "file": "icon_xiantu.png",
+      "category": "ui",
+      "width": 160,
+      "height": 160,
+      "mode": "RGBA",
+      "kb": 57.6
+    },
+    {
+      "path": "art/ui/ui_avatar_ring.png",
+      "file": "ui_avatar_ring.png",
+      "category": "ui",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 66.6
+    },
+    {
+      "path": "art/ui/ui_banner_scroll.png",
+      "file": "ui_banner_scroll.png",
+      "category": "ui",
+      "width": 234,
+      "height": 135,
+      "mode": "RGBA",
+      "kb": 27.0
+    },
+    {
+      "path": "art/ui/ui_bar_frame.png",
+      "file": "ui_bar_frame.png",
+      "category": "ui",
+      "width": 266,
+      "height": 68,
+      "mode": "RGBA",
+      "kb": 13.8
+    },
+    {
+      "path": "art/ui/ui_bottom_bar.png",
+      "file": "ui_bottom_bar.png",
+      "category": "ui",
+      "width": 1311,
+      "height": 307,
+      "mode": "RGBA",
+      "kb": 360.4
+    },
+    {
+      "path": "art/ui/ui_btn_celadon.png",
+      "file": "ui_btn_celadon.png",
+      "category": "ui",
+      "width": 234,
+      "height": 102,
+      "mode": "RGBA",
+      "kb": 28.4
+    },
+    {
+      "path": "art/ui/ui_btn_cinnabar.png",
+      "file": "ui_btn_cinnabar.png",
+      "category": "ui",
+      "width": 260,
+      "height": 105,
+      "mode": "RGBA",
+      "kb": 32.0
+    },
+    {
+      "path": "art/ui/ui_frame_blue.png",
+      "file": "ui_frame_blue.png",
+      "category": "ui",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 44.0
+    },
+    {
+      "path": "art/ui/ui_frame_gold.png",
+      "file": "ui_frame_gold.png",
+      "category": "ui",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 52.6
+    },
+    {
+      "path": "art/ui/ui_frame_green.png",
+      "file": "ui_frame_green.png",
+      "category": "ui",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 51.5
+    },
+    {
+      "path": "art/ui/ui_frame_purple.png",
+      "file": "ui_frame_purple.png",
+      "category": "ui",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 44.4
+    },
+    {
+      "path": "art/ui/ui_icon_dice.png",
+      "file": "ui_icon_dice.png",
+      "category": "ui",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 86.7
+    },
+    {
+      "path": "art/ui/ui_icon_lock.png",
+      "file": "ui_icon_lock.png",
+      "category": "ui",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 67.3
+    },
+    {
+      "path": "art/ui/ui_jade_medallion.png",
+      "file": "ui_jade_medallion.png",
+      "category": "ui",
+      "width": 260,
+      "height": 260,
+      "mode": "RGBA",
+      "kb": 131.5
+    },
+    {
+      "path": "art/ui/ui_nav_dock.png",
+      "file": "ui_nav_dock.png",
+      "category": "ui",
+      "width": 560,
+      "height": 180,
+      "mode": "RGBA",
+      "kb": 157.2
+    },
+    {
+      "path": "art/ui/ui_panel_scroll.png",
+      "file": "ui_panel_scroll.png",
+      "category": "ui",
+      "width": 498,
+      "height": 836,
+      "mode": "RGBA",
+      "kb": 393.8
+    },
+    {
+      "path": "art/ui/ui_scroll_banner.png",
+      "file": "ui_scroll_banner.png",
+      "category": "ui",
+      "width": 560,
+      "height": 243,
+      "mode": "RGBA",
+      "kb": 167.7
+    },
+    {
+      "path": "art/ui/ui_stat_lifespan.png",
+      "file": "ui_stat_lifespan.png",
+      "category": "ui",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 64.8
+    },
+    {
+      "path": "art/icons/icon_array.png",
+      "file": "icon_array.png",
+      "category": "icons",
+      "width": 279,
+      "height": 276,
+      "mode": "RGBA",
+      "kb": 148.5
+    },
+    {
+      "path": "art/icons/icon_bag.png",
+      "file": "icon_bag.png",
+      "category": "icons",
+      "width": 247,
+      "height": 276,
+      "mode": "RGBA",
+      "kb": 89.2
+    },
+    {
+      "path": "art/icons/icon_boss.png",
+      "file": "icon_boss.png",
+      "category": "icons",
+      "width": 255,
+      "height": 276,
+      "mode": "RGBA",
+      "kb": 105.6
+    },
+    {
+      "path": "art/icons/icon_demon.png",
+      "file": "icon_demon.png",
+      "category": "icons",
+      "width": 257,
+      "height": 276,
+      "mode": "RGBA",
+      "kb": 111.4
+    },
+    {
+      "path": "art/icons/icon_evt_baoxiang.png",
+      "file": "icon_evt_baoxiang.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 80.9
+    },
+    {
+      "path": "art/icons/icon_evt_leijie.png",
+      "file": "icon_evt_leijie.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 55.1
+    },
+    {
+      "path": "art/icons/icon_evt_lunhuijing.png",
+      "file": "icon_evt_lunhuijing.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 98.0
+    },
+    {
+      "path": "art/icons/icon_evt_shibei.png",
+      "file": "icon_evt_shibei.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 71.0
+    },
+    {
+      "path": "art/icons/icon_fabao_fayin.png",
+      "file": "icon_fabao_fayin.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 76.1
+    },
+    {
+      "path": "art/icons/icon_gear_daopao.png",
+      "file": "icon_gear_daopao.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 79.9
+    },
+    {
+      "path": "art/icons/icon_gear_yupei.png",
+      "file": "icon_gear_yupei.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 63.7
+    },
+    {
+      "path": "art/icons/icon_mirror.png",
+      "file": "icon_mirror.png",
+      "category": "icons",
+      "width": 284,
+      "height": 276,
+      "mode": "RGBA",
+      "kb": 121.6
+    },
+    {
+      "path": "art/icons/icon_path_array.png",
+      "file": "icon_path_array.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 99.1
+    },
+    {
+      "path": "art/icons/icon_path_body.png",
+      "file": "icon_path_body.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 91.1
+    },
+    {
+      "path": "art/icons/icon_path_dan.png",
+      "file": "icon_path_dan.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 61.2
+    },
+    {
+      "path": "art/icons/icon_path_sword.png",
+      "file": "icon_path_sword.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 78.8
+    },
+    {
+      "path": "art/icons/icon_pill.png",
+      "file": "icon_pill.png",
+      "category": "icons",
+      "width": 283,
+      "height": 276,
+      "mode": "RGBA",
+      "kb": 97.6
+    },
+    {
+      "path": "art/icons/icon_pill_juling.png",
+      "file": "icon_pill_juling.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 63.4
+    },
+    {
+      "path": "art/icons/icon_pill_pojing.png",
+      "file": "icon_pill_pojing.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 67.4
+    },
+    {
+      "path": "art/icons/icon_pill_zhuji.png",
+      "file": "icon_pill_zhuji.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 76.8
+    },
+    {
+      "path": "art/icons/icon_scroll.png",
+      "file": "icon_scroll.png",
+      "category": "icons",
+      "width": 304,
+      "height": 276,
+      "mode": "RGBA",
+      "kb": 104.7
+    },
+    {
+      "path": "art/icons/icon_stone.png",
+      "file": "icon_stone.png",
+      "category": "icons",
+      "width": 277,
+      "height": 276,
+      "mode": "RGBA",
+      "kb": 101.5
+    },
+    {
+      "path": "art/icons/icon_sword.png",
+      "file": "icon_sword.png",
+      "category": "icons",
+      "width": 274,
+      "height": 276,
+      "mode": "RGBA",
+      "kb": 61.8
+    },
+    {
+      "path": "art/icons/icon_tower.png",
+      "file": "icon_tower.png",
+      "category": "icons",
+      "width": 246,
+      "height": 276,
+      "mode": "RGBA",
+      "kb": 70.1
+    },
+    {
+      "path": "art/icons/icon_wpn_feijian.png",
+      "file": "icon_wpn_feijian.png",
+      "category": "icons",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "kb": 47.3
+    }
+  ]
 }

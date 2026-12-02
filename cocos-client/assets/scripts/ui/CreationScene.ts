@@ -1,5 +1,5 @@
 import { _decorator, Button, Color, Component, EditBox, Label, Node, ProgressBar, Sprite } from 'cc';
-import { ART_BG, ART_PORTRAITS, ART_UI } from '../data/AssetPaths';
+import { ASSET_PATHS } from '../data/AssetPaths';
 import { PATHS, RANDOM_DAO_NAMES, ROOTS } from '../data/CultivationConfig';
 import { Gender, PathId } from '../data/GameTypes';
 import { THEME_COLORS } from '../data/ThemeTokens';
@@ -39,7 +39,7 @@ export class CreationScene extends Component {
 
   public bindStore(store: StateStore): void {
     this.store = store;
-    void ArtLoader.applySprite(this.bgSprite, ART_BG.creationCloud);
+    void ArtLoader.applySprite(this.bgSprite, ASSET_PATHS.bg_creation_cloud);
     this.skinAndBindControls();
     this.refreshView();
   }
@@ -48,24 +48,24 @@ export class CreationScene extends Component {
     const panelSp = this.findNode(this.node, 'CreationPanel')?.getComponent(Sprite);
     if (panelSp) {
       panelSp.color = new Color().fromHEX(THEME_COLORS.xuanCard);
-      void ArtLoader.applySprite(panelSp, ART_UI.scrollBanner);
+      void ArtLoader.applySprite(panelSp, ASSET_PATHS.ui_panel_scroll);
     }
     const nameSp = this.findNode(this.node, 'NameInput')?.getComponent(Sprite);
-    if (nameSp) void ArtLoader.applySprite(nameSp, ART_UI.scrollBanner);
+    if (nameSp) void ArtLoader.applySprite(nameSp, ASSET_PATHS.ui_banner_scroll);
 
     const btnSkins: Array<[string, string, string]> = [
-      ['BtnRollName', ART_UI.scrollBanner, '#FFFFFF'],
-      ['BtnGenderM', ART_UI.scrollBanner, '#FFFFFF'],
-      ['BtnGenderF', ART_UI.scrollBanner, '#FFFFFF'],
-      ['BtnPathSword', ART_UI.scrollBanner, '#FFFFFF'],
-      ['BtnPathBody', ART_UI.scrollBanner, '#FFFFFF'],
-      ['BtnPathDan', ART_UI.scrollBanner, '#FFFFFF'],
-      ['BtnPathArray', ART_UI.scrollBanner, '#FFFFFF'],
-      ['BtnLock0', ART_UI.scrollBanner, '#FFFFFF'],
-      ['BtnLock1', ART_UI.scrollBanner, '#FFFFFF'],
-      ['BtnLock2', ART_UI.scrollBanner, '#FFFFFF'],
-      ['BtnRerollDestiny', ART_UI.scrollBanner, '#FFFFFF'],
-      ['BtnConfirmEnter', ART_UI.jadeMedallion, '#FFFFFF'],
+      ['BtnRollName', ASSET_PATHS.ui_btn_celadon, '#FFFFFF'],
+      ['BtnGenderM', ASSET_PATHS.ui_btn_celadon, '#FFFFFF'],
+      ['BtnGenderF', ASSET_PATHS.ui_btn_celadon, '#FFFFFF'],
+      ['BtnPathSword', ASSET_PATHS.ui_btn_celadon, '#FFFFFF'],
+      ['BtnPathBody', ASSET_PATHS.ui_btn_celadon, '#FFFFFF'],
+      ['BtnPathDan', ASSET_PATHS.ui_btn_celadon, '#FFFFFF'],
+      ['BtnPathArray', ASSET_PATHS.ui_btn_celadon, '#FFFFFF'],
+      ['BtnLock0', ASSET_PATHS.ui_btn_celadon, '#FFFFFF'],
+      ['BtnLock1', ASSET_PATHS.ui_btn_celadon, '#FFFFFF'],
+      ['BtnLock2', ASSET_PATHS.ui_btn_celadon, '#FFFFFF'],
+      ['BtnRerollDestiny', ASSET_PATHS.ui_btn_celadon, '#FFFFFF'],
+      ['BtnConfirmEnter', ASSET_PATHS.ui_btn_cinnabar, '#FFFFFF'],
     ];
     for (const [bName, art, tint] of btnSkins) {
       const sp = this.findNode(this.node, bName)?.getComponent(Sprite);
@@ -137,8 +137,8 @@ export class CreationScene extends Component {
 
   private refreshView(): void {
     const s = this.store.state;
-    const portraitKey = `${s.sex}_${s.path}` as keyof typeof ART_PORTRAITS;
-    void ArtLoader.applySprite(this.portraitSprite, ART_PORTRAITS[portraitKey]);
+    const portraitKey = `portrait_${s.sex}_${s.path}` as keyof typeof ASSET_PATHS;
+    void ArtLoader.applySprite(this.portraitSprite, ASSET_PATHS[portraitKey]);
 
     if (this.nameInput && !this.nameInput.string) this.nameInput.string = s.name;
     const root = ROOTS[s.rootIdx] ?? ROOTS[1];

@@ -1,5 +1,5 @@
 import { _decorator, Button, Component, Label, Node, Sprite, sys } from 'cc';
-import { ART_BG, ART_PORTRAITS, ART_UI } from '../data/AssetPaths';
+import { ASSET_PATHS } from '../data/AssetPaths';
 import { RANKS } from '../data/CultivationConfig';
 import { TabId } from '../data/GameTypes';
 import { calcCombatPower, tickCultivation } from '../core/CultivationEngine';
@@ -42,8 +42,8 @@ export class MainGameController extends Component {
   protected onLoad(): void {
     this.store = new StateStore(sys.localStorage);
     this.store.subscribe(() => this.refreshAll());
-    void ArtLoader.applySprite(this.navDockBg, ART_UI.navDock);
-    void ArtLoader.applySprite(this.guidePortrait, ART_PORTRAITS.npc_taixu);
+    void ArtLoader.applySprite(this.navDockBg, ASSET_PATHS.ui_bottom_bar);
+    void ArtLoader.applySprite(this.guidePortrait, ASSET_PATHS.portrait_npc_taixu);
 
     if (this.creationScene) {
       this.creationScene.bindStore(this.store);
@@ -55,17 +55,17 @@ export class MainGameController extends Component {
     if (this.mainHudRoot) {
       this.mainHudRoot.active = this.store.state.created;
       const topSp = this.mainHudRoot.getChildByName('TopHudBar')?.getComponent(Sprite);
-      if (topSp) void ArtLoader.applySprite(topSp, ART_UI.scrollBanner);
+      if (topSp) void ArtLoader.applySprite(topSp, ASSET_PATHS.ui_banner_scroll);
       const guideSp = this.guideBarNode?.getComponent(Sprite);
-      if (guideSp) void ArtLoader.applySprite(guideSp, ART_UI.scrollBanner);
+      if (guideSp) void ArtLoader.applySprite(guideSp, ASSET_PATHS.ui_panel_scroll);
       this.guideBarNode?.on(Button.EventType.CLICK, () => this.onGuideBarClick(), this);
       const nav = this.mainHudRoot.getChildByName('BottomNavDock');
       const tabs: Array<[string, TabId, string]> = [
-        ['TabCave', 'cave', ART_UI.navDongfu],
-        ['TabTown', 'town', ART_UI.navChengzhen],
-        ['TabExplore', 'explore', ART_UI.navLilian],
-        ['TabStory', 'story', ART_UI.navXiantu],
-        ['TabRole', 'role', ART_UI.navDongfu],
+        ['TabCave', 'cave', ASSET_PATHS.icon_dongfu],
+        ['TabTown', 'town', ASSET_PATHS.icon_chengzhen],
+        ['TabExplore', 'explore', ASSET_PATHS.icon_lilian],
+        ['TabStory', 'story', ASSET_PATHS.icon_xiantu],
+        ['TabRole', 'role', ASSET_PATHS.icon_renwu],
       ];
       for (const [nName, tid, art] of tabs) {
         const tn = nav?.getChildByName(nName);
@@ -102,11 +102,11 @@ export class MainGameController extends Component {
     this.refreshTopHud();
 
     const bgMap: Record<TabId, string> = {
-      cave: ART_BG.caveCultivation,
-      town: ART_BG.townQingxu,
-      explore: ART_BG.exploreYunyuan,
-      story: ART_BG.storyReincarnation,
-      role: ART_BG.roleProfile,
+      cave: ASSET_PATHS.bg_cave_cultivation,
+      town: ASSET_PATHS.bg_town_qingxu,
+      explore: ASSET_PATHS.bg_explore_yunyuan,
+      story: ASSET_PATHS.bg_story_reincarnation,
+      role: ASSET_PATHS.bg_role_profile,
     };
     void ArtLoader.applySprite(this.sceneBg, bgMap[s.curTab]);
 

@@ -2,7 +2,7 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "53934b51-aabf-40ab-b79b-aeb8515b38b8",
+  "uuid": "7a75184f-2637-4a30-ac45-59624f19bbc4",
   "files": [
     ".jpg",
     ".json"
@@ -10,7 +10,7 @@
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "53934b51-aabf-40ab-b79b-aeb8515b38b8@6c48a",
+      "uuid": "7a75184f-2637-4a30-ac45-59624f19bbc4@6c48a",
       "displayName": "bg_town_qingxu",
       "id": "6c48a",
       "name": "texture",
@@ -22,7 +22,7 @@
         "mipfilter": "none",
         "anisotropy": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "53934b51-aabf-40ab-b79b-aeb8515b38b8",
+        "imageUuidOrDatabaseUri": "7a75184f-2637-4a30-ac45-59624f19bbc4",
         "visible": false
       },
       "ver": "1.0.22",
@@ -34,7 +34,7 @@
     },
     "f9941": {
       "importer": "sprite-frame",
-      "uuid": "53934b51-aabf-40ab-b79b-aeb8515b38b8@f9941",
+      "uuid": "7a75184f-2637-4a30-ac45-59624f19bbc4@f9941",
       "displayName": "bg_town_qingxu",
       "id": "f9941",
       "name": "spriteFrame",
@@ -114,7 +114,7 @@
           ]
         },
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "53934b51-aabf-40ab-b79b-aeb8515b38b8@6c48a",
+        "imageUuidOrDatabaseUri": "7a75184f-2637-4a30-ac45-59624f19bbc4@6c48a",
         "atlasUuid": ""
       },
       "ver": "1.0.12",
@@ -129,6 +129,6 @@
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": false,
-    "redirect": "53934b51-aabf-40ab-b79b-aeb8515b38b8@6c48a"
+    "redirect": "7a75184f-2637-4a30-ac45-59624f19bbc4@6c48a"
   }
 }

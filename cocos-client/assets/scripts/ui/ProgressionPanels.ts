@@ -1,5 +1,5 @@
 import { _decorator, Button, Component, Label, Node, Sprite } from 'cc';
-import { ART_UI } from '../data/AssetPaths';
+import { ASSET_PATHS } from '../data/AssetPaths';
 import { NPC_PROFILES, STORY_CHAPTERS, STORY_NODES } from '../data/StoryConfig';
 import { reincarnate } from '../core/CultivationEngine';
 import { StateStore } from '../core/StateStore';
@@ -32,7 +32,7 @@ export class ProgressionPanels extends Component {
     this.store = store;
     for (const bName of ['BtnExploreYunyuan', 'BtnReincarnate']) {
       const sp = this.findNode(this.node, bName)?.getComponent(Sprite);
-      if (sp) void ArtLoader.applySprite(sp, ART_UI.scrollBanner);
+      if (sp) void ArtLoader.applySprite(sp, ASSET_PATHS.ui_btn_cinnabar);
     }
     if (!this.eventsBound) {
       this.eventsBound = true;

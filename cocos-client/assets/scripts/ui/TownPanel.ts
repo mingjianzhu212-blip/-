@@ -1,5 +1,5 @@
 import { _decorator, Button, Component, Label, Node, Sprite } from 'cc';
-import { ART_PORTRAITS, ART_UI } from '../data/AssetPaths';
+import { ASSET_PATHS } from '../data/AssetPaths';
 import { challengeTowerFloor } from '../core/CultivationEngine';
 import { advanceGuide } from '../core/GuideEngine';
 import { StateStore } from '../core/StateStore';
@@ -31,11 +31,11 @@ export class TownPanel extends Component {
 
   public bindStore(store: StateStore): void {
     this.store = store;
-    void ArtLoader.applySprite(this.cuijiuPortrait, ART_PORTRAITS.npc_cuijiu);
-    void ArtLoader.applySprite(this.shenbeiPortrait, ART_PORTRAITS.npc_shenbei);
+    void ArtLoader.applySprite(this.cuijiuPortrait, ASSET_PATHS.portrait_npc_cuijiu);
+    void ArtLoader.applySprite(this.shenbeiPortrait, ASSET_PATHS.portrait_npc_shenbei);
     for (const bName of ['BtnChallengeTower', 'BtnSignStele']) {
       const sp = this.findNode(this.node, bName)?.getComponent(Sprite);
-      if (sp) void ArtLoader.applySprite(sp, ART_UI.scrollBanner);
+      if (sp) void ArtLoader.applySprite(sp, ASSET_PATHS.ui_btn_celadon);
     }
     if (!this.eventsBound) {
       this.eventsBound = true;

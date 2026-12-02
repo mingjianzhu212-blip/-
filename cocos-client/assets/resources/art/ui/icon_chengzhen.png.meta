@@ -2,7 +2,7 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "99435db0-5f28-49b3-9f06-d29fd190ffd1",
+  "uuid": "060ceaca-824e-497c-9c75-1ca5446b8ac5",
   "files": [
     ".json",
     ".png"
@@ -10,7 +10,7 @@
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "99435db0-5f28-49b3-9f06-d29fd190ffd1@6c48a",
+      "uuid": "060ceaca-824e-497c-9c75-1ca5446b8ac5@6c48a",
       "displayName": "icon_chengzhen",
       "id": "6c48a",
       "name": "texture",
@@ -22,7 +22,7 @@
         "mipfilter": "none",
         "anisotropy": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "99435db0-5f28-49b3-9f06-d29fd190ffd1",
+        "imageUuidOrDatabaseUri": "060ceaca-824e-497c-9c75-1ca5446b8ac5",
         "visible": false
       },
       "ver": "1.0.22",
@@ -34,7 +34,7 @@
     },
     "f9941": {
       "importer": "sprite-frame",
-      "uuid": "99435db0-5f28-49b3-9f06-d29fd190ffd1@f9941",
+      "uuid": "060ceaca-824e-497c-9c75-1ca5446b8ac5@f9941",
       "displayName": "icon_chengzhen",
       "id": "f9941",
       "name": "spriteFrame",
@@ -114,7 +114,7 @@
           ]
         },
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "99435db0-5f28-49b3-9f06-d29fd190ffd1@6c48a",
+        "imageUuidOrDatabaseUri": "060ceaca-824e-497c-9c75-1ca5446b8ac5@6c48a",
         "atlasUuid": ""
       },
       "ver": "1.0.12",
@@ -129,6 +129,6 @@
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": true,
-    "redirect": "99435db0-5f28-49b3-9f06-d29fd190ffd1@6c48a"
+    "redirect": "060ceaca-824e-497c-9c75-1ca5446b8ac5@6c48a"
   }
 }
