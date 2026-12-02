@@ -74,3 +74,50 @@ test('核心破境垫刀与八步引导闭环逻辑仿真', () => {
     assert.ok(engTs.includes(`export function ${fn}`), `Missing exported function: ${fn}`);
   }
 });
+
+test('场景完整性防呆：所有 .scene 禁止残留无效脚本 UUID 与空组件引用', () => {
+  const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const compressUuid = (u) => {
+    const h = u.replace(/-/g, '');
+    let out = h.slice(0, 5);
+    for (let i = 5; i < 32; i += 3) {
+      const v = parseInt(h.slice(i, i + 3), 16);
+      out += BASE64[v >> 6] + BASE64[v & 63];
+    }
+    return out;
+  };
+
+  const validTypes = new Map();
+  const uiDir = path.join(COCOS_ROOT, 'assets/scripts/ui');
+  for (const f of fs.readdirSync(uiDir)) {
+    if (!f.endsWith('.ts.meta')) continue;
+    const meta = JSON.parse(fs.readFileSync(path.join(uiDir, f), 'utf8'));
+    const tsSrc = fs.readFileSync(path.join(uiDir, f.replace(/\.meta$/, '')), 'utf8');
+    validTypes.set(compressUuid(meta.uuid), { name: f.replace(/\.ts\.meta$/, ''), src: tsSrc });
+  }
+
+  const scenesDir = path.join(COCOS_ROOT, 'assets/scenes');
+  const scenes = fs.readdirSync(scenesDir).filter((f) => f.endsWith('.scene'));
+  assert.ok(scenes.length > 0, 'assets/scenes 下必须存在至少一个 .scene');
+  for (const scName of scenes) {
+    const sc = JSON.parse(fs.readFileSync(path.join(scenesDir, scName), 'utf8'));
+    for (const obj of sc) {
+      const t = obj?.__type__;
+      if (t && !String(t).startsWith('cc.')) {
+        assert.ok(validTypes.has(t), `${scName} 引用了已删除或无效的脚本 UUID: ${t}`);
+      }
+      if (t === 'cc.Node') {
+        for (const compRef of obj._components || []) {
+          assert.ok(compRef && typeof compRef.__id__ === 'number' && sc[compRef.__id__], `${scName} 节点 ${obj._name} 存在空组件引用`);
+        }
+      }
+      if (t === 'cc.ClickEvent') {
+        const targetNode = sc[obj.target?.__id__];
+        assert.ok(targetNode, `${scName} ClickEvent 缺少 target 节点`);
+        const matchScript = [...validTypes.values()].find((v) => v.name === obj._componentName);
+        assert.ok(matchScript, `${scName} ClickEvent 引用了不存在的组件: ${obj._componentName}`);
+        assert.ok(matchScript.src.includes(`${obj.handler}(`), `${scName} ${obj._componentName} 缺少事件处理函数: ${obj.handler}`);
+      }
+    }
+  }
+});
