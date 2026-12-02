@@ -544,3 +544,39 @@ test('完整宗门系统：四大仙门择宗、上香俸禄、捐石建宗、�
   assert.equal(s.sect.skills.sword_art, 1, '改投他宗应保留已参悟的镇宗秘法');
   assert.ok(engine.getIdleRate() >= idleBefore);
 });
+
+test('每日日课：打坐/历练/镇塔/开炉自动计数、领奖、全勤礼匣与 08:00 跨天防回拨', () => {
+  const { GameEngine } = loadTsModule('core/GameEngine.ts');
+  const { createInitialState } = loadTsModule('core/GameState.ts');
+  const { DailySystem } = loadTsModule('core/DailySystem.ts');
+  let nowMs = Date.UTC(2026, 10, 29, 12);
+  const engine = new GameEngine(createInitialState(), { random: () => 0, now: () => nowMs });
+
+  for (let i = 0; i < 10; i++) engine.sitAndMeditate();
+  let ov = engine.getDailyView();
+  assert.equal(ov.tasks.find(t => t.id === 'sit').prog, 10);
+  assert.equal(ov.tasks.find(t => t.id === 'sit').done, true);
+
+  const stoneBefore = engine.state.stone;
+  assert.equal(engine.claimDailyTask('sit').ok, true);
+  assert.ok(engine.state.stone > stoneBefore);
+  assert.equal(engine.claimDailyTask('sit').ok, false, '不可重复领取');
+
+  DailySystem.bump(engine.state, 'train', 3, nowMs);
+  DailySystem.bump(engine.state, 'tower', 1, nowMs);
+  DailySystem.bump(engine.state, 'craft', 2, nowMs);
+  ov = engine.getDailyView();
+  assert.equal(ov.allDone, true);
+  assert.equal(engine.claimDailyAllBonus().ok, true);
+  assert.equal(engine.claimDailyAllBonus().ok, false, '全勤礼匣不可重复开启');
+
+  // 时间回拨不重置
+  nowMs = Date.UTC(2026, 10, 28, 12);
+  assert.equal(engine.getDailyView().allDone, true);
+
+  // 次日 08:00 后自动重置
+  nowMs = Date.UTC(2026, 10, 30, 12);
+  const nextOv = engine.getDailyView();
+  assert.equal(nextOv.completedCount, 0);
+  assert.equal(nextOv.bonusClaimed, false);
+});

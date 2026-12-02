@@ -68,6 +68,7 @@ import {
   wuPct,
 } from './ProgressionMath';
 import { EQUIP_SLOTS, SLOT_NAME } from '../data/EquipmentData';
+import { DailySystem, type DailyOverview, type DailyTaskId } from './DailySystem';
 import { StorySystem } from './StorySystem';
 import {
   breakthrough,
@@ -342,6 +343,7 @@ export class GameEngine {
       ? needOf(s.rank) * 0.5
       : Math.max(expRate(s, this.now()) * 10, needOf(s.rank) * 0.002) * fateSitMult(s);
     const gain = addActiveExp(s, raw, this.now());
+    DailySystem.bump(s, 'sit', 1, this.now());
     this.pollGuide();
     this.commit();
     return { ok: true, gold: true, message: `${message}吐纳一炷香，修为 +${GameEngine.formatNumber(gain)}` };
@@ -563,6 +565,7 @@ export class GameEngine {
       return { ok: false, message: `今日云渊寻访机缘已满（${limit}/${limit}），明日雾散再来。` };
     }
     s.acts.herb = used + 1;
+    DailySystem.bump(s, 'train', 1, this.now());
     const enc = AdventureSystem.triggerWildEncounter(s, 0.72, this.random, this.now());
     this.commit();
     return { ok: true, gold: enc.rare, message: `${enc.message}（今日寻访 ${s.acts.herb}/${limit}）` };
@@ -776,6 +779,7 @@ export class GameEngine {
       });
     }
     s.alchemyN = (s.alchemyN || 0) + (bld === 'alchemy' ? 1 : 0);
+    if (success) DailySystem.bump(s, 'craft', 1, this.now());
     this.gainMasteryExp(bld, tier, success);
     this.commit();
     return {
@@ -898,6 +902,7 @@ export class GameEngine {
     }
     ensureDay(this.state, this.now());
     this.state.day.dec.risk = 1;
+    DailySystem.bump(this.state, 'tower', 1, this.now());
     const mat = floor % 5 === 0 ? 'mat_core' : 'mat_bone';
     const stoneReward = Math.floor(needOf(this.state.rank) * (0.6 + floor * 0.08));
     const times = floor % 10 === 0 ? 2 : 1;
@@ -1137,6 +1142,7 @@ export class GameEngine {
     s.stats.stoneEarned = (s.stats.stoneEarned || 0) + stone;
     const matId = s.towerMax >= 5 ? 'mat_core' : 'mat_bone';
     InventorySystem.add(s, matId, ITEMS[matId]?.n, Math.max(1, Math.min(4, Math.ceil(s.towerMax / 3))));
+    DailySystem.bump(s, 'tower', 1, this.now());
     this.commit();
     return {
       ok: true,
@@ -1343,6 +1349,7 @@ export class GameEngine {
   huntBeast(): ActionResult {
     const r = HuntSystem.startStrongest(this.state, this.getTotalPower());
     if (!r.ok) return r;
+    DailySystem.bump(this.state, 'train', 1, this.now());
     AdventureSystem.append(this.state, r.message);
     return this.result(true, r.message, true);
   }
@@ -1375,6 +1382,26 @@ export class GameEngine {
       fortuneText: `气运机缘 ×${fortuneMult.toFixed(2)}`,
       logs: AdventureSystem.getLogs(this.state),
     };
+  }
+
+  getDailyView(): DailyOverview {
+    return DailySystem.getOverview(this.state, this.now());
+  }
+
+  claimDailyTask(taskId: DailyTaskId): ActionResult {
+    const r = DailySystem.claimTask(this.state, taskId, this.now());
+    if (r.ok) this.commit();
+    return { ok: r.ok, gold: r.ok, message: r.message };
+  }
+
+  claimDailyAllBonus(): ActionResult {
+    const r = DailySystem.claimAllBonus(this.state, this.now());
+    if (r.ok) this.commit();
+    return { ok: r.ok, gold: r.ok, message: r.message };
+  }
+
+  getStoryDetail() {
+    return StorySystem.view(this.state, this.now());
   }
 
   claimStory(): ActionResult {

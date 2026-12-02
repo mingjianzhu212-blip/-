@@ -5,6 +5,7 @@ import { applySprite } from './AssetLoader';
 import { AlchemySubView } from './AlchemySubView';
 import { BreakthroughVFX } from './BreakthroughVFX';
 import { CaveAuraVFX } from './CaveAuraVFX';
+import { DailySubView } from './DailySubView';
 import { ForgeSubView } from './ForgeSubView';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
@@ -46,6 +47,8 @@ export class CaveView extends Component {
   private auraVfx: CaveAuraVFX | null = null;
   private breakVfx: BreakthroughVFX | null = null;
   private styled = false;
+  private dailyBadgeNode: Node | null = null;
+  private dailyBadgeLabel: Label | null = null;
 
   onEnable(): void {
     this.unbindEvents();
@@ -69,6 +72,8 @@ export class CaveView extends Component {
     bind(this.forgeButton?.node ?? this.node.getChildByName('BtnForge'), () => this.onClickForge());
     bind(this.hatchButton?.node ?? this.node.getChildByName('BtnHatch'), () => this.onClickHatch());
     bind(this.bagButton?.node ?? this.node.getChildByName('BtnBag'), () => this.onClickBag());
+    const dailyBtnNode = this.ensureDailyEntryButton();
+    bind(dailyBtnNode, () => DailySubView.open('daily'));
     const engine = GameApp.instance?.engine;
     if (!engine) return;
     this.unsub = engine.bus.on('state:changed', () => this.refresh());
@@ -169,6 +174,39 @@ export class CaveView extends Component {
       this.feedbackLabel.fontSize = 17;
       XianxiaFontManager.applyToLabel(this.feedbackLabel);
     }
+  }
+
+  private ensureDailyEntryButton(): Node | null {
+    if (typeof UITransform !== 'function') return null;
+    let node = this.node.getChildByName('BtnDailyQuest');
+    if (!node) {
+      node = new Node('BtnDailyQuest');
+      node.layer = this.node.layer;
+      node.setPosition(-264, 300, 0);
+      this.node.addChild(node);
+      node.addComponent(Button);
+    }
+    this.applyPackDockIcon(node, ART_132.beastsEvents.evtShibei, '日课·道途');
+    let badge = node.getChildByName('DailyBadge');
+    if (!badge) {
+      badge = new Node('DailyBadge');
+      badge.layer = node.layer;
+      badge.setPosition(34, 34, 0);
+      setCustomSprite(badge, ART_132.ui.badgeQuest, 28, 28);
+      node.addChild(badge);
+      const bLblNode = new Node('Count');
+      bLblNode.layer = node.layer;
+      bLblNode.addComponent(UITransform).setContentSize(28, 28);
+      const bLbl = bLblNode.addComponent(Label);
+      bLbl.fontSize = 15;
+      bLbl.color = new Color().fromHEX(PACK_COLORS.WHITE_INK);
+      badge.addChild(bLblNode);
+      this.dailyBadgeLabel = bLbl;
+    } else {
+      this.dailyBadgeLabel = badge.getChildByName('Count')?.getComponent(Label) ?? null;
+    }
+    this.dailyBadgeNode = badge;
+    return node;
   }
 
   private applyPackDockIcon(node: Node, iconPath: string, labelText?: string): void {
@@ -439,5 +477,12 @@ export class CaveView extends Component {
       if (lbl) lbl.string = '灵兽';
     }
     if (this.bagButton) this.bagButton.interactable = alive;
+    if (this.dailyBadgeNode) {
+      const ov = engine.getDailyView();
+      const storyClaimable = engine.getStoryDetail().current?.canClaim ? 1 : 0;
+      const total = ov.claimableCount + storyClaimable;
+      this.dailyBadgeNode.active = total > 0;
+      if (this.dailyBadgeLabel) this.dailyBadgeLabel.string = total > 0 ? String(total) : '';
+    }
   }
 }
