@@ -117,16 +117,24 @@ export class ForgeSubView extends Component {
     if (!this.node.active || !this.anvilFxGfx?.isValid) return;
     this.flameTime += dt;
     if (this.strikeTimer > 0) this.strikeTimer = Math.max(0, this.strikeTimer - dt);
-    const boost = this.strikeTimer > 0 ? 1 + this.strikeTimer * 1.5 : 1;
+    const boost = this.strikeTimer > 0 ? 1 + this.strikeTimer * 1.4 : 1;
     const g = this.anvilFxGfx;
     g.clear();
-    const r = (54 + Math.sin(this.flameTime * 3.6) * 4) * boost;
-    g.fillColor = this.strikeTimer > 0 ? new Color(214, 96, 44, 80) : new Color(196, 132, 54, 40);
-    g.circle(0, 0, r);
+    // 深墨铸剑台底盘，衬托手绘水墨飞剑锋芒与炽金锻火
+    g.fillColor = new Color(36, 31, 27, 232);
+    g.circle(0, -4, 74);
     g.fill();
-    g.strokeColor = this.strikeTimer > 0 ? new Color(238, 178, 72, 225) : new Color(198, 164, 104, 160);
+    g.strokeColor = new Color(212, 176, 108, 225);
+    g.lineWidth = 2.0;
+    g.circle(0, -4, 74);
+    g.stroke();
+    const r = (54 + Math.sin(this.flameTime * 3.6) * 4) * boost;
+    g.fillColor = this.strikeTimer > 0 ? new Color(234, 112, 48, 105) : new Color(204, 142, 58, 58);
+    g.circle(0, -4, r);
+    g.fill();
+    g.strokeColor = this.strikeTimer > 0 ? new Color(252, 204, 92, 240) : new Color(198, 164, 104, 175);
     g.lineWidth = this.strikeTimer > 0 ? 2.6 : 1.5;
-    g.circle(0, 0, r);
+    g.circle(0, -4, r);
     g.stroke();
     if (this.anvilNode?.isValid) {
       const shake = this.strikeTimer > 0 ? Math.sin(this.flameTime * 48) * 4 * this.strikeTimer : 0;

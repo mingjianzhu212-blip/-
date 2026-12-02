@@ -550,9 +550,9 @@ export class SectTabView extends Component {
     drawCardBox(row.addComponent(Graphics), 678, h, {
       radius: 14,
       fillHex: '#FFFDF7',
-      fillAlpha: 242,
+      fillAlpha: 222,
       borderHex: '#D5C09A',
-      borderAlpha: 185,
+      borderAlpha: 190,
     });
     this.contentRoot.addChild(row);
 

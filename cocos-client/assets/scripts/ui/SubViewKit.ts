@@ -139,21 +139,39 @@ export function setCustomSprite(node: Node, artPath: string, w: number, h: numbe
 export function drawPaperPanel(g: Graphics, w: number, h: number, radius = 18, fillAlpha = 252): void {
   g.clear();
   // 深墨柔和投影
-  g.fillColor = new Color(22, 18, 14, 78);
-  g.roundRect(-w / 2 + 5, -h / 2 - 5, w, h, radius);
+  g.fillColor = new Color(16, 13, 10, 96);
+  g.roundRect(-w / 2 + 6, -h / 2 - 7, w, h, radius);
   g.fill();
-  // 素雅宣纸卷轴底
-  g.fillColor = new Color(248, 243, 232, fillAlpha);
+  // 温润古宣纸卷轴底
+  g.fillColor = new Color(249, 244, 232, fillAlpha);
   g.roundRect(-w / 2, -h / 2, w, h, radius);
   g.fill();
-  // 外细墨线 + 内淡金线
-  g.strokeColor = new Color(72, 58, 44, 185);
-  g.lineWidth = 2.0;
+  // 顶部与底部极淡茶墨渐变晕染，增加卷轴层次
+  g.fillColor = new Color(235, 224, 200, 95);
+  g.roundRect(-w / 2 + 6, h / 2 - 140, w - 12, 132, 12);
+  g.fill();
+  g.fillColor = new Color(235, 224, 200, 75);
+  g.roundRect(-w / 2 + 6, -h / 2 + 8, w - 12, 86, 12);
+  g.fill();
+  // 外深墨线 + 内鎏金双框
+  g.strokeColor = new Color(62, 48, 36, 215);
+  g.lineWidth = 2.2;
   g.roundRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, Math.max(4, radius - 1));
   g.stroke();
-  g.strokeColor = new Color(204, 172, 112, 175);
-  g.lineWidth = 1.1;
-  g.roundRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, Math.max(3, radius - 4));
+  g.strokeColor = new Color(208, 174, 108, 205);
+  g.lineWidth = 1.2;
+  g.roundRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12, Math.max(3, radius - 5));
+  g.stroke();
+  // 四角古风回纹金角饰
+  const cx = w / 2 - 14;
+  const cy = h / 2 - 14;
+  g.strokeColor = new Color(196, 158, 92, 220);
+  g.lineWidth = 2.0;
+  for (const [sx, sy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    g.moveTo(sx * cx, sy * (cy - 14));
+    g.lineTo(sx * cx, sy * cy);
+    g.lineTo(sx * (cx - 14), sy * cy);
+  }
   g.stroke();
 }
 
@@ -167,13 +185,21 @@ export function drawCardBox(
   const fill = new Color().fromHEX(opts.fillHex ?? '#FCF9F1');
   fill.a = opts.fillAlpha ?? 242;
   const stroke = new Color().fromHEX(opts.borderHex ?? '#D2C1A2');
-  stroke.a = opts.borderAlpha ?? 185;
+  stroke.a = opts.borderAlpha ?? 195;
   g.clear();
+  // 轻柔卡片底部阴影，告别纸片扁平感
+  g.fillColor = new Color(36, 28, 20, 26);
+  g.roundRect(-w / 2 + 2, -h / 2 - 3, w, h, r);
+  g.fill();
   g.fillColor = fill;
   g.roundRect(-w / 2, -h / 2, w, h, r);
   g.fill();
+  // 顶部极细高光
+  g.fillColor = new Color(255, 255, 255, 60);
+  g.roundRect(-w / 2 + 4, h / 2 - 7, w - 8, 5, 3);
+  g.fill();
   g.strokeColor = stroke;
-  g.lineWidth = opts.lineWidth ?? 1.3;
+  g.lineWidth = opts.lineWidth ?? 1.4;
   g.roundRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, Math.max(3, r - 1));
   g.stroke();
 }
@@ -232,12 +258,23 @@ export function createPillButton(
   const bg = node.addComponent(Graphics);
   const r = Math.round(h * 0.44);
   const fill = new Color().fromHEX(enabled ? (opts.fillHex ?? '#2B6E6E') : '#E5DEC9');
+  // 漆器玉牌质感：柔和底影 + 主色 + 顶部微光 + 细金内框
+  if (enabled) {
+    bg.fillColor = new Color(20, 16, 12, 56);
+    bg.roundRect(-w / 2 + 1, -h / 2 - 2.5, w, h, r);
+    bg.fill();
+  }
   bg.fillColor = fill;
   bg.roundRect(-w / 2, -h / 2, w, h, r);
   bg.fill();
+  if (enabled) {
+    bg.fillColor = new Color(255, 255, 255, 42);
+    bg.roundRect(-w / 2 + 6, 2, w - 12, Math.max(6, h * 0.36), Math.max(4, r * 0.6));
+    bg.fill();
+  }
   if (opts.borderHex) {
     bg.strokeColor = new Color().fromHEX(enabled ? opts.borderHex : '#C7BBA4');
-    bg.lineWidth = 1.4;
+    bg.lineWidth = 1.5;
     bg.roundRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, Math.max(4, r - 1));
     bg.stroke();
   }

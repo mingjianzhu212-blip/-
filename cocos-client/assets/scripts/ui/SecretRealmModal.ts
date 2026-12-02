@@ -1,9 +1,11 @@
-import { _decorator, Button, Color, Component, Graphics, Label, Node, UITransform } from 'cc';
+import { _decorator, Button, Color, Component, Graphics, Label, Node, Sprite, UITransform } from 'cc';
+import { ART_SCENES } from '../core/ArtRegistry';
 import { BEASTS } from '../data/PetData';
 import { ITEMS } from '../data/ItemData';
-import { THEME_COLORS } from '../data/ThemeTokens';
+import { ART_MANIFEST, THEME_COLORS } from '../data/ThemeTokens';
 import { InventorySystem } from '../core/InventorySystem';
 import { ActionBattleModal } from './ActionBattleModal';
+import { CocosArtLoader } from './CocosArtLoader';
 import { GameApp } from './GameApp';
 import { GuqinAudio } from './GuqinAudio';
 import { InkMotion } from './InkMotion';
@@ -359,6 +361,21 @@ export class SecretRealmModal extends Component {
 
     clearChildren(this.bodyRoot);
 
+    // 0. 秘境棋盘底层铺设真实水墨云渊山水画卷，让 5×5 云台格宛如悬浮仙山之上
+    const mapBg = new Node('RealmMapSceneBg');
+    mapBg.layer = this.bodyRoot.layer;
+    mapBg.addComponent(UITransform).setContentSize(656, 656);
+    mapBg.setPosition(0, 26, 0);
+    const bgSp = mapBg.addComponent(Sprite);
+    bgSp.type = Sprite.Type.SIMPLE;
+    const sizeModeEnum = (Sprite as unknown as { SizeMode?: { CUSTOM?: number } }).SizeMode;
+    if (sizeModeEnum?.CUSTOM !== undefined) {
+      (bgSp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnum.CUSTOM;
+    }
+    bgSp.color = new Color(245, 240, 228, 175);
+    void CocosArtLoader.shared.apply(bgSp, ART_SCENES.exploreSecretRealm);
+    this.bodyRoot.addChild(mapBg);
+
     // 1. 渲染 5×5 水墨秘境棋盘
     const cell = 118;
     const gap = 10;
@@ -394,6 +411,7 @@ export class SecretRealmModal extends Component {
       drawCardBox(node.addComponent(Graphics), cell, cell, {
         radius: 14,
         fillHex: fill,
+        fillAlpha: t.revealed || isHere ? 236 : 196,
         borderHex: border,
         lineWidth: isHere || isAdj ? 2.2 : 1.2,
       });
@@ -404,18 +422,20 @@ export class SecretRealmModal extends Component {
       this.bodyRoot.addChild(node);
 
       if (isHere) {
+        const sex = GameApp.instance?.engine?.state.sex;
+        const avatarArt = sex === 'f' ? ART_MANIFEST.ui.avatarFemale : ART_MANIFEST.ui.avatarMale;
         const sp = new Node('HereIcon');
         sp.layer = node.layer;
         sp.setPosition(0, 12, 0);
-        setCustomSprite(sp, ITEM_ART.weapon2, 62, 62);
+        setCustomSprite(sp, avatarArt, 64, 64);
         node.addChild(sp);
         createLabelNode(node, 'Lbl', '道友在此', { y: -36, w: 108, h: 22, fontSize: 14, colorHex: THEME_COLORS.JADE });
       } else if (!t.revealed) {
-        createLabelNode(node, 'Fog', isAdj ? '云雾\n(可探)' : '迷雾', {
+        createLabelNode(node, 'Fog', isAdj ? '云深可探' : '云雾缭绕', {
           w: 100,
-          h: 44,
-          fontSize: 15,
-          colorHex: isAdj ? '#5E4B32' : '#968B78',
+          h: 36,
+          fontSize: 14,
+          colorHex: isAdj ? '#4E3C24' : '#7C7262',
         });
       } else if (t.cleared) {
         createLabelNode(node, 'Done', '已探', { w: 96, h: 26, fontSize: 15, colorHex: THEME_COLORS.INK_MUTE });

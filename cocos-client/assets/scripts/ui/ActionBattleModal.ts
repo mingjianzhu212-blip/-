@@ -9,6 +9,7 @@ import {
   Sprite,
   UITransform,
 } from 'cc';
+import { ART_SCENES } from '../core/ArtRegistry';
 import { ART_PATHS } from '../data/AssetPaths';
 import { BEAST_BY_ID, BEASTS, BeastDefinition } from '../data/PetData';
 import { THEME_COLORS } from '../data/ThemeTokens';
@@ -70,6 +71,22 @@ interface Spark {
   size: number;
 }
 
+interface RingVfx {
+  x: number;
+  y: number;
+  t: number;
+  dur: number;
+  maxR: number;
+  color: Color;
+}
+
+interface FloatDmg {
+  node: Node;
+  t: number;
+  dur: number;
+  startY: number;
+}
+
 /**
  * 全屏实时可操作「御剑斩妖」弹幕走位实战舞台：
  * - 手机单指拖动 / 电脑鼠标按住拖动 或 WASD/方向键 自由御剑走位
@@ -113,6 +130,7 @@ export class ActionBattleModal extends Component {
 
   private elapsed = 0;
   private shakeTimer = 0;
+  private ultFlashTimer = 0;
 
   // 输入状态（触摸拖动 + 键盘 WASD）
   private dragging = false;
@@ -125,9 +143,13 @@ export class ActionBattleModal extends Component {
   private bullets: Bullet[] = [];
   private warns: WarnZone[] = [];
   private sparks: Spark[] = [];
+  private rings: RingVfx[] = [];
+  private floats: FloatDmg[] = [];
+  private dmgLayer: Node | null = null;
 
   // UI 节点引用
   private arenaNode: Node | null = null;
+  private arenaBgSprite: Sprite | null = null;
   private fxGfx: Graphics | null = null;
   private heroNode: Node | null = null;
   private bossNode: Node | null = null;
@@ -290,29 +312,47 @@ export class ActionBattleModal extends Component {
       onClick: () => this.close(),
     });
 
-    // 3. 中央可操控水墨战场（664×700）
+    // 3. 中央可操控水墨实战战场（664×700，铺设真实山水/镇妖塔水墨画卷底图 + 暗金阵纹氛围罩）
     const arena = new Node('BattleArena');
     arena.layer = this.node.layer;
     const arenaUi = arena.addComponent(UITransform);
     arenaUi.setContentSize(this.arenaW, this.arenaH);
     arena.setPosition(0, 62, 0);
-    const ag = arena.addComponent(Graphics);
-    // 淡墨宣纸云渊底板 + 八卦阵纹底图
-    ag.fillColor = new Color(246, 240, 226, 248);
-    ag.roundRect(-this.arenaW / 2, -this.arenaH / 2, this.arenaW, this.arenaH, 18);
-    ag.fill();
-    ag.strokeColor = new Color(198, 164, 104, 220);
-    ag.lineWidth = 2.2;
-    ag.roundRect(-this.arenaW / 2 + 1, -this.arenaH / 2 + 1, this.arenaW - 2, this.arenaH - 2, 17);
-    ag.stroke();
-    // 淡淡八卦同心阵纹增加空间参照
-    ag.strokeColor = new Color(188, 172, 144, 72);
-    ag.lineWidth = 1.4;
-    ag.circle(0, 0, 140);
-    ag.circle(0, 0, 250);
-    ag.stroke();
     this.node.addChild(arena);
     this.arenaNode = arena;
+
+    // 真实水墨场景底图（随镇妖塔/秘境自动切换）
+    const bgImgNode = new Node('ArenaSceneBg');
+    bgImgNode.layer = arena.layer;
+    bgImgNode.addComponent(UITransform).setContentSize(this.arenaW - 4, this.arenaH - 4);
+    const bgSp = bgImgNode.addComponent(Sprite);
+    bgSp.type = Sprite.Type.SIMPLE;
+    const sizeModeEnumBg = (Sprite as unknown as { SizeMode?: { CUSTOM?: number } }).SizeMode;
+    if (sizeModeEnumBg?.CUSTOM !== undefined) {
+      (bgSp as unknown as { sizeMode?: number }).sizeMode = sizeModeEnumBg.CUSTOM;
+    }
+    bgSp.color = new Color(224, 218, 206, 255);
+    arena.addChild(bgImgNode);
+    this.arenaBgSprite = bgSp;
+
+    // 暗墨氛围压暗罩 + 鎏金战台边框 + 淡淡八卦法阵
+    const frameNode = new Node('ArenaFrameOverlay');
+    frameNode.layer = arena.layer;
+    frameNode.addComponent(UITransform).setContentSize(this.arenaW, this.arenaH);
+    const ag = frameNode.addComponent(Graphics);
+    ag.fillColor = new Color(22, 24, 28, 92);
+    ag.roundRect(-this.arenaW / 2 + 2, -this.arenaH / 2 + 2, this.arenaW - 4, this.arenaH - 4, 16);
+    ag.fill();
+    ag.strokeColor = new Color(214, 178, 112, 110);
+    ag.lineWidth = 1.4;
+    ag.circle(0, 0, 140);
+    ag.circle(0, 0, 246);
+    ag.stroke();
+    ag.strokeColor = new Color(204, 168, 102, 235);
+    ag.lineWidth = 2.6;
+    ag.roundRect(-this.arenaW / 2 + 1, -this.arenaH / 2 + 1, this.arenaW - 2, this.arenaH - 2, 17);
+    ag.stroke();
+    arena.addChild(frameNode);
 
     // 战场触摸/鼠标拖动监听
     arena.on('touch-start', this.onArenaTouchStart, this);
@@ -324,7 +364,7 @@ export class ActionBattleModal extends Component {
     this.bossNode = new Node('BossActor');
     this.bossNode.layer = arena.layer;
     this.bossNode.setPosition(0, 210, 0);
-    setCustomSprite(this.bossNode, resolveItemSpritePath('wolf'), 138, 138);
+    setCustomSprite(this.bossNode, resolveItemSpritePath('wolf'), 148, 148);
     arena.addChild(this.bossNode);
 
     // 主角剑修节点
@@ -332,7 +372,7 @@ export class ActionBattleModal extends Component {
     this.heroNode.layer = arena.layer;
     this.heroNode.setPosition(0, -210, 0);
     const hUi = this.heroNode.addComponent(UITransform);
-    hUi.setContentSize(88, 114);
+    hUi.setContentSize(96, 124);
     const hSp = this.heroNode.addComponent(Sprite);
     hSp.type = Sprite.Type.SIMPLE;
     const sizeModeEnum = (Sprite as unknown as { SizeMode?: { CUSTOM?: number } }).SizeMode;
@@ -347,6 +387,12 @@ export class ActionBattleModal extends Component {
     fxNode.addComponent(UITransform).setContentSize(this.arenaW, this.arenaH);
     this.fxGfx = fxNode.addComponent(Graphics);
     arena.addChild(fxNode);
+
+    // 伤害飘字层
+    this.dmgLayer = new Node('BattleDmgLayer');
+    this.dmgLayer.layer = arena.layer;
+    this.dmgLayer.addComponent(UITransform).setContentSize(this.arenaW, this.arenaH);
+    arena.addChild(this.dmgLayer);
 
     // 4. 底部操作栏（主角气血条 + 剑意槽 +「御风闪避」+「万剑归宗」大招）
     const ctrl = new Node('BattleCtrlBar');
@@ -510,13 +556,22 @@ export class ActionBattleModal extends Component {
     this.bossHitFlash = 0;
     this.elapsed = 0;
     this.shakeTimer = 0;
+    this.ultFlashTimer = 0;
     this.bullets = [];
     this.warns = [];
     this.sparks = [];
+    this.rings = [];
+    for (const f of this.floats) if (f.node?.isValid) f.node.destroy();
+    this.floats = [];
     this.running = true;
     this.finished = false;
 
     if (this.resultOverlay) this.resultOverlay.active = false;
+
+    if (this.arenaBgSprite) {
+      const bgKey = req.title.includes('镇妖塔') ? ART_SCENES.demonTower : ART_SCENES.exploreSecretRealm;
+      void CocosArtLoader.shared.apply(this.arenaBgSprite, bgKey);
+    }
 
     const beast: BeastDefinition = BEAST_BY_ID[req.beastId] ?? BEASTS[0];
     if (this.titleLabel) {
@@ -575,7 +630,8 @@ export class ActionBattleModal extends Component {
     } else {
       this.heroX = Math.max(-285, Math.min(285, this.heroX + (this.heroX > 0 ? -120 : 120)));
     }
-    this.spawnBurst(this.heroX, this.heroY, new Color(43, 180, 170, 255), 12);
+    this.spawnBurst(this.heroX, this.heroY, new Color(80, 224, 210, 255), 14);
+    this.rings.push({ x: this.heroX, y: this.heroY, t: 0, dur: 0.36, maxR: 78, color: new Color(96, 232, 218, 255) });
     this.swordIntent = Math.min(100, this.swordIntent + 12);
   }
 
@@ -583,8 +639,10 @@ export class ActionBattleModal extends Component {
     if (!this.running || this.swordIntent < 100) return;
     this.swordIntent = 0;
     this.heroInvuln = Math.max(this.heroInvuln, 0.9);
-    this.shakeTimer = 0.35;
+    this.shakeTimer = 0.38;
+    this.ultFlashTimer = 0.42;
     GuqinAudio.playBell(true);
+    this.rings.push({ x: this.heroX, y: this.heroY, t: 0, dur: 0.55, maxR: 320, color: new Color(246, 206, 98, 255) });
 
     // 清空场上所有敌方弹幕（转化为金色剑意火花！）
     for (const b of this.bullets) {
@@ -632,6 +690,22 @@ export class ActionBattleModal extends Component {
     }
   }
 
+  private spawnFloatDmg(x: number, y: number, dmg: number, crit: boolean): void {
+    if (!this.dmgLayer || this.floats.length >= 10) return;
+    const node = new Node('DmgNum');
+    node.layer = this.dmgLayer.layer;
+    node.addComponent(UITransform).setContentSize(120, 32);
+    const jx = x + (Math.random() - 0.5) * 44;
+    const jy = y + 36 + (Math.random() - 0.5) * 18;
+    node.setPosition(jx, jy, 0);
+    const lbl = node.addComponent(Label);
+    lbl.string = crit ? `暴击 -${dmg}` : `-${dmg}`;
+    lbl.fontSize = crit ? 22 : 17;
+    lbl.color = crit ? new Color(255, 224, 112, 255) : new Color(250, 246, 232, 255);
+    this.dmgLayer.addChild(node);
+    this.floats.push({ node, t: 0, dur: 0.65, startY: jy });
+  }
+
   update(dt: number): void {
     if (!this.node.active || !this.running) return;
     const step = Math.min(dt, 0.05);
@@ -640,6 +714,7 @@ export class ActionBattleModal extends Component {
     if (this.dashCd > 0) this.dashCd = Math.max(0, this.dashCd - step);
     if (this.bossHitFlash > 0) this.bossHitFlash = Math.max(0, this.bossHitFlash - step);
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - step);
+    if (this.ultFlashTimer > 0) this.ultFlashTimer = Math.max(0, this.ultFlashTimer - step);
 
     // 1. 主角走位（托管 / 键盘 WASD / 触摸鼠标拖动）
     if (this.autoPilot) {
@@ -771,11 +846,19 @@ export class ActionBattleModal extends Component {
       if (b.life <= 0 || Math.abs(b.x) > this.arenaW / 2 + 20 || Math.abs(b.y) > this.arenaH / 2 + 20) continue;
 
       if (b.fromPlayer) {
-        if (Math.hypot(b.x - this.bossX, b.y - this.bossY) < 56) {
-          this.bossHp = Math.max(0, this.bossHp - b.damage);
-          this.bossHitFlash = 0.1;
-          this.swordIntent = Math.min(100, this.swordIntent + 2.2);
-          this.spawnBurst(b.x, b.y, b.color, 3);
+        if (Math.hypot(b.x - this.bossX, b.y - this.bossY) < 58) {
+          const isCrit = b.damage >= 9 || Math.random() < 0.22;
+          const dealt = isCrit ? Math.round(b.damage * 1.5) : b.damage;
+          this.bossHp = Math.max(0, this.bossHp - dealt);
+          this.bossHitFlash = 0.12;
+          this.swordIntent = Math.min(100, this.swordIntent + 2.4);
+          this.spawnBurst(b.x, b.y, b.color, isCrit ? 6 : 3);
+          if (isCrit) {
+            this.rings.push({ x: b.x, y: b.y, t: 0, dur: 0.28, maxR: 48, color: new Color(246, 206, 98, 255) });
+          }
+          if (isCrit || Math.random() < 0.45) {
+            this.spawnFloatDmg(b.x, b.y, dealt, isCrit);
+          }
           continue;
         }
       } else {
@@ -810,22 +893,46 @@ export class ActionBattleModal extends Component {
     }
     this.warns = nextWarns;
 
-    // 6. 更新火花粒子
+    // 6. 更新火花粒子、冲击波圆环、伤害飘字
     this.sparks = this.sparks.filter(s => {
       s.x += s.vx * step;
       s.y += s.vy * step;
       s.t += step;
       return s.t < s.dur;
     });
+    this.rings = this.rings.filter(r => {
+      r.t += step;
+      return r.t < r.dur;
+    });
+    this.floats = this.floats.filter(f => {
+      f.t += step;
+      if (!f.node?.isValid) return false;
+      if (f.t >= f.dur) {
+        f.node.destroy();
+        return false;
+      }
+      const p = f.node.getPosition();
+      f.node.setPosition(p.x, f.startY + f.t * 68, 0);
+      return true;
+    });
 
-    // 7. 同步角色位置与画面震动
+    // 7. 同步角色位置、呼吸浮空与受击泛红/震动
     const sx = this.shakeTimer > 0 ? Math.sin(this.elapsed * 65) * 6 : 0;
     const sy = this.shakeTimer > 0 ? Math.cos(this.elapsed * 58) * 5 : 0;
     if (this.arenaNode) this.arenaNode.setPosition(sx, 62 + sy, 0);
-    if (this.heroNode) this.heroNode.setPosition(this.heroX, this.heroY, 0);
+    if (this.heroNode) {
+      const bob = Math.sin(this.elapsed * 4.5) * 3;
+      this.heroNode.setPosition(this.heroX, this.heroY + bob, 0);
+      const sc = 1 + Math.sin(this.elapsed * 3.2) * 0.02;
+      this.heroNode.setScale(sc, sc, 1);
+    }
     if (this.bossNode) {
-      const hitJitter = this.bossHitFlash > 0 ? Math.sin(this.elapsed * 90) * 5 : 0;
+      const hitJitter = this.bossHitFlash > 0 ? Math.sin(this.elapsed * 90) * 6 : 0;
       this.bossNode.setPosition(this.bossX + hitJitter, this.bossY, 0);
+      const bSp = this.bossNode.getComponent(Sprite);
+      if (bSp) {
+        bSp.color = this.bossHitFlash > 0 ? new Color(255, 165, 148, 255) : new Color(255, 255, 255, 255);
+      }
     }
 
     this.drawBattleFx();
@@ -844,54 +951,116 @@ export class ActionBattleModal extends Component {
     if (!g) return;
     g.clear();
 
-    // 主角脚下御剑青玉光圈（闪避无敌时泛金光）
-    g.fillColor = this.heroInvuln > 0 ? new Color(238, 196, 92, 72) : new Color(43, 140, 132, 42);
-    g.circle(this.heroX, this.heroY, 34);
+    // 0. 角色脚下柔和墨影 + 主角御剑青玉光阵（闪避无敌时泛鎏金护盾）
+    g.fillColor = new Color(14, 16, 20, 82);
+    g.circle(this.bossX, this.bossY - 58, 42);
     g.fill();
-    g.strokeColor = this.heroInvuln > 0 ? new Color(238, 196, 92, 235) : new Color(43, 140, 132, 180);
-    g.lineWidth = 2;
-    g.circle(this.heroX, this.heroY, 34);
+    g.fillColor = this.heroInvuln > 0 ? new Color(246, 202, 92, 82) : new Color(56, 188, 178, 48);
+    g.circle(this.heroX, this.heroY - 8, 36);
+    g.fill();
+    g.strokeColor = this.heroInvuln > 0 ? new Color(252, 218, 120, 245) : new Color(92, 224, 212, 205);
+    g.lineWidth = 2.2;
+    g.circle(this.heroX, this.heroY - 8, 36);
     g.stroke();
 
-    // 红色预警圈
-    for (const w of this.warns) {
-      const p = Math.min(1, w.t / w.dur);
-      g.fillColor = new Color(196, 48, 42, Math.round(35 + p * 70));
-      g.circle(w.x, w.y, w.radius * p);
-      g.fill();
-      g.strokeColor = new Color(196, 48, 42, 220);
-      g.lineWidth = 2.2;
-      g.circle(w.x, w.y, w.radius);
+    // 1. 冲击波扩散光环（闪避 / 暴击 / 万剑归宗）
+    for (const r of this.rings) {
+      const p = Math.min(1, r.t / r.dur);
+      const rad = 14 + r.maxR * p;
+      const alpha = Math.max(0, Math.round(235 * (1 - p)));
+      g.strokeColor = new Color(r.color.r, r.color.g, r.color.b, alpha);
+      g.lineWidth = Math.max(1.2, 4.2 * (1 - p));
+      g.circle(r.x, r.y, rad);
       g.stroke();
     }
 
-    // 弹幕与飞剑
+    // 2. 红色预警妖雷阵圈（外圈双环 + 内部充能脉动）
+    for (const w of this.warns) {
+      const p = Math.min(1, w.t / w.dur);
+      g.fillColor = new Color(214, 46, 38, Math.round(40 + p * 82));
+      g.circle(w.x, w.y, w.radius * p);
+      g.fill();
+      g.strokeColor = new Color(255, 118, 96, 235);
+      g.lineWidth = 2.4;
+      g.circle(w.x, w.y, w.radius);
+      g.stroke();
+      g.strokeColor = new Color(255, 224, 160, 170);
+      g.lineWidth = 1.2;
+      g.circle(w.x, w.y, w.radius * 0.72);
+      g.stroke();
+    }
+
+    // 3. 锐利发光飞剑剑气（告别绿色棒棒糖！）+ 多层妖火灵弹（告别平涂红点！）
     for (const b of this.bullets) {
-      g.fillColor = b.color;
+      const ang = Math.atan2(b.vy, b.vx);
+      const cos = Math.cos(ang);
+      const sin = Math.sin(ang);
       if (b.fromPlayer) {
-        // 飞剑流光尾迹
-        g.strokeColor = b.color;
-        g.lineWidth = 4;
+        const len = b.damage >= 9 ? 34 : 26;
+        const wid = b.damage >= 9 ? 6.5 : 5.0;
+        const tailLen = b.damage >= 9 ? 44 : 30;
+        // 渐变剑气拖尾
+        g.strokeColor = new Color(b.color.r, b.color.g, b.color.b, 95);
+        g.lineWidth = wid * 1.45;
         g.moveTo(b.x, b.y);
-        g.lineTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04);
+        g.lineTo(b.x - cos * tailLen, b.y - sin * tailLen);
         g.stroke();
-        g.circle(b.x, b.y, b.radius * 0.75);
+        // 外层剑芒菱形剑刃
+        const tipX = b.x + cos * (len * 0.65);
+        const tipY = b.y + sin * (len * 0.65);
+        const backX = b.x - cos * (len * 0.45);
+        const backY = b.y - sin * (len * 0.45);
+        const px = -sin * wid;
+        const py = cos * wid;
+        g.fillColor = new Color(b.color.r, b.color.g, b.color.b, 215);
+        g.moveTo(tipX, tipY);
+        g.lineTo(b.x + px, b.y + py);
+        g.lineTo(backX, backY);
+        g.lineTo(b.x - px, b.y - py);
+        g.lineTo(tipX, tipY);
+        g.fill();
+        // 内层雪白高亮剑脊
+        const inTipX = b.x + cos * (len * 0.52);
+        const inTipY = b.y + sin * (len * 0.52);
+        g.fillColor = new Color(248, 255, 252, 248);
+        g.moveTo(inTipX, inTipY);
+        g.lineTo(b.x + px * 0.42, b.y + py * 0.42);
+        g.lineTo(b.x - cos * (len * 0.25), b.y - sin * (len * 0.25));
+        g.lineTo(b.x - px * 0.42, b.y - py * 0.42);
+        g.lineTo(inTipX, inTipY);
         g.fill();
       } else {
+        // 多层发光妖火球：外层赤紫烟晕 + 火焰拖尾 + 炽白内核
+        g.strokeColor = new Color(b.color.r, b.color.g, b.color.b, 105);
+        g.lineWidth = b.radius * 1.4;
+        g.moveTo(b.x, b.y);
+        g.lineTo(b.x - cos * 22, b.y - sin * 22);
+        g.stroke();
+        g.fillColor = new Color(b.color.r, b.color.g, b.color.b, 85);
+        g.circle(b.x, b.y, b.radius * 1.55);
+        g.fill();
+        g.fillColor = b.color;
         g.circle(b.x, b.y, b.radius);
         g.fill();
-        g.strokeColor = new Color(255, 240, 210, 210);
-        g.lineWidth = 1.6;
-        g.circle(b.x, b.y, b.radius * 0.5);
-        g.stroke();
+        g.fillColor = new Color(255, 238, 198, 245);
+        g.circle(b.x + cos * 2, b.y + sin * 2, b.radius * 0.46);
+        g.fill();
       }
     }
 
-    // 火花粒子
+    // 4. 火花粒子
     for (const s of this.sparks) {
       const a = Math.max(0, Math.round(255 * (1 - s.t / s.dur)));
       g.fillColor = new Color(s.color.r, s.color.g, s.color.b, a);
-      g.circle(s.x, s.y, s.size * (1 - s.t / s.dur * 0.5));
+      g.circle(s.x, s.y, s.size * (1 - (s.t / s.dur) * 0.5));
+      g.fill();
+    }
+
+    // 5. 万剑归宗全屏鎏金剑意闪光
+    if (this.ultFlashTimer > 0) {
+      const a = Math.round(92 * (this.ultFlashTimer / 0.42));
+      g.fillColor = new Color(252, 224, 134, a);
+      g.roundRect(-this.arenaW / 2, -this.arenaH / 2, this.arenaW, this.arenaH, 16);
       g.fill();
     }
   }

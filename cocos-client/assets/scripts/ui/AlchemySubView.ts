@@ -117,22 +117,30 @@ export class AlchemySubView extends Component {
     if (!this.node.active || !this.furnaceFxGfx?.isValid) return;
     this.fireTime += dt;
     if (this.pulseTimer > 0) this.pulseTimer = Math.max(0, this.pulseTimer - dt);
-    const boost = this.pulseTimer > 0 ? 1 + this.pulseTimer * 1.6 : 1;
+    const boost = this.pulseTimer > 0 ? 1 + this.pulseTimer * 1.4 : 1;
     const g = this.furnaceFxGfx;
     g.clear();
-    const r1 = (54 + Math.sin(this.fireTime * 3.2) * 4) * boost;
-    const r2 = (36 + Math.cos(this.fireTime * 4.5) * 3) * boost;
-    // 丹火青金外晕
-    g.fillColor = this.pulseTimer > 0 ? new Color(224, 152, 54, 72) : new Color(43, 140, 128, 36);
-    g.circle(0, 0, r1);
+    // 深墨八卦丹台底盘，衬托手绘水墨白玉丹鼎与丹药发光对比
+    g.fillColor = new Color(36, 31, 27, 232);
+    g.circle(0, -6, 74);
     g.fill();
-    g.strokeColor = this.pulseTimer > 0 ? new Color(228, 168, 66, 210) : new Color(198, 164, 104, 150);
-    g.lineWidth = this.pulseTimer > 0 ? 2.4 : 1.5;
-    g.circle(0, 0, r1);
+    g.strokeColor = new Color(208, 174, 108, 225);
+    g.lineWidth = 2.0;
+    g.circle(0, -6, 74);
+    g.stroke();
+    const r1 = (56 + Math.sin(this.fireTime * 3.2) * 4) * boost;
+    const r2 = (34 + Math.cos(this.fireTime * 4.5) * 3) * boost;
+    // 丹火青金外晕
+    g.fillColor = this.pulseTimer > 0 ? new Color(238, 162, 54, 92) : new Color(56, 168, 156, 56);
+    g.circle(0, -6, r1);
+    g.fill();
+    g.strokeColor = this.pulseTimer > 0 ? new Color(246, 192, 86, 235) : new Color(198, 164, 104, 165);
+    g.lineWidth = this.pulseTimer > 0 ? 2.4 : 1.4;
+    g.circle(0, -6, r1);
     g.stroke();
     // 内圈三昧丹火
-    g.fillColor = new Color(216, 114, 48, this.pulseTimer > 0 ? 115 : 46);
-    g.circle(0, -14, r2 * 0.72);
+    g.fillColor = new Color(234, 122, 48, this.pulseTimer > 0 ? 145 : 78);
+    g.circle(0, -24, r2 * 0.72);
     g.fill();
     if (this.furnaceNode?.isValid) {
       const shake = this.pulseTimer > 0 ? Math.sin(this.fireTime * 42) * 3.5 * this.pulseTimer : 0;
