@@ -1,21 +1,11 @@
 {
   "__version__": "1.0.6",
   "general": {
-    "startScene": "72b11c76-4233-48f5-8d67-3a77b40c2a96",
     "designResolution": {
       "width": 750,
       "height": 1334,
       "fitWidth": true,
       "fitHeight": false
-    },
-    "useWebGL2": true
-  },
-  "fbx": {
-    "legacyFbxImporter": {
-      "visible": true
     }
-  },
-  "script": {
-    "preserveSymlinks": true
   }
 }
